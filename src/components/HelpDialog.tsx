@@ -1,6 +1,59 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { ArrowRight, BookOpen, X } from "lucide-react";
+import { X } from "lucide-react";
+
+const groups: { title: string; rows: [string, string][] }[] = [
+  {
+    title: "Running a program",
+    rows: [
+      ["Step", "Runs exactly one action. A line of code is often several."],
+      ["Play", "Steps for you, waiting for each value to arrive."],
+      ["Previous", "Goes back. Memory, stack, heap and console go back too."],
+      [
+        "Breakpoint",
+        "Click a line number. Play stops when execution arrives there.",
+      ],
+      ["Predict", "Asks what a step will produce before it runs."],
+      [
+        "Edit",
+        "The pencil on the code card. Nothing you type leaves this tab.",
+      ],
+    ],
+  },
+  {
+    title: "Reading the screen",
+    rows: [
+      [
+        "Code",
+        "Marks the exact code a step is about, then shows what it became.",
+      ],
+      [
+        "Memory",
+        "Every scope and its variables. A finished scope that a function still remembers stays, dashed.",
+      ],
+      [
+        "Heap",
+        "Arrays and objects. Variables hold arrows to them, not copies.",
+      ],
+      ["Expression lab", "Values come together and the result appears."],
+      ["Call stack", "One frame per call in progress. Last in, first out."],
+      ["Console", "What the program printed."],
+    ],
+  },
+  {
+    title: "Finding your way",
+    rows: [
+      ["A value", "Click it in memory to see the steps that produced it."],
+      ["Timeline", "Every mark is a step. Click one to go there."],
+      ["Focus path", "Fades the cards that are not part of the current step."],
+      [
+        "Canvas",
+        "Scroll to zoom, drag the background to pan, drag cards by their title.",
+      ],
+    ],
+  },
+];
+
 export function HelpDialog({
   open,
   onClose,
@@ -15,100 +68,55 @@ export function HelpDialog({
   }, [open]);
   return (
     <dialog
-      className="help-dialog"
+      className="sheet-dialog shortcuts-dialog help-dialog"
       ref={dialog}
+      aria-labelledby="help-title"
       onCancel={onClose}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="help-content">
-        <div className="help-heading">
-          <BookOpen size={22} />
+      <div className="shortcuts-sheet">
+        <header>
+          <h2 id="help-title">How it works</h2>
           <button
             className="icon-button"
             aria-label="Close guide"
             onClick={onClose}
           >
-            <X size={19} />
+            <X size={17} />
           </button>
-        </div>
-        <h2>Follow the values.</h2>
-        <p>
-          JavaScript does more than move from line to line. This playground
-          slows it down into actions you can see.
+        </header>
+        <p className="help-lead">
+          JavaScript does more than move from line to line. Underhood slows it
+          down into actions you can see: a value is read, travels, and lands.
         </p>
-        <ol>
-          <li>
-            <b>Pick an example, or edit the code.</b>
-            <span>
-              Use the pencil in the editor. JavaScript and basic TypeScript
-              annotations work.
-            </span>
-          </li>
-          <li>
-            <b>Press Step.</b>
-            <span>
-              Each click performs exactly one action. The source lights up, a
-              value travels along its rail, and the destination receives it.
-            </span>
-          </li>
-          <li>
-            <b>Look at the whole picture.</b>
-            <span>
-              The From → To strip names both ends. Focus path dims unrelated
-              panels. Values arrive one at a time, before the result appears.
-            </span>
-          </li>
-          <li>
-            <b>Arrange your workspace.</b>
-            <span>
-              Everything lives on one canvas, the source code included. Scroll
-              or pinch to zoom, drag the background to pan, and drag cards by
-              their titles. Over a long program or console the wheel scrolls
-              that card instead. Fit all cards shows everything, Focus active
-              cards frames the origin and destination, and Reset card positions
-              restores the layout without changing execution. Your code runs
-              locally in this browser tab.
-            </span>
-          </li>
-          <li>
-            <b>Go back and experiment.</b>
-            <span>
-              Replay step repeats the same journey. Previous restores the entire
-              earlier state instantly. Play waits for each delivery; Pause also
-              freezes the moving value.
-            </span>
-          </li>
-          <li>
-            <b>Answer prompts inside the playground.</b>
-            <span>
-              Program input waits for your response. Send returns text; Cancel
-              returns null. Previous and Replay use recorded answers. Reset or
-              Change inputs starts a fresh run.
-            </span>
-          </li>
-        </ol>
-        <div className="supported-note">
-          <b>Supported in this MVP</b>
-          <p>
-            let, const, primitive values, arrays and objects with their methods,
-            this, destructuring and spread, arithmetic, comparisons,
-            assignments, var, if / else, switch, the ? : operator, while,
-            do…while, for, break, continue, throw, try / catch / finally,
-            functions (declarations, expressions and arrows), default
-            parameters, functions as values, closures, console.log, Number(),
-            prompt(), and template strings with ${"{"}…{"}"}.
+        {groups.map((group) => (
+          <section key={group.title}>
+            <h3>{group.title}</h3>
+            <dl className="help-rows">
+              {group.rows.map(([term, meaning]) => (
+                <div key={term}>
+                  <dt>{term}</dt>
+                  <dd>{meaning}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
+        <section>
+          <h3>What it understands</h3>
+          <p className="help-scope">
+            let, const, var, primitive values, arrays and objects with their
+            methods, this, destructuring and spread, arithmetic, comparisons, if
+            / else, switch, the ? : operator, while, do…while, for, for…of,
+            break, continue, throw, try / catch / finally, functions
+            (declarations, expressions and arrows), default and rest parameters,
+            functions as values, closures, console.log, Number(), prompt() and
+            template strings. Basic TypeScript annotations are accepted and
+            ignored. Classes, promises and the event loop are not here yet.
           </p>
-          <p>
-            Arrays, objects, arrow functions, other browser APIs, and async code
-            aren’t supported yet. TypeScript annotations are ignored at runtime;
-            this tool does not type-check your code.
-          </p>
-        </div>
-        <button className="button play-button help-done" onClick={onClose}>
-          Let’s explore <ArrowRight size={15} />
-        </button>
+        </section>
       </div>
     </dialog>
   );

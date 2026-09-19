@@ -23,7 +23,7 @@
   color: var(--violet);
 }
 .current-step-top > span:last-child {
-  font: 11px var(--mono);
+  font: 11px var(--sans);
   color: #89839e;
 }
 .current-step h3 {

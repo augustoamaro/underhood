@@ -43,7 +43,7 @@
   color: #839e90;
 }
 .console-index {
-  font: 11px var(--mono);
+  font: 11px var(--sans);
   color: #7f958c;
   min-width: 12px;
 }
@@ -55,7 +55,7 @@
 }
 .console-line {
   margin-left: auto;
-  font: 11px var(--mono);
+  font: 11px var(--sans);
   color: #7f958c;
   flex-shrink: 0;
 }

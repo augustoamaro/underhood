@@ -1,4 +1,5 @@
 "use client";
+import { Arrowed } from "./Arrowed";
 import { useEffect, useRef, useState } from "react";
 import { Check, CornerDownLeft, X } from "lucide-react";
 import { formatValue } from "../trace/events";
@@ -69,7 +70,9 @@ function Question({
         <p className={`predict-verdict predict-${verdict}`} role="status">
           {verdict === "right" ? <Check size={15} /> : <X size={15} />}
           {verdict === "right" ? "Right: " : "Not quite. It is "}
-          <code>{formatValue(prediction.answer)}</code>
+          <code>
+            <Arrowed>{formatValue(prediction.answer)}</Arrowed>
+          </code>
         </p>
       ) : prediction.kind === "boolean" ? (
         <div className="predict-choices">

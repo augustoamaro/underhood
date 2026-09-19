@@ -1,3 +1,4 @@
+import { Arrowed } from "./Arrowed";
 import { ArrowRight, CircleHelp, Sparkles } from "lucide-react";
 import type { ExecutionEvent } from "../trace/events";
 import { describeEvent } from "../trace/describeEvent";
@@ -33,13 +34,17 @@ export function CurrentStep({
             : "One event at a time"}
         </span>
       </div>
-      <h3>{detail.title}</h3>
-      <p>{detail.detail}</p>
+      <h3>
+        <Arrowed>{detail.title}</Arrowed>
+      </h3>
+      <p>
+        <Arrowed>{detail.detail}</Arrowed>
+      </p>
       {shown.length > 0 && (
         <ul className="step-changes" aria-label="What changed in this step">
           {shown.map((change) => (
             <li key={change.text} data-kind={change.kind}>
-              {change.text}
+              <Arrowed>{change.text}</Arrowed>
             </li>
           ))}
         </ul>

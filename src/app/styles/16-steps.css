@@ -51,7 +51,7 @@
 }
 .steps-number,
 .steps-line {
-  font: 11px var(--mono);
+  font: 11px var(--sans);
   color: var(--muted);
 }
 .steps-number {

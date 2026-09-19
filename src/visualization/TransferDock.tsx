@@ -1,4 +1,5 @@
 "use client";
+import { Arrowed } from "../components/Arrowed";
 import {
   ArrowRight,
   Boxes,
@@ -137,7 +138,7 @@ export function TransferDock({
           >
             <span className="cartridge-label">{transfer.label}</span>
             <code title={transferValue(transfer)}>
-              {transferValue(transfer)}
+              <Arrowed>{transferValue(transfer)}</Arrowed>
             </code>
             <span className="cartridge-contact" />
           </div>

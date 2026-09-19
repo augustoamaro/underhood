@@ -88,7 +88,7 @@
   padding: 1px 6px;
   border: 1px solid #2b3a52;
   border-radius: 4px;
-  font: 11px var(--mono);
+  font: 11px var(--sans);
   color: #9db0cf;
 }
 /* A reference is an address, not a value. */

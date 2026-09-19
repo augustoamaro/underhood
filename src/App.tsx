@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   AlertCircle,
   BookOpen,
-  ChevronDown,
   Code2,
   Command,
   Keyboard,
@@ -19,6 +18,7 @@ import { examples } from "./examples/examples";
 import { JourneyContext } from "./animation/useJourney";
 import { TransferDock } from "./visualization/TransferDock";
 import { Controls } from "./components/Controls";
+import { Menu } from "./components/Menu";
 import { CurrentStep } from "./components/CurrentStep";
 import { HelpDialog } from "./components/HelpDialog";
 import { PromptDialog } from "./components/PromptDialog";
@@ -191,28 +191,23 @@ export default function App() {
             </Link>
             <div className="header-divider" />
             <span className="header-caption">JavaScript, made visible.</span>
-            <div className="example-picker">
-              <label htmlFor="example-select">Explore an example</label>
-              <div className="select-wrapper">
-                <Code2 size={16} />
-                <select
-                  id="example-select"
-                  aria-label="Choose example"
-                  value={exampleId}
-                  onChange={(e) => chooseExample(e.target.value)}
-                >
-                  {exampleId === "custom" && (
-                    <option value="custom">Custom code</option>
-                  )}
-                  {examples.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={15} />
-              </div>
-            </div>
+            <Menu
+              className="example-menu"
+              label="Explore an example"
+              value={exampleId}
+              icon={<Code2 size={16} />}
+              options={[
+                ...(exampleId === "custom"
+                  ? [{ value: "custom", label: "Custom code" }]
+                  : []),
+                ...examples.map((e) => ({
+                  value: e.id as string,
+                  label: e.name,
+                  hint: e.concept,
+                })),
+              ]}
+              onChange={chooseExample}
+            />
             <nav className="header-nav" aria-label="Application">
               <span className="active-nav">
                 <Code2 size={15} /> Playground

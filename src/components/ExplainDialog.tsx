@@ -1,4 +1,5 @@
 "use client";
+import { Arrowed } from "./Arrowed";
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { describeEvent } from "../trace/describeEvent";
@@ -38,7 +39,10 @@ export function ExplainDialog({
           <header>
             <h2 id="explain-title">
               Why is <code>{subject.name}</code>{" "}
-              <code>{formatValue(subject.value)}</code>?
+              <code>
+                <Arrowed>{formatValue(subject.value)}</Arrowed>
+              </code>
+              ?
             </h2>
             <button
               className="icon-button"
@@ -66,7 +70,9 @@ export function ExplainDialog({
                     }}
                   >
                     <span className="explain-step">Step {at + 1}</span>
-                    <span className="explain-what">{detail.title}</span>
+                    <span className="explain-what">
+                      <Arrowed>{detail.title}</Arrowed>
+                    </span>
                     <span className="explain-line">line {event.line}</span>
                   </button>
                 </li>

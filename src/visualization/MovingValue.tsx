@@ -1,4 +1,5 @@
 "use client";
+import { Arrowed } from "../components/Arrowed";
 import { useLayoutEffect, useState } from "react";
 import { motion, useTransform } from "framer-motion";
 import { Check } from "lucide-react";
@@ -7,7 +8,12 @@ import {
   travelProgress,
   type Transfer,
 } from "../animation/animationController";
-import { pointOnRail, withStubs, type Rail } from "../animation/railGeometry";
+import {
+  pointOnRail,
+  railFromPoints,
+  withStubs,
+  type Rail,
+} from "../animation/railGeometry";
 import { routeAroundPanels, visiblePanelRect } from "../animation/panelRouting";
 import { transferValue } from "./TransferDock";
 
@@ -17,6 +23,8 @@ const PORT = 24;
 const SNAP = 32;
 type Connection = {
   rail: Rail;
+  /** Within one card the value simply travels: no rail, no sockets. */
+  bare?: boolean;
   source: { x: number; y: number; width: number; height: number };
   target: { x: number; y: number; width: number; height: number };
 };
@@ -47,7 +55,10 @@ function RailPacket({
       data-transfer-from={transfer.from}
       data-transfer-to={transfer.to}
     >
-      <svg className="connection-svg">
+      <svg
+        className="connection-svg"
+        data-bare={connection.bare ? "true" : undefined}
+      >
         <path className="rail-track-shadow" d={connection.rail.path} />
         <path className="rail-track" d={connection.rail.path} />
         <motion.path
@@ -113,7 +124,9 @@ function RailPacket({
           >
             <span className="packet-grip" />
             <span className="packet-label">{transfer.label}</span>
-            <code>{transferValue(transfer)}</code>
+            <code>
+              <Arrowed>{transferValue(transfer)}</Arrowed>
+            </code>
             <span className="packet-grip" />
           </motion.div>
         )}
@@ -201,6 +214,24 @@ export function MovingValue() {
       );
       let sx = clamp(source.x + source.width / 2, a.x + 24, a.x + a.width - 24);
       let tx = clamp(target.x + target.width / 2, b.x + 24, b.x + b.width - 24);
+      // A value that stays inside its card needs no connection drawn: the two
+      // places are in plain sight, and the value crossing between them says it.
+      if (sourcePanel && sourcePanel === targetPanel) {
+        const centre = (r: typeof source) => ({
+          x: r.x + r.width / 2,
+          y: r.y + r.height / 2,
+        });
+        setMeasured({
+          key: measureKey,
+          connection: {
+            rail: railFromPoints([centre(source), centre(target)]),
+            source,
+            target,
+            bare: true,
+          },
+        });
+        return;
+      }
       // Nearly aligned ends meet on one line: a straight rail beats a tiny jog.
       const besideEachOther = b.x >= a.x + a.width || a.x >= b.x + b.width;
       if (besideEachOther && Math.abs(sy - ty) < SNAP) {

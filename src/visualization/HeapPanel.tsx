@@ -1,4 +1,5 @@
 "use client";
+import { Arrowed } from "../components/Arrowed";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Boxes } from "lucide-react";
 import { Dust, turnToDust } from "./Dust";
@@ -82,7 +83,7 @@ export function HeapPanel({ heap }: { heap: HeapObject[] }) {
                           }
                         >
                           {arrived ? (
-                            formatValue(entry.value)
+                            <Arrowed>{formatValue(entry.value)}</Arrowed>
                           ) : (
                             <span className="empty-slot">···</span>
                           )}

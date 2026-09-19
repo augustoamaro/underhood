@@ -1,4 +1,5 @@
 "use client";
+import { Arrowed } from "../components/Arrowed";
 import { useJourney } from "../animation/useJourney";
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -69,11 +70,17 @@ export function ConsolePanel({
                     )}
                     key={index}
                   >
-                    {journey.received(`console-${entry.id}-${index}`)
-                      ? typeof value === "string"
-                        ? value
-                        : (entry.previews?.[index] ?? formatValue(value))
-                      : "···"}{" "}
+                    {journey.received(`console-${entry.id}-${index}`) ? (
+                      typeof value === "string" ? (
+                        value
+                      ) : (
+                        <Arrowed>
+                          {entry.previews?.[index] ?? formatValue(value)}
+                        </Arrowed>
+                      )
+                    ) : (
+                      "···"
+                    )}{" "}
                   </span>
                 ))}
               </code>

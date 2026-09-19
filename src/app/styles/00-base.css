@@ -13,6 +13,7 @@
   --amber: #edbd7a;
   --rose: #f18c9d;
   --mono: "JetBrains Mono Variable", monospace;
+  --sans: "Inter Variable", sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -507,4 +508,45 @@ body {
 .variable-row > :not(.dust),
 .heap-object > :not(.dust) {
   clip-path: inset(0 0 0 var(--wipe, 0%));
+}
+
+/* Reading comfort.
+   Interface text is Inter, with the open digits and the single-storey a that
+   stay legible at 11px, and numbers that do not jiggle as they change.
+   Code is JetBrains Mono with ligatures OFF: a learner has to see the three
+   characters of === and the two of <=, because those are what they will type. */
+body {
+  font-feature-settings: "cv11", "ss03", "calt";
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
+}
+code,
+kbd,
+pre,
+textarea,
+.code-line,
+.value-chip,
+.rail-packet,
+.payload-cartridge {
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "liga" 0,
+    "calt" 0,
+    "zero";
+}
+/* An arrow that is drawn, not typed: the same shape at every size. */
+.inline-arrow {
+  display: inline-block;
+  width: 1.05em;
+  height: 0.8em;
+  margin: 0 0.1em;
+  vertical-align: -0.02em;
+  overflow: visible;
+}
+.inline-arrow path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

@@ -87,7 +87,7 @@
   font-size: 17px;
 }
 .expression-source {
-  font: 11px var(--mono);
+  font: 11px var(--sans);
   color: #a9a6bb;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -262,7 +262,7 @@
   padding: 1px 8px;
   border: 1px solid #a596fa40;
   border-radius: 999px;
-  font: 11px var(--mono);
+  font: 11px var(--sans);
   color: #c9bdfb;
   animation: loop-count-in 0.3s ease-out;
 }

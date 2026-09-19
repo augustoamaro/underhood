@@ -42,7 +42,7 @@
   background: currentColor;
 }
 .timeline-percent {
-  font: 11px var(--mono);
+  font: 11px var(--sans);
   color: #9397aa;
   min-width: 29px;
   text-align: right;

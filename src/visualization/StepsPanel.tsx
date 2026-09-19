@@ -1,4 +1,5 @@
 "use client";
+import { Arrowed } from "../components/Arrowed";
 import { useEffect, useRef } from "react";
 import { ListChecks } from "lucide-react";
 import { describeEvent } from "../trace/describeEvent";
@@ -53,7 +54,9 @@ export function StepsPanel({
                   title={`Go to step ${at + 1}`}
                 >
                   <span className="steps-number">{at + 1}</span>
-                  <span className="steps-what">{detail.title}</span>
+                  <span className="steps-what">
+                    <Arrowed>{detail.title}</Arrowed>
+                  </span>
                   <span className="steps-line">{step.event.line}</span>
                 </button>
               </li>

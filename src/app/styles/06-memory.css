@@ -124,7 +124,7 @@
   margin: 0 4px;
 }
 .variable-type {
-  font: 11px var(--mono);
+  font: 11px var(--sans);
   color: #9592a6;
   min-width: 41px;
   padding-left: 10px;
@@ -247,7 +247,7 @@
   padding: 1px 6px;
   border: 1px solid #6b5f9c;
   border-radius: 4px;
-  font: 11px/1.4 var(--mono);
+  font: 11px/1.4 var(--sans);
   color: #c9bdfb;
   background: #a596fa14;
   cursor: help;

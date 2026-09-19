@@ -61,7 +61,7 @@
   box-shadow: 0 0 0 4px #78d4b013;
 }
 .step-counter {
-  font: 11px var(--mono);
+  font: 11px var(--sans);
   margin-left: 16px;
   border-left: 1px solid #373841;
   padding-left: 17px;
@@ -202,9 +202,9 @@
   padding-block: 0;
 }
 
-/* Speed: a button and a listbox that belong to the same family as the rest
-   of the bar, instead of the platform's select popup. */
-.speed-menu {
+/* Menus: a button and a listbox that belong to the interface, instead of the
+   platform's select popup. Speed and the example picker are both one. */
+.menu {
   position: relative;
   display: flex;
   align-items: center;
@@ -212,37 +212,39 @@
   font-size: 12px;
   color: var(--muted);
 }
-.speed-button {
+.menu-button {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-width: 68px;
+  height: 32px;
   padding: 0 8px 0 10px;
   background: #1d2029;
   border: 1px solid #343641;
   border-radius: 6px;
-  font: 12px var(--mono);
+  font-size: 12px;
   color: #d5d7e3;
 }
-.speed-button:hover,
-.speed-button[aria-expanded="true"] {
+.menu-button:hover,
+.menu-button[aria-expanded="true"] {
   border-color: #4b4f60;
   background: #252833;
 }
-.speed-button svg {
+.menu-button > svg:last-child {
   color: var(--muted);
   transition: transform 0.14s;
 }
-.speed-button[aria-expanded="true"] svg {
+.menu-button[aria-expanded="true"] > svg:last-child {
   transform: rotate(180deg);
 }
-.speed-list {
+.menu-list {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 30;
-  min-width: 96px;
+  z-index: 40;
+  min-width: 100%;
+  max-height: min(70dvh, 520px);
+  overflow: auto;
   margin: 0;
   padding: 4px;
   list-style: none;
@@ -251,25 +253,91 @@
   border-radius: 8px;
   box-shadow: 0 14px 40px #0009;
   outline: none;
+  scrollbar-width: thin;
 }
-.speed-list li {
+.menu-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 30px;
-  padding: 0 8px 0 10px;
+  min-height: 30px;
+  padding: 5px 8px 5px 10px;
   border-radius: 4px;
-  font: 12px var(--mono);
+  font-size: 12px;
   color: #c9cad5;
   cursor: pointer;
 }
-.speed-list li[data-active="true"] {
+.menu-list li[data-active="true"] {
   background: #2a2d3a;
   color: var(--text);
 }
-.speed-list li[aria-selected="true"] {
+.menu-list li[aria-selected="true"] {
   color: var(--violet);
+}
+.menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.menu-text small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Speed: numbers, so set in the code face. */
+.speed-menu .menu-button {
+  min-width: 68px;
+  font-family: var(--mono);
+}
+.speed-menu .menu-list {
+  min-width: 96px;
+}
+.speed-menu .menu-list li {
+  font-family: var(--mono);
+}
+/* Examples: wider, with what each one is about under its name. */
+.example-menu .menu-button {
+  min-width: 214px;
+  height: 36px;
+  padding-inline: 12px;
+  font-size: 13px;
+  color: var(--text);
+}
+.example-menu .menu-button > svg:first-child {
+  color: var(--violet);
+}
+.example-menu .menu-button > span {
+  flex: 1;
+  text-align: left;
+}
+.example-menu .menu-list {
+  left: auto;
+  right: 0;
+  width: 300px;
+}
+@media (max-width: 900px) {
+  .example-menu > span {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .example-menu {
+    margin-left: auto;
+  }
+  .example-menu .menu-button {
+    min-width: 168px;
+    height: 34px;
+  }
+  .example-menu .menu-list {
+    width: min(300px, calc(100vw - 24px));
+  }
 }
 @media (max-width: 720px) {
   .speed-menu > span {
@@ -291,7 +359,7 @@
   padding-left: 8px;
   margin-left: 2px;
   border-left: 1px solid #edbd7a44;
-  font: 11px var(--mono);
+  font: 11px var(--sans);
 }
 @media (max-width: 1100px) {
   .predict-toggle {
@@ -314,4 +382,8 @@
   .hud-top .control-divider {
     display: none;
   }
+}
+/* The picker sits with the brand; the rest of the header goes to the right. */
+.app-header .example-menu {
+  margin-right: auto;
 }

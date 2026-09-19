@@ -1,4 +1,5 @@
 "use client";
+import { Arrowed } from "../components/Arrowed";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Dust, turnToDust } from "./Dust";
 import { useJourney } from "../animation/useJourney";
@@ -170,7 +171,10 @@ export function MemoryPanel({
                               initial={{ opacity: 0 }}
                               animate={{ opacity: 1 }}
                             >
-                              {formatValue(event.previousValue)} <span>→</span>
+                              <Arrowed>
+                                {formatValue(event.previousValue)}
+                              </Arrowed>{" "}
+                              <Arrowed>→</Arrowed>
                             </motion.span>
                           )}
                           <motion.div
@@ -197,14 +201,14 @@ export function MemoryPanel({
                               duration: 0.9 / speed,
                               times: [0, 0.5, 0.8, 1],
                             }}
-                            key={`${variable.id}-${arrived}-${formatValue(variable.value)}`}
+                            key={`${variable.id}-${arrived}-$<Arrowed>{formatValue(variable.value)}</Arrowed>`}
                             data-delivered={arrived}
                           >
                             <span>
                               {!arrived && !updating ? (
                                 <span className="empty-slot">···</span>
                               ) : (
-                                formatValue(shownValue)
+                                <Arrowed>{formatValue(shownValue)}</Arrowed>
                               )}
                             </span>
                           </motion.div>

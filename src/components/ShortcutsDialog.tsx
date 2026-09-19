@@ -1,7 +1,20 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, X } from "lucide-react";
 
+// Arrow keys are drawn, like every other arrow here, not typed.
+const arrowIcons: Record<string, React.ReactNode> = {
+  "→": <ArrowRight size={12} />,
+  "←": <ArrowLeft size={12} />,
+  "↑": <ArrowUp size={12} />,
+  "↓": <ArrowDown size={12} />,
+};
+const arrowNames: Record<string, string> = {
+  "→": "Right arrow",
+  "←": "Left arrow",
+  "↑": "Up arrow",
+  "↓": "Down arrow",
+};
 const groups: { title: string; keys: [string[], string][] }[] = [
   {
     title: "Playback",
@@ -18,7 +31,7 @@ const groups: { title: string; keys: [string[], string][] }[] = [
     keys: [
       [["Scroll"], "Zoom"],
       [["Drag"], "Pan the background, or a card by its title"],
-      [["Tab", "Enter", "↑ ↓ ← →"], "Pick a card and move it"],
+      [["Tab", "Enter", "↑", "↓", "←", "→"], "Pick a card and move it"],
     ],
   },
   {
@@ -78,7 +91,9 @@ export function ShortcutsDialog({
                 <div key={action}>
                   <dt>
                     {keys.map((key) => (
-                      <kbd key={key}>{key}</kbd>
+                      <kbd key={key} aria-label={arrowNames[key]}>
+                        {arrowIcons[key] ?? key}
+                      </kbd>
                     ))}
                   </dt>
                   <dd>{action}</dd>

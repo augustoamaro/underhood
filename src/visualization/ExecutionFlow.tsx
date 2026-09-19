@@ -1,4 +1,5 @@
 "use client";
+import { Arrowed } from "../components/Arrowed";
 import type { CSSProperties } from "react";
 import { useJourney } from "../animation/useJourney";
 import { motion, useReducedMotion } from "framer-motion";
@@ -108,7 +109,9 @@ export function ExecutionFlow({
             {registers.map((t) => (
               <div className="register-cell" key={t.from}>
                 <span>{t.fromLabel}</span>
-                <code data-anchor={t.from}>{formatValue(t.value)}</code>
+                <code data-anchor={t.from}>
+                  <Arrowed>{formatValue(t.value)}</Arrowed>
+                </code>
               </div>
             ))}
           </div>
@@ -275,7 +278,9 @@ export function ExecutionFlow({
                   <span key={p.name}>
                     <code>{p.name}</code>
                     <ArrowDown size={14} />
-                    <b>{formatValue(p.value)}</b>
+                    <b>
+                      <Arrowed>{formatValue(p.value)}</Arrowed>
+                    </b>
                   </span>
                 ))}
               </div>
@@ -299,12 +304,12 @@ export function ExecutionFlow({
           ) : event.type === "return" ? (
             <>
               <span className="expression-source">
-                {event.functionName}() → caller
+                <Arrowed>{`${event.functionName}() → caller`}</Arrowed>
               </span>
               <div className="return-expression">
                 <CornerUpLeft size={25} />
                 <span className="big-value tone-amber">
-                  {formatValue(event.value)}
+                  <Arrowed>{formatValue(event.value)}</Arrowed>
                 </span>
               </div>
               <span className="evaluation-hint">
@@ -320,7 +325,7 @@ export function ExecutionFlow({
                 <span>{event.name}</span>
                 <span className="equals">=</span>
                 <span className="big-value tone-violet">
-                  {formatValue(value)}
+                  <Arrowed>{formatValue(value)}</Arrowed>
                 </span>
               </div>
               <span className="evaluation-hint">
@@ -354,11 +359,13 @@ export function ExecutionFlow({
               </div>
               <div className="semantic-label">{description.label}</div>
               <span className="evaluation-hint">
-                {event.type === "loop-body-enter"
-                  ? `Iteration ${(event as LoopEvent).iteration}`
-                  : event.type === "complete"
-                    ? "Every value accounted for."
-                    : description.route.join(" → ")}
+                {event.type === "loop-body-enter" ? (
+                  `Iteration ${(event as LoopEvent).iteration}`
+                ) : event.type === "complete" ? (
+                  "Every value accounted for."
+                ) : (
+                  <Arrowed>{description.route.join(" → ")}</Arrowed>
+                )}
               </span>
             </>
           )}

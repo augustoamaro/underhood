@@ -11,6 +11,10 @@
   border-radius: 14px;
   box-shadow: 0 30px 90px #000a;
 }
+.sheet-dialog {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3e4d transparent;
+}
 .sheet-dialog::backdrop {
   background: #07080bcc;
   backdrop-filter: blur(3px);
@@ -38,7 +42,7 @@
   padding: 24px;
 }
 .prompt-origin {
-  font: 11px var(--mono);
+  font: 11px var(--sans);
   color: var(--blue);
   letter-spacing: 0.02em;
 }
@@ -264,7 +268,7 @@
 }
 .explain-step,
 .explain-line {
-  font: 11px var(--mono);
+  font: 11px var(--sans);
   color: var(--muted);
 }
 .explain-what {

@@ -1,4 +1,5 @@
 "use client";
+import { Arrowed } from "../components/Arrowed";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, Code2, Pencil, X } from "lucide-react";
@@ -74,7 +75,7 @@ function FocusedLine({
           className="code-became"
           title={`${line.slice(s.start, s.end)} became ${s.text}`}
         >
-          {s.text}
+          <Arrowed>{s.text}</Arrowed>
         </mark>,
       );
       at = s.end;

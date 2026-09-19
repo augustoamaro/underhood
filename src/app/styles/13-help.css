@@ -1,79 +1,37 @@
-/* How it works dialog. */
-
-.help-dialog {
-  background: #1b1d25;
+/* How it works: the same quiet sheet as the shortcuts, with room to read. */
+/* It shares the shortcuts sheet, so its own rules name both. */
+.sheet-dialog.help-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+.help-lead {
+  margin: 8px 0 4px;
+  max-width: 60ch;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #c9cbd8;
+}
+.help-dialog .help-rows > div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 16px;
+  min-height: 0;
+  padding: 7px 0;
+}
+.help-dialog .help-rows dt {
+  font-size: 12px;
+  font-weight: 550;
   color: var(--text);
-  border: 1px solid #444054;
-  border-radius: 14px;
-  width: min(520px, calc(100vw - 32px));
-  max-height: calc(100vh - 60px);
-  padding: 0;
-  box-shadow: 0 25px 90px #0008;
 }
-.help-dialog::backdrop {
-  background: #08090bbb;
-  backdrop-filter: blur(5px);
+.help-dialog .help-rows dd {
+  text-align: left;
+  line-height: 1.45;
 }
-.help-content {
-  padding: 27px;
-}
-.help-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--violet);
-}
-.help-content h2 {
-  font-size: 25px;
-  letter-spacing: -0.7px;
-  margin: 15px 0;
-}
-.help-content > p {
-  font-size: 13px;
-  line-height: 1.8;
-  color: var(--muted);
-}
-.help-content ol {
-  padding-left: 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 17px;
-  margin: 23px 0;
-}
-.help-content li {
-  color: var(--violet);
+.help-scope {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid #262a35;
   font-size: 12px;
-  padding-left: 4px;
-}
-.help-content li b {
-  color: #dedbea;
-  font-size: 13px;
-  font-weight: 550;
-  display: block;
-  margin-bottom: 5px;
-}
-.help-content li span {
-  color: #9495aa;
-  line-height: 1.7;
-}
-.supported-note b {
-  font-size: 12px;
-  color: #c5bfda;
-  font-weight: 550;
-}
-.supported-note p {
-  font-size: 11px;
-  color: #8b8fa4;
-  line-height: 1.8;
-  margin: 8px 0;
-}
-.help-done {
-  width: 100%;
-  margin-top: 16px;
-  justify-content: center;
-}
-@media (max-width: 720px) {
-  .help-content {
-    padding: 21px;
-  }
+  line-height: 1.6;
+  color: #b9bccb;
 }
