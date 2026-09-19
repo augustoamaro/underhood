@@ -214,9 +214,16 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
     }
     case "heap-allocate":
       return {
-        title: `Create ${event.objectType === "array" ? "an array" : "an object"} in the heap: ${event.objectId}.`,
-        detail:
-          "Arrays and objects do not fit inside a variable. They live in the heap, and what gets passed around is a reference to them: the way to reach that box.",
+        title: `Create ${
+          event.className
+            ? `${/^[aeiou]/i.test(event.className) ? "an" : "a"} ${event.className}`
+            : event.objectType === "array"
+              ? "an array"
+              : "an object"
+        } in the heap: ${event.objectId}.`,
+        detail: event.className
+          ? `A box of its own, shaped by ${event.className}. The methods are not in it: they live with the class, and every box of that class shares them.`
+          : "Arrays and objects do not fit inside a variable. They live in the heap, and what gets passed around is a reference to them: the way to reach that box.",
         label: "Create object",
         tone: "violet",
         route: ["Code", "Heap"],

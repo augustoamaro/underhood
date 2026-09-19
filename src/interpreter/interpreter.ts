@@ -17,8 +17,10 @@ import {
 } from "./primitives";
 import {
   formatValue,
+  isClassValue,
   isFunctionValue,
   isReference,
+  type ClassValue,
   type FunctionValue,
   type HeapObject,
   type Reference,
@@ -40,12 +42,26 @@ import {
 type HeapBox = {
   id: string;
   type: HeapObject["type"];
+  /** An instance knows its class, by name for the card and by id for lookup. */
+  className?: string;
+  classId?: string;
   entries: Map<string, Value>;
 };
 type Call = t.CallExpression | t.OptionalCallExpression;
 type Member = t.MemberExpression | t.OptionalMemberExpression;
 /** Where an optional chain stopped: the null or undefined a `?.` met. */
 type Stop = { stopped: Evaluated; link: t.Node };
+type ClassInfo = {
+  id: string;
+  name: string;
+  parentId?: string;
+  environment: Environment;
+  constructorFn?: FunctionValue;
+  methods: Map<string, FunctionValue>;
+  fields: t.ClassProperty[];
+  /** Error, TypeError, RangeError: JavaScript's own, with a message. */
+  native?: boolean;
+};
 
 /** A key JavaScript treats as a whole number: an array index. */
 const isIndex = (key: string) =>
@@ -134,8 +150,21 @@ export class Interpreter {
   // What a function value stands for: its code and the scope it was born in.
   private functionTable = new Map<
     string,
-    { node: t.Function; environment: Environment }
+    {
+      node: t.Function;
+      environment: Environment;
+      /** The class a method belongs to, which is where `super` starts. */
+      homeClassId?: string;
+    }
   >();
+  // What a class value stands for: its constructor, its methods, its fields,
+  // the scope it was born in, and the class it extends.
+  private classTable = new Map<string, ClassInfo>();
+  // The constructors running right now, innermost last: `super(...)` and the
+  // fields of a class need to know which one they belong to.
+  private constructing: { info: ClassInfo; instance: Reference }[] = [];
+  // The functions running right now, so `super.m()` finds its home class.
+  private running: string[] = [];
   // Scopes whose code has finished but which a function still remembers.
   private retained: Environment[] = [];
   private nameHint?: string;
@@ -174,7 +203,7 @@ export class Interpreter {
       const failure =
         error instanceof ThrowSignal
           ? {
-              message: `Uncaught ${formatValue(error.value)}. Nothing caught what this line threw.`,
+              message: `Uncaught ${this.thrownAs(error.value)}. Nothing caught what this line threw.`,
               line: error.line,
             }
           : { message: e.message, line: e.line };
@@ -283,6 +312,14 @@ export class Interpreter {
               this.line(declaration),
             );
         }
+      // A class name exists from the start of its block, like let: using it
+      // before the class statement is an error, not an unknown name.
+      if (t.isClassDeclaration(statement) && statement.id)
+        this.environment.reserve(
+          statement.id.name,
+          "let",
+          this.line(statement),
+        );
       if (t.isFunctionDeclaration(statement) && statement.id) {
         const name = statement.id.name;
         const binding = this.environment.registerFunction(
@@ -300,6 +337,15 @@ export class Interpreter {
     }
   }
   private read(node: t.Identifier): Evaluated {
+    // JavaScript's own error classes, made when a program first names one.
+    if (
+      ["Error", "TypeError", "RangeError"].includes(node.name) &&
+      !this.hasBinding(node.name)
+    )
+      return {
+        value: this.errorClass(node.name),
+        source: { kind: "code", line: this.line(node) },
+      };
     if (
       ["undefined", "NaN", "Infinity"].includes(node.name) &&
       !this.hasBinding(node.name)
@@ -359,6 +405,195 @@ export class Interpreter {
     };
     statements.forEach(visit);
   }
+  /** A class declaration becomes a value; its body goes into the class table. */
+  private makeClass(node: t.ClassDeclaration): ClassValue {
+    // The parser refuses a class with no name.
+    const name = node.id!.name;
+    const parent = node.superClass
+      ? this.evaluate(node.superClass).value
+      : undefined;
+    if (node.superClass && !isClassValue(parent))
+      throw new InterpreterError(
+        `${this.text(node.superClass)} is not a class, so ${name} cannot extend it.`,
+        this.line(node),
+      );
+    const id = `class-${this.serial++}`;
+    const info: ClassInfo = {
+      id,
+      name,
+      parentId: isClassValue(parent) ? parent.id : undefined,
+      environment: this.environment,
+      methods: new Map(),
+      fields: [],
+    };
+    for (const member of node.body.body) {
+      if (t.isClassProperty(member)) {
+        info.fields.push(member);
+        continue;
+      }
+      if (!t.isClassMethod(member)) return unsupported(member);
+      const key = (member.key as t.Identifier).name;
+      const fn = this.makeFunction(
+        member,
+        member.kind === "constructor" ? `new ${name}` : key,
+      );
+      this.functionTable.get(fn.id)!.homeClassId = id;
+      if (member.kind === "constructor") info.constructorFn = fn;
+      else info.methods.set(key, fn);
+    }
+    this.classTable.set(id, info);
+    return {
+      kind: "class",
+      id,
+      name,
+      params: info.constructorFn?.params ?? [],
+    };
+  }
+  /** Error, TypeError and RangeError, made the first time a program asks. */
+  private errorClass(name: string): ClassValue {
+    const id = `class-${name}`;
+    if (!this.classTable.has(id))
+      this.classTable.set(id, {
+        id,
+        name,
+        parentId: name === "Error" ? undefined : this.errorClass("Error").id,
+        environment: this.environment,
+        methods: new Map(),
+        fields: [],
+        native: true,
+      });
+    return { kind: "class", id, name, params: ["message"] };
+  }
+  /** How a thrown value reads in the error: `Error: boom`, or the value. */
+  private thrownAs(value: Value): string {
+    const box = isReference(value) ? this.heap.get(value.id) : undefined;
+    return box?.className && box.entries.has("message")
+      ? `${box.className}: ${this.toText(box.entries.get("message"))}`
+      : formatValue(value, this.heapSnapshot());
+  }
+  /** The `this` of the function running now, looked up like a name. */
+  private currentThis(): Value {
+    for (
+      let scope: Environment | undefined = this.environment;
+      scope;
+      scope = scope.parent
+    ) {
+      const binding = scope.bindings.get("this");
+      if (binding) return binding.value;
+    }
+    return undefined;
+  }
+  /** Every class in the chain, from this one outwards. */
+  private chainOf(id?: string): ClassInfo[] {
+    const chain: ClassInfo[] = [];
+    for (let at = id; at;) {
+      const info = this.classTable.get(at);
+      if (!info || chain.includes(info)) break;
+      chain.push(info);
+      at = info.parentId;
+    }
+    return chain;
+  }
+  /** A method of the box's class, or of the one it extends, and so on. */
+  private methodOf(box: HeapBox | undefined, key: string) {
+    for (const info of this.chainOf(box?.classId)) {
+      const method = info.methods.get(key);
+      if (method) return method;
+    }
+    return undefined;
+  }
+  /** What a box answers with: its own entry, else a method of its class. */
+  private lookup(box: HeapBox, key: string): Value {
+    if (box.entries.has(key)) return box.entries.get(key);
+    if (box.type === "array" && key === "length") return box.entries.size;
+    return this.methodOf(box, key);
+  }
+  /** `new C(…)`: a box of its own, then the constructors, outermost first. */
+  private construct(
+    node: t.NewExpression,
+    value: ClassValue,
+    args: Operand[],
+  ): Evaluated {
+    const info = this.classTable.get(value.id)!;
+    const made = this.allocate("object", [], node, info);
+    this.runConstructor(info, made.value as Reference, args, node);
+    return {
+      value: made.value,
+      source: { kind: "heap", id: (made.value as Reference).id },
+    };
+  }
+  private runConstructor(
+    info: ClassInfo,
+    instance: Reference,
+    args: Operand[],
+    node: t.Node,
+  ) {
+    if (info.native) {
+      const box = this.heap.get(instance.id)!;
+      const message = args[0]?.value;
+      this.setProperty(
+        box,
+        "message",
+        {
+          value: message === undefined ? "" : this.toText(message),
+          source: args[0]?.source ?? { kind: "code", line: this.line(node) },
+        },
+        node,
+      );
+      return;
+    }
+    if (!info.constructorFn) {
+      // No constructor of its own: the parent's runs with the same arguments.
+      const parent = this.classTable.get(info.parentId ?? "");
+      if (parent) this.runConstructor(parent, instance, args, node);
+      this.runFields(info, instance);
+      return;
+    }
+    this.constructing.push({ info, instance });
+    try {
+      // With no parent there is no super() to wait for: the fields are stored
+      // before the constructor's own statements.
+      if (!info.parentId) this.runFields(info, instance);
+      this.callFunction(
+        node as unknown as Call,
+        info.constructorFn,
+        args,
+        instance,
+      );
+    } finally {
+      this.constructing.pop();
+    }
+  }
+  /** `total = 0` in a class body: stored on the box, with `this` in reach. */
+  private runFields(info: ClassInfo, instance: Reference) {
+    if (!info.fields.length) return;
+    const previous = this.environment;
+    const scope = new Environment(
+      `fields-${this.serial++}`,
+      `${info.name} fields`,
+      "block",
+      info.environment,
+    );
+    scope.initialize("this", instance, "parameter", this.line(info.fields[0]));
+    this.environment = scope;
+    try {
+      const box = this.heap.get(instance.id)!;
+      for (const field of info.fields)
+        this.setProperty(
+          box,
+          (field.key as t.Identifier).name,
+          field.value
+            ? this.evaluate(field.value as t.Expression)
+            : {
+                value: undefined,
+                source: { kind: "code", line: this.line(field) },
+              },
+          field,
+        );
+    } finally {
+      this.environment = previous;
+    }
+  }
   private makeFunction(node: t.Function, name: string): FunctionValue {
     const id = `fn-${this.serial++}`;
     this.functionTable.set(id, { node, environment: this.environment });
@@ -380,6 +615,7 @@ export class Interpreter {
         copy = {
           id: object.id,
           type: object.type,
+          className: object.className,
           entries: [...object.entries].map(([key, value]) => ({ key, value })),
         };
         this.heapCopies.set(object.id, copy);
@@ -395,6 +631,7 @@ export class Interpreter {
     type: HeapObject["type"],
     entries: [string, Value][],
     node: t.Node,
+    instanceOf?: ClassInfo,
   ): Evaluated {
     const line = this.line(node);
     if (this.heap.size >= MAX_OBJECTS)
@@ -411,12 +648,21 @@ export class Interpreter {
     this.heap.set(id, {
       id,
       type,
+      className: instanceOf?.name,
+      classId: instanceOf?.id,
       entries: new Map(type === "object" ? jsOrder(entries) : entries),
     });
     this.heapList = undefined;
     const value: Reference = { kind: "ref", id };
     this.emit(
-      { type: "heap-allocate", line, objectId: id, objectType: type, value },
+      {
+        type: "heap-allocate",
+        line,
+        objectId: id,
+        objectType: type,
+        className: instanceOf?.name,
+        value,
+      },
       node,
     );
     return { value, source: { kind: "heap", id } };
@@ -527,10 +773,7 @@ export class Interpreter {
     if (!("receiver" in primitive)) return primitive;
     // The receiver is already evaluated; it must not run twice.
     const { object, key } = this.place(node, "reading", primitive.receiver);
-    const value =
-      object.type === "array" && key === "length"
-        ? object.entries.size
-        : object.entries.get(key);
+    const value = this.lookup(object, key);
     this.emit(
       {
         type: "property-read",
@@ -780,7 +1023,7 @@ export class Interpreter {
     const object = isReference(target.value)
       ? this.heap.get(target.value.id)
       : undefined;
-    const own = object?.entries.get(name);
+    const own = object && this.lookup(object, name);
     if (isFunctionValue(own))
       return this.callFunction(call, own, undefined, target.value);
     if (typeof target.value === "string" || typeof target.value === "number") {
@@ -1238,7 +1481,7 @@ export class Interpreter {
     const object = isReference(target.value)
       ? this.heap.get(target.value.id)
       : undefined;
-    const own = object?.entries.get(key);
+    const own = object && this.lookup(object, key);
     if (isFunctionValue(own))
       return this.callFunction(call, own, undefined, target.value);
     // A name the value inherits (`xs["push"]`, `o["toString"]`) is a method
@@ -1283,6 +1526,7 @@ export class Interpreter {
    */
   private inherits(value: Value, key: string) {
     const box = isReference(value) ? this.heap.get(value.id) : undefined;
+    if (box && this.methodOf(box, key)) return true;
     const prototype = box
       ? box.type === "array"
         ? Array.prototype
@@ -1489,7 +1733,7 @@ export class Interpreter {
         const key = callee.computed
           ? this.toText(this.evaluate(callee.property).value)
           : (callee.property as t.Identifier).name;
-        const own = box?.entries.get(key);
+        const own = box && this.lookup(box, key);
         if (isFunctionValue(own))
           return this.callFunction(node, own, undefined, object.value);
         if (own === undefined && this.inherits(object.value, key))
@@ -1630,7 +1874,8 @@ export class Interpreter {
     const cached = this.thisUsers.get(node);
     if (cached !== undefined) return cached;
     const visit = (n: t.Node): boolean => {
-      if (t.isThisExpression(n)) return true;
+      // `super.m()` is a call on the same box, so it needs `this` too.
+      if (t.isThisExpression(n) || t.isSuper(n)) return true;
       // An inner ordinary function has its own this; an arrow borrows ours.
       if (n !== node && t.isFunction(n) && !t.isArrowFunctionExpression(n))
         return false;
@@ -1646,10 +1891,9 @@ export class Interpreter {
     this.thisUsers.set(node, uses);
     return uses;
   }
-  /** String conversion, which for objects needs the heap. */
-  /** What a native operation sees: an array or a function arrives as text. */
+  /** What a native operation sees: a box, a function or a class as text. */
   private primitive(value: Value): Primitive {
-    return isReference(value) || isFunctionValue(value)
+    return isReference(value) || isFunctionValue(value) || isClassValue(value)
       ? this.toText(value)
       : value;
   }
@@ -1851,6 +2095,19 @@ export class Interpreter {
       }
       return { value: undefined, source: { kind: "code", line } };
     }
+    if (t.isNewExpression(node)) {
+      const target = this.evaluate(node.callee as t.Expression);
+      if (!isClassValue(target.value))
+        throw new InterpreterError(
+          `${this.text(node.callee as t.Node)} is not a class, so new cannot make one.`,
+          line,
+        );
+      return this.construct(
+        node,
+        target.value,
+        this.evaluateArguments(node.arguments),
+      );
+    }
     if (t.isMemberExpression(node)) return this.getProperty(node);
     if (
       t.isOptionalMemberExpression(node) ||
@@ -1893,6 +2150,40 @@ export class Interpreter {
       t.isTSNonNullExpression(node)
     )
       return this.evaluate(node.expression, suppress);
+    if (t.isBinaryExpression(node, { operator: "instanceof" })) {
+      const left = this.evaluate(node.left);
+      const right = this.evaluate(node.right);
+      if (!isClassValue(right.value))
+        throw new InterpreterError(
+          `Right-hand side of 'instanceof' is not a class.`,
+          line,
+        );
+      const box = isReference(left.value)
+        ? this.heap.get(left.value.id)
+        : undefined;
+      const value = this.chainOf(box?.classId).some(
+        (info) => info.id === (right.value as ClassValue).id,
+      );
+      const resolved = `${formatValue(left.value, this.heapSnapshot())} instanceof ${right.value.name}`;
+      const operands: Operand[] = [
+        { ...left, label: this.text(node.left) },
+        { ...right, label: this.text(node.right) },
+      ];
+      this.lastEvaluation = { expression: this.text(node), resolved, operands };
+      if (!suppress)
+        this.emit(
+          {
+            type: "evaluate",
+            line,
+            expression: this.text(node),
+            resolved,
+            value,
+            operands,
+          },
+          node,
+        );
+      return { value, source: { kind: "evaluation" } };
+    }
     if (t.isBinaryExpression(node, { operator: "in" })) {
       const left = this.evaluate(node.left);
       const right = this.evaluate(node.right);
@@ -1911,6 +2202,7 @@ export class Interpreter {
       // Only the name is looked up; nothing of the host runs.
       const value =
         object.entries.has(key) ||
+        !!this.methodOf(object, key) ||
         key in (object.type === "array" ? Array.prototype : Object.prototype);
       const resolved = `${formatValue(left.value)} in ${formatValue(right.value, this.heapSnapshot())}`;
       const operands: Operand[] = [
@@ -2011,7 +2303,8 @@ export class Interpreter {
             : node.operator === "+"
               ? Number(argument.value)
               : node.operator === "typeof"
-                ? isFunctionValue(argument.value)
+                ? isFunctionValue(argument.value) ||
+                  isClassValue(argument.value)
                   ? "function"
                   : typeof argument.value
                 : undefined;
@@ -2167,6 +2460,51 @@ export class Interpreter {
         node,
       );
       return { value, source: { kind: "memory", id: binding.id } };
+    }
+    if (t.isCallExpression(node) && t.isSuper(node.callee)) {
+      const frame = this.constructing.at(-1);
+      const parent = this.classTable.get(frame?.info.parentId ?? "");
+      if (!frame || !parent)
+        throw new InterpreterError(
+          "super() only works in the constructor of a class that extends another.",
+          line,
+        );
+      this.runConstructor(
+        parent,
+        frame.instance,
+        this.evaluateArguments(node.arguments),
+        node,
+      );
+      // The fields of this class are stored once the parent is done with the box.
+      this.runFields(frame.info, frame.instance);
+      return { value: undefined, source: { kind: "code", line } };
+    }
+    if (
+      t.isCallExpression(node) &&
+      t.isMemberExpression(node.callee) &&
+      t.isSuper(node.callee.object)
+    ) {
+      // `super.m()`: the method of the class above the one this method is in,
+      // called on the same box.
+      const home = this.functionTable.get(
+        this.running.at(-1) ?? "",
+      )?.homeClassId;
+      const parent = this.classTable.get(
+        this.classTable.get(home ?? "")?.parentId ?? "",
+      );
+      const key = (node.callee.property as t.Identifier).name;
+      const method =
+        parent &&
+        this.chainOf(parent.id)
+          .map((i) => i.methods.get(key))
+          .find(Boolean);
+      const receiver = this.currentThis();
+      if (!method)
+        throw new InterpreterError(
+          `super.${key}() is not there: no class above this one has it.`,
+          line,
+        );
+      return this.callFunction(node, method, undefined, receiver);
     }
     if (t.isCallExpression(node) && t.isOptionalMemberExpression(node.callee)) {
       // `(a?.f)()`: parentheses end the chain, but the call is still made on
@@ -2336,6 +2674,7 @@ export class Interpreter {
       call,
     );
     const previous = this.environment;
+    this.running.push(target.id);
     const scope = new Environment(
       frameId,
       `${name}()`,
@@ -2424,6 +2763,7 @@ export class Interpreter {
     } finally {
       this.leave(scope);
       this.environment = previous;
+      this.running.pop();
       this.stack.pop();
     }
     this.emit(
@@ -3010,6 +3350,28 @@ export class Interpreter {
         this.environment = previous;
       }
       this.exitLoop(loop, node, broke);
+      return;
+    }
+    if (t.isClassDeclaration(node)) {
+      const value = this.makeClass(node);
+      const binding = this.environment.initialize(
+        value.name,
+        value,
+        "let",
+        line,
+      );
+      this.emit(
+        {
+          type: "declare",
+          line,
+          name: value.name,
+          value,
+          kind: "let",
+          variableId: binding.id,
+          source: { kind: "code", line },
+        },
+        node.id ?? node,
+      );
       return;
     }
     if (t.isVariableDeclaration(node)) {

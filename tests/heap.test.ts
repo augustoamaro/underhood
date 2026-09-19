@@ -133,7 +133,7 @@ describe("the heap: values that live outside their variable", () => {
     for (const source of [
       "window.alert(1)",
       "const xs = [1];\nxs.flatMap(1);",
-      "class A {}",
+      "class A {\n  static m() {}\n}",
       "const o = { get x() { return 1; } };",
       "const d = new Date();",
       "const xs = [1, , 2];",

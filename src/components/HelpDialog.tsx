@@ -110,13 +110,14 @@ export function HelpDialog({
             let, const, var, primitive values, arrays and objects with their
             methods, this, destructuring and spread, arithmetic, comparisons, if
             / else, switch, the ? : operator, while, do…while, for, for…of,
-            for…in, delete, in, optional chaining (?.), JSON, break, continue,
-            throw, try / catch / finally, functions (declarations, expressions
-            and arrows), default and rest parameters, functions as values,
-            closures, console.log, the everyday methods of text and numbers,
-            Math, Number(), String(), parseInt(), prompt() and template strings.
-            Basic TypeScript annotations are accepted and ignored. Classes,
-            promises and the event loop are not here yet.
+            for…in, delete, in, optional chaining (?.), JSON, classes (new,
+            methods, extends, super, instanceof), break, continue, throw, try /
+            catch / finally, functions (declarations, expressions and arrows),
+            default and rest parameters, functions as values, closures,
+            console.log, the everyday methods of text and numbers, Math,
+            Number(), String(), parseInt(), prompt() and template strings. Basic
+            TypeScript annotations are accepted and ignored. Promises and the
+            event loop are not here yet.
           </p>
         </section>
       </div>

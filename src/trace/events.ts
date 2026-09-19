@@ -6,19 +6,31 @@ export type FunctionValue = {
   name: string;
   params: string[];
 };
+/** A class is a value too, like a function: its body lives in a table. */
+export type ClassValue = {
+  kind: "class";
+  id: string;
+  name: string;
+  params: string[];
+};
 export type Primitive = string | number | boolean | null | undefined;
 /** Arrays and objects live in the heap; a variable only holds the way there.
     Two references are the same object when their ids match. */
 export type Reference = { kind: "ref"; id: string };
-export type Value = Primitive | FunctionValue | Reference;
+export type Value = Primitive | FunctionValue | ClassValue | Reference;
 export type HeapObject = {
   id: string;
   type: "array" | "object";
+  /** An instance knows what it is: the box shows `Conta`, not "object". */
+  className?: string;
   /** Arrays use "0", "1", … in order; `length` is derived, never stored. */
   entries: { key: string; value: Value }[];
 };
 export function isReference(value: Value): value is Reference {
   return typeof value === "object" && value !== null && value.kind === "ref";
+}
+export function isClassValue(value: Value): value is ClassValue {
+  return typeof value === "object" && value !== null && value.kind === "class";
 }
 export function isFunctionValue(value: Value): value is FunctionValue {
   return (
@@ -151,6 +163,8 @@ type EventPayload =
   | { type: "scope-exit"; name: string }
   | {
       type: "heap-allocate";
+      /** The class of a new instance, when it has one. */
+      className?: string;
       objectId: string;
       objectType: HeapObject["type"];
       value: Reference;
@@ -272,6 +286,13 @@ export const initialState: RuntimeState = {
   inputs: [],
   heap: [],
 };
+/** What a value is, in one word: an instance says its class. */
+export function valueLabel(value: Value, heap?: HeapObject[]): string {
+  const box = isReference(value)
+    ? heap?.find((h) => h.id === value.id)
+    : undefined;
+  return box?.className ?? valueType(value, heap);
+}
 /** With the heap at hand an object prints its contents; without it, its address. */
 export function formatValue(value: Value, heap?: HeapObject[]): string {
   if (isReference(value)) {
@@ -279,10 +300,14 @@ export function formatValue(value: Value, heap?: HeapObject[]): string {
     if (!object) return `→ ${value.id}`;
     // One level deep: what is inside an inner object is one arrow away.
     const inner = (v: Value) => formatValue(v);
+    const entries = object.entries
+      .map((e) => `${e.key}: ${inner(e.value)}`)
+      .join(", ");
     return object.type === "array"
       ? `[${object.entries.map((e) => inner(e.value)).join(", ")}]`
-      : `{${object.entries.map((e) => `${e.key}: ${inner(e.value)}`).join(", ")}}`;
+      : `${object.className ? `${object.className} ` : ""}{${entries}}`;
   }
+  if (isClassValue(value)) return `class ${value.name}`;
   if (isFunctionValue(value))
     return `ƒ ${value.name || "anonymous"}(${value.params.join(", ")})`;
   if (typeof value === "string") return JSON.stringify(value);
@@ -294,7 +319,9 @@ export function valueType(value: Value, heap?: HeapObject[]): string {
     return heap?.find((h) => h.id === value.id)?.type ?? "object";
   return value === null
     ? "null"
-    : isFunctionValue(value)
-      ? "function"
-      : typeof value;
+    : isClassValue(value)
+      ? "class"
+      : isFunctionValue(value)
+        ? "function"
+        : typeof value;
 }

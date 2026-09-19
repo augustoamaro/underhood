@@ -36,12 +36,14 @@ describe("a program that stops with its own error", () => {
   });
   it("tells a syntax error and a gap in the visualizer apart from it", () => {
     expect(interpret("const x = ;").error?.kind).toBe("syntax");
-    expect(interpret("class A {}").error?.kind).toBe("limit");
+    expect(interpret("class A {\n  static m() {}\n}").error?.kind).toBe(
+      "limit",
+    );
     expect(interpret("let i = 0;\nwhile (true) {\n  i++;\n}").error?.kind).toBe(
       "limit",
     );
     // Neither records a step of its own.
-    expect(interpret("class A {}").steps).toHaveLength(0);
+    expect(interpret("class A {\n  static m() {}\n}").steps).toHaveLength(0);
   });
 });
 

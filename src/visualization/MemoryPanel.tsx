@@ -8,6 +8,7 @@ import { Box, Braces, Database, Link2, LockKeyhole } from "lucide-react";
 import {
   isReference,
   formatValue,
+  valueLabel,
   valueType,
   type ExecutionEvent,
   type RuntimeState,
@@ -227,7 +228,7 @@ export function MemoryPanel({
                             <span className="variable-type">
                               {variable.kind === "function"
                                 ? "function"
-                                : valueType(variable.value, state.heap)}
+                                : valueLabel(variable.value, state.heap)}
                             </span>
                           )}
                         </motion.div>

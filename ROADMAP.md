@@ -1,8 +1,8 @@
 # Roadmap
 
 What the visualizer teaches today, and the steps that would raise the ceiling.
-Decided together on 2026-09-19. Step 1 is done up to H4, steps 2 and 3 are
-done; the rest is not started.
+Decided together on 2026-09-19. Steps 1 (including H5), 2 and 3 are done;
+asynchrony is next.
 
 ## Today
 
@@ -10,8 +10,9 @@ The imperative core, functions as values, and the heap (arrays and objects,
 their methods, `this`, destructuring, spread): variables and scope (`var`
 included), decisions and `switch`, loops, recursion, closures, callbacks,
 `throw` / `try` / `catch` / `finally`, the everyday methods of text and numbers,
-`Math`, conversions, objects as dictionaries (`for…in`, `delete`, `in`, `?.`)
-and JSON. No classes, no asynchrony.
+`Math`, conversions, objects as dictionaries (`for…in`, `delete`, `in`, `?.`),
+JSON, and classes (`new`, methods, `extends`, `super`, `instanceof`, errors as
+objects). No asynchrony.
 
 ## Next steps, in the order that makes sense
 
@@ -33,8 +34,13 @@ runs. The list grows gradually.
 
 The design is in `docs/heap-design.md`. **H1 to H4 are done**: the model, the
 Heap card and its arrows, array methods with and without callbacks, `for…of`,
-methods and `this`, destructuring, spread and rest. **Classes (H5: `class`, `constructor`, `new`, methods, `extends`)
-were left out on purpose**, to be decided once H4 is in use.
+methods and `this`, destructuring, spread and rest. **H5, classes, is done too** (2026-09-19), designed in
+`docs/classes-design.md`: `class`, `constructor`, fields, methods, `new`,
+`extends`, `super`, `instanceof`, and `Error` / `TypeError` / `RangeError` as
+classes whose instances carry a `message`. A class is a value that lives
+outside the heap; an instance is a box labelled with its class, holding only
+what the constructor stored. Left out, each with its own message: `static`,
+getters and setters, private names, and class expressions.
 
 ### 2. Text and numbers that answer questions (done)
 
@@ -87,8 +93,8 @@ Bugs found on the way, all fixed:
   held something else; and the code line showed `xs.map(f)` as one entry, or
   as what one call of f returned.
 
-Left for later: `new Error("x")` and `e.message` wait for `new`, which arrives
-with classes (H5). The rest was finished on 2026-09-19: `o.f?.()`, `fill`,
+Left for later: nothing. `new Error("x")` and `e.message` came with classes.
+The rest was finished on 2026-09-19: `o.f?.()`, `fill`,
 `Object.assign`, `Object.fromEntries`, and the computation behind every box a
 method hands back.
 
@@ -101,6 +107,77 @@ works once future events are modeled.
 ### Probably never
 
 Modules, the DOM, `fetch`, generators, real TypeScript type checking.
+
+## Beyond JavaScript (ideas, not started)
+
+Talked through on 2026-09-19. The architecture has two halves: the parser and
+interpreter, which only understand JavaScript, and events + snapshots +
+playback + canvas (rails, timeline, Predict, breakpoints, Share), which only
+understand "a value left here and arrived there". The two ideas below reuse
+different halves.
+
+### React (large, after classes and asynchrony)
+
+A **model** of React inside the interpreter, the way `prompt()` is modeled;
+running the real React would break the rule that no host code ever runs.
+
+Much of the base exists: a component is a function call (frames on the stack),
+`const [n, setN] = useState(0)` is destructuring, and closures are already
+drawn, so a **stale closure** would be visible on screen, which is where most
+learners get stuck. A click on a button would work like `prompt()`: the trace
+suspends, the learner acts on a "screen" card, and the trace is regenerated
+with the same prefix.
+
+Missing: JSX (Babel parses it; elements become boxes in the heap), hooks as
+modeled built-ins, new events (render, hook read, diff, commit, effect), and
+new cards (component tree, hook slots of each component, the screen).
+
+The limit is `useEffect` with `fetch`: it needs step 4, and `fetch` and the DOM
+are under "Probably never". Without them the subset is `useState`, `useRef`,
+`useMemo`, props, `key` and reconciliation, and synchronous effects. About the
+size of the heap or larger.
+
+### AI Engineer: the agent loop (smaller, almost a second product)
+
+The audience is the AI Engineer, not the researcher: one builds the engine, the
+other builds the car around it. So the model is a **closed card**: context goes
+in, a message or a tool request comes out, and everything shown happens outside
+it. Tokens becoming embeddings, attention, layers, logits, training and weights
+stay out; good visualizers for them exist, and the car builder does not need
+them. The one piece of the engine that enters is the token as a unit of
+measure (context and cost are counted in it), and perhaps temperature, as a
+knob.
+
+Cards: your code, the messages array / context window, the model, tools, the
+vector store, output. What the steps teach:
+
+- The model keeps no state: the whole messages array travels to it every turn.
+- The model only _asks_ for a tool. Your code runs it, the result goes back as
+  a message, and the model is called again.
+- The context window has a capacity and fills up; when it overflows, something
+  is cut or summarized, on screen.
+- RAG: the question goes to the vector store, the top-k passages come back and
+  are pasted into the prompt. The model read what arrived, it did not "query a
+  database".
+- System prompt, `stop_reason`, structured output and retries as explicit
+  steps.
+- Cost and cache: the repeated prefix is reused, and tokens add up on every
+  turn of the loop.
+
+Predict fits well ("what will `stop_reason` be?", "what does the model receive
+now?").
+
+The interpreter is not used: a trace is a recorded or hand-written script, so
+there is no API key and no backend, and the same program always gives the same
+trace, as seeded `Math.random()` does today. The work is generalizing the cards
+and `Source` beyond the JavaScript panels.
+
+Examples, in the same progression as the JavaScript ones: a single call; a
+two-turn conversation (the history sent again); one tool; a loop with several
+tools; RAG; the context overflowing.
+
+Cheap to try first: two or three hand-written traces would show whether the
+metaphor holds before anything is invested in it.
 
 ## Known gaps
 

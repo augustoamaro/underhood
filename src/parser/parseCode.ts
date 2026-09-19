@@ -56,6 +56,12 @@ const allowed = new Set([
   "BreakStatement",
   "ContinueStatement",
   "ConditionalExpression",
+  "ClassDeclaration",
+  "ClassBody",
+  "ClassMethod",
+  "ClassProperty",
+  "NewExpression",
+  "Super",
   "FunctionDeclaration",
   "FunctionExpression",
   "ArrowFunctionExpression",
@@ -100,6 +106,7 @@ const binary = new Set([
   "==",
   "!=",
   "in",
+  "instanceof",
 ]);
 export function parseCode(code: string): t.File {
   if (code.length > 20_000)
@@ -124,6 +131,14 @@ export function parseCode(code: string): t.File {
         "This program is too complex. Try a smaller example.",
         node.loc?.start.line,
       );
+    if (t.isClassExpression(node))
+      unsupported(node, "class expressions: give the class a name, class X {}");
+    if (
+      t.isPrivateName(node) ||
+      node.type === "ClassPrivateProperty" ||
+      node.type === "ClassPrivateMethod"
+    )
+      unsupported(node, "private names, like #total");
     if (!allowed.has(node.type)) unsupported(node);
     if (
       t.isVariableDeclaration(node) &&
@@ -150,6 +165,16 @@ export function parseCode(code: string): t.File {
       unsupported(node, "labels");
     if (t.isVariableDeclaration(node) && node.declare)
       unsupported(node, "ambient declarations do not create runtime variables");
+    if (t.isClassMethod(node) || t.isClassProperty(node)) {
+      if (node.static) unsupported(node, "static members");
+      if (node.computed) unsupported(node, "computed member names");
+      if (
+        t.isClassMethod(node) &&
+        node.kind !== "constructor" &&
+        node.kind !== "method"
+      )
+        unsupported(node, "getters and setters");
+    }
     if (t.isFunction(node)) {
       if (node.async || node.generator)
         unsupported(node, "async functions and generators");
@@ -241,6 +266,7 @@ export function parseCode(code: string): t.File {
     "prompt",
   ]);
   const callable = new Set([
+    "Super",
     "Identifier",
     "CallExpression",
     "OptionalCallExpression",
@@ -263,6 +289,7 @@ export function parseCode(code: string): t.File {
     if (t.isVariableDeclarator(node))
       for (const name of Object.keys(t.getBindingIdentifiers(node.id)))
         declared.add(name);
+    if (t.isClassDeclaration(node) && node.id) declared.add(node.id.name);
     if (t.isCatchClause(node) && t.isIdentifier(node.param))
       declared.add(node.param.name);
     if (t.isFunction(node)) {

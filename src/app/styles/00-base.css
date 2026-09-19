@@ -212,9 +212,16 @@ h1 {
   border-color: #86b8ef38;
   background: #86b8ef0d;
 }
-.value-function {
+.value-function,
+.value-class {
   font-size: 11px;
   min-width: 50px;
+}
+/* A class is a value of its own kind: neither data nor a plain function. */
+.value-class {
+  color: #d6c8fb;
+  border-color: #a596fa4d;
+  background: #a596fa12;
 }
 .panel-note {
   padding: 10px 14px;

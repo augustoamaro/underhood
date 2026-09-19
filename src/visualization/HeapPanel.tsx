@@ -49,7 +49,7 @@ export function HeapPanel({ heap }: { heap: HeapObject[] }) {
                 <div className="heap-object-title">
                   <code>{object.id}</code>
                   <span>
-                    {object.type}
+                    {object.className ?? object.type}
                     {object.type === "array" && (
                       <span
                         className="heap-length"
