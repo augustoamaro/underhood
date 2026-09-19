@@ -144,3 +144,8 @@
   background: #151b23e6;
   backdrop-filter: blur(6px);
 }
+.canvas-actions button[aria-pressed="true"] {
+  color: var(--violet);
+  background: #a596fa1f;
+  border-color: #a596fa59;
+}

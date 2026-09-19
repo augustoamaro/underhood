@@ -18,7 +18,14 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { Focus, Maximize, Minus, Plus, RotateCcw } from "lucide-react";
+import {
+  Focus,
+  LocateFixed,
+  Maximize,
+  Minus,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import { useJourney } from "../animation/useJourney";
 import type { ExecutionEvent, LoopKind, RuntimeState } from "../trace/events";
 import {
@@ -157,7 +164,15 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
 }
 const nodeTypes = { runtime: RuntimeCard };
 
-function CanvasTools({ resetLayout }: { resetLayout: () => void }) {
+function CanvasTools({
+  resetLayout,
+  follow,
+  onFollow,
+}: {
+  resetLayout: () => void;
+  follow: boolean;
+  onFollow: () => void;
+}) {
   const { zoomIn, zoomOut, fitView } = useReactFlow<CardNode>();
   const { zoom } = useViewport();
   const journey = useJourney();
@@ -208,6 +223,14 @@ function CanvasTools({ resetLayout }: { resetLayout: () => void }) {
           <Focus size={15} />
         </button>
         <button
+          aria-label="Follow the value"
+          aria-pressed={follow}
+          title="Keep the camera on the value as it travels"
+          onClick={onFollow}
+        >
+          <LocateFixed size={15} />
+        </button>
+        <button
           aria-label="Reset card positions"
           title="Reset card positions"
           onClick={resetLayout}
@@ -251,6 +274,45 @@ function CanvasScene(p: Props) {
     hasInput.current = showInput;
     arrangeLatest.current();
   }, [showInput]);
+  // Following: on a phone only one card is legible at a time, so the camera
+  // frames the origin and then travels with the value to its destination. It
+  // is on by default only where the whole scene cannot be read at once.
+  const journey = useJourney();
+  const [followChoice, setFollowChoice] = useState<boolean>();
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setNarrow(entry.contentRect.width < 720),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const follow = followChoice ?? narrow;
+  const transfer = journey.transfers[journey.active];
+  const leaving = journey.phase === "source";
+  const target = transfer
+    ? leaving
+      ? transfer.fromArea
+      : transfer.toArea
+    : undefined;
+  useEffect(() => {
+    if (!follow || !target) return;
+    const ids = narrow
+      ? [target]
+      : [transfer!.fromArea, transfer!.toArea].filter(
+          (area, i, all) => all.indexOf(area) === i,
+        );
+    fitView({
+      nodes: ids.map((id) => ({ id })),
+      padding: narrow ? 0.06 : 0.2,
+      maxZoom: 1,
+      duration: journey.reduced ? 0 : leaving ? 250 : 700 / p.speed,
+    });
+    // The camera moves with the phase of the journey, not with every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [follow, narrow, target, journey.runKey, journey.active]);
   // A waiting prompt must never sit outside the view.
   useEffect(() => {
     if (!p.awaitingInput) return;
@@ -355,7 +417,11 @@ function CanvasScene(p: Props) {
           <Background color="#343c4c" gap={22} size={1} />
         </ReactFlow>
         {/* Overlays, so the canvas keeps the whole height. */}
-        <CanvasTools resetLayout={arrange} />
+        <CanvasTools
+          resetLayout={arrange}
+          follow={follow}
+          onFollow={() => setFollowChoice(!follow)}
+        />
       </div>
     </SceneContext.Provider>
   );
