@@ -1,7 +1,7 @@
 # Roadmap
 
 What the visualizer teaches today, and the steps that would raise the ceiling.
-Decided together on 2026-09-19. Every step below is done.
+Decided together on 2026-09-19. Steps 1 to 4 are done; step 5 is designed.
 
 ## Today
 
@@ -118,6 +118,20 @@ resumes it. A rejection is thrown back in at the `await`, where the function's
 own `try` can catch it.
 
 `for await` and generators are refused, each by name.
+
+### 5. React mode (designed, not started)
+
+A second mode behind a **JS · TS / React** selector, never mixed with the
+first: its own parser settings (JSX breaks TypeScript's `<T>value`), its own
+examples and its own cards — **Components** (instances, props, hooks by call
+order) and **Browser** (the simulated page, clickable). It shows the machine
+nobody sees: a click runs a handler, `setState` asks for another render, the
+component runs again, the new elements are compared with the old, and one text
+node changes in the browser. Clicks are recorded the way `prompt()` answers
+are, so Previous, Replay and share links keep working.
+
+The design, the phases (R1 to R4, each with its "done when") and a guide for
+whoever continues are in `docs/react-design.md`.
 
 ### Probably never
 
