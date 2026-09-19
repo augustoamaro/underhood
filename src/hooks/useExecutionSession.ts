@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { interpret } from "../interpreter/interpreter";
 import { initialState } from "../trace/events";
 import { entersBreakpoint, nextBreakpoint } from "../trace/breakpoints";
+import { predictionFor } from "../trace/prediction";
 import { useJourneyClock } from "../animation/useJourney";
 
 /** Playback owns the cursor and recorded inputs; the editor only supplies source. */
@@ -11,6 +12,7 @@ export function useExecutionSession(
   editing: boolean,
   helpOpen: boolean,
   breakpoints: ReadonlySet<number>,
+  predicting: boolean,
 ) {
   const [inputs, setInputs] = useState<(string | null)[]>([]);
   const [index, setIndex] = useState(-1);
@@ -19,6 +21,11 @@ export function useExecutionSession(
   const [revision, setRevision] = useState(0);
   const [motionPaused, setMotionPaused] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  // Predict mode: the step waiting for a guess, and the ones already asked
+  // about in this run (going back and forth does not ask twice).
+  const [asking, setAsking] = useState<number>();
+  const [asked, setAsked] = useState<ReadonlySet<number>>(new Set());
+  const [score, setScore] = useState({ right: 0, total: 0 });
   const trace = useMemo(() => interpret(code, { inputs }), [code, inputs]);
   const step = trace.steps[index];
   const event = step?.event;
@@ -42,15 +49,24 @@ export function useExecutionSession(
     .findLast((e) => "loopId" in e && e.loopId);
   const loopKind = loop && "loopKind" in loop ? loop.loopKind : undefined;
 
+  const mustAsk = useCallback(
+    (to: number) =>
+      predicting && !asked.has(to) && !!predictionFor(trace.steps[to]?.event),
+    [predicting, asked, trace.steps],
+  );
   const next = useCallback(() => {
     setMotionPaused(false);
     setRestoring(false);
     setPlaying(false);
+    if (canNext && mustAsk(index + 1)) {
+      setAsking(index + 1);
+      return;
+    }
     if (canNext) {
       setIndex((i) => Math.min(trace.steps.length - 1, i + 1));
       setRevision((r) => r + 1);
     }
-  }, [canNext, trace.steps.length]);
+  }, [canNext, trace.steps.length, mustAsk, index]);
   const seek = useCallback((to: number) => {
     setRestoring(true);
     setMotionPaused(false);
@@ -68,6 +84,9 @@ export function useExecutionSession(
     setPlaying(false);
     setIndex(-1);
     setInputs([]);
+    setAsking(undefined);
+    setAsked(new Set());
+    setScore({ right: 0, total: 0 });
     setRevision((r) => r + 1);
   }, []);
   const togglePlay = useCallback(() => {
@@ -99,11 +118,14 @@ export function useExecutionSession(
     index,
   ]);
   useEffect(() => {
-    if (!playing || !journey.settled) return;
+    if (!playing || !journey.settled || asking !== undefined) return;
     const timer = window.setTimeout(() => {
       if (index >= trace.steps.length - 1) {
         // A waiting prompt only suspends playback; answering it resumes.
         if (!trace.pendingInput) setPlaying(false);
+      } else if (mustAsk(index + 1)) {
+        // Playback waits for the guess and carries on afterwards.
+        setAsking(index + 1);
       } else {
         setRestoring(false);
         setIndex(index + 1);
@@ -122,11 +144,26 @@ export function useExecutionSession(
     trace.steps,
     trace.pendingInput,
     breakpoints,
+    mustAsk,
+    asking,
   ]);
   const breakpointAhead = nextBreakpoint(trace.steps, index, breakpoints);
   function runToBreakpoint() {
     if (breakpointAhead !== undefined && !editing && !trace.error)
       seek(breakpointAhead);
+  }
+  function answerPrediction(outcome: "right" | "wrong" | "skipped") {
+    if (asking === undefined) return;
+    setAsked((current) => new Set(current).add(asking));
+    if (outcome !== "skipped")
+      setScore((s) => ({
+        right: s.right + (outcome === "right" ? 1 : 0),
+        total: s.total + 1,
+      }));
+    setRestoring(false);
+    setIndex(asking);
+    setRevision((r) => r + 1);
+    setAsking(undefined);
   }
   function replayStep() {
     setPlaying(false);
@@ -220,6 +257,13 @@ export function useExecutionSession(
     replayStep,
     runToBreakpoint,
     canRunToBreakpoint: breakpointAhead !== undefined,
+    prediction:
+      asking === undefined
+        ? undefined
+        : predictionFor(trace.steps[asking]?.event),
+    predictionKey: `${revision}-${asking}`,
+    answerPrediction,
+    score,
     answerInput,
     seek,
   };

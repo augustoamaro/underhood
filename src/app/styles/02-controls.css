@@ -276,3 +276,42 @@
     display: none;
   }
 }
+
+/* Predict: off by default, and plainly on when it is on. */
+.predict-toggle {
+  gap: 6px;
+  color: var(--muted);
+}
+.predict-toggle[aria-pressed="true"] {
+  color: #f2d2a3;
+  border-color: #edbd7a66;
+  background: #edbd7a14;
+}
+.predict-score {
+  padding-left: 8px;
+  margin-left: 2px;
+  border-left: 1px solid #edbd7a44;
+  font: 11px var(--mono);
+}
+@media (max-width: 1100px) {
+  .predict-toggle {
+    font-size: 0;
+    gap: 0;
+  }
+  .predict-score {
+    font-size: 11px;
+  }
+}
+@media (max-width: 720px) {
+  /* Seven controls do not fit one phone-width row; they take two. */
+  .hud-top .playground-toolbar {
+    padding-block: 8px;
+  }
+  .hud-top .controls {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .hud-top .control-divider {
+    display: none;
+  }
+}

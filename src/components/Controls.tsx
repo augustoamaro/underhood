@@ -4,6 +4,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Lightbulb,
   SkipForward,
 } from "lucide-react";
 import { SpeedMenu } from "./SpeedMenu";
@@ -18,6 +19,9 @@ type Props = {
   onReset: () => void;
   onRunToBreakpoint: () => void;
   canRunToBreakpoint: boolean;
+  predicting: boolean;
+  onPredict: () => void;
+  score: { right: number; total: number };
   onSpeed: (speed: number) => void;
   disabled?: boolean;
   done: boolean;
@@ -85,6 +89,20 @@ export function Controls(p: Props) {
       </button>
       <div className="control-divider" />
       <SpeedMenu speed={p.speed} onSpeed={p.onSpeed} />
+      <button
+        type="button"
+        className="button predict-toggle"
+        aria-pressed={p.predicting}
+        onClick={p.onPredict}
+        title="Guess the outcome of each step before you see it"
+      >
+        <Lightbulb size={15} /> Predict
+        {p.predicting && p.score.total > 0 && (
+          <span className="predict-score">
+            {p.score.right}/{p.score.total}
+          </span>
+        )}
+      </button>
     </div>
   );
 }

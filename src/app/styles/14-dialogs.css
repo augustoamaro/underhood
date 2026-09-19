@@ -171,3 +171,58 @@
   font-size: 11px;
   color: var(--muted);
 }
+
+/* Predict mode. */
+.predict-dialog h2 code {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #0f1116;
+  font: 15px var(--mono);
+  color: #cfe0fb;
+}
+.predict-choices {
+  display: flex;
+  gap: 8px;
+}
+.predict-choices .button {
+  flex: 1;
+  justify-content: center;
+  height: 44px;
+  font: 15px var(--mono);
+}
+.predict-verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.predict-verdict code {
+  font: 13px var(--mono);
+}
+.predict-right {
+  background: #78d4b01a;
+  color: #a5e6cc;
+}
+.predict-wrong {
+  background: #edbd7a1a;
+  color: #f2d2a3;
+}
+.predict-actions {
+  margin-top: 20px;
+}
+.predict-actions .prompt-continue {
+  margin-left: auto;
+}
+/* To predict you must read the memory and the code: this dialog sits low and
+   leaves everything behind it legible. */
+.predict-dialog {
+  margin: auto auto 112px;
+}
+.predict-dialog::backdrop {
+  background: #07080b33;
+  backdrop-filter: none;
+}

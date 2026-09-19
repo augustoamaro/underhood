@@ -22,6 +22,7 @@ import { Controls } from "./components/Controls";
 import { CurrentStep } from "./components/CurrentStep";
 import { HelpDialog } from "./components/HelpDialog";
 import { PromptDialog } from "./components/PromptDialog";
+import { PredictDialog } from "./components/PredictDialog";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { CodePanel } from "./visualization/CodePanel";
 import { MovingValue } from "./visualization/MovingValue";
@@ -42,6 +43,7 @@ export default function App() {
   const [editing, setEditing] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [predicting, setPredicting] = useState(false);
   const [shared, setShared] = useState<"copied" | "in-address-bar">();
   const [breakpoints, setBreakpoints] = useState<ReadonlySet<number>>(
     new Set(),
@@ -75,6 +77,10 @@ export default function App() {
     replayStep,
     runToBreakpoint,
     canRunToBreakpoint,
+    prediction,
+    predictionKey,
+    answerPrediction,
+    score,
     answerInput,
     seek,
   } = useExecutionSession(
@@ -82,6 +88,7 @@ export default function App() {
     editing,
     helpOpen || shortcutsOpen,
     breakpoints,
+    predicting,
   );
   // A shared link carries its program in the fragment, which never leaves the
   // browser. The server renders without it; the client then sees the real one.
@@ -258,6 +265,9 @@ export default function App() {
                     onReset={reset}
                     onRunToBreakpoint={runToBreakpoint}
                     canRunToBreakpoint={canRunToBreakpoint}
+                    predicting={predicting}
+                    onPredict={() => setPredicting((on) => !on)}
+                    score={score}
                     onSpeed={setSpeed}
                     disabled={!!trace.error || editing}
                     done={done}
@@ -398,6 +408,13 @@ export default function App() {
           <ShortcutsDialog
             open={shortcutsOpen}
             onClose={() => setShortcutsOpen(false)}
+          />
+          <PredictDialog
+            prediction={
+              editing || helpOpen || shortcutsOpen ? undefined : prediction
+            }
+            stepKey={predictionKey}
+            onDone={answerPrediction}
           />
           <PromptDialog
             request={pendingInput}

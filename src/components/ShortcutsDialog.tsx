@@ -29,7 +29,7 @@ const groups: { title: string; keys: [string[], string][] }[] = [
     ],
   },
   {
-    title: "When the program asks for a value",
+    title: "When the program, or Predict, asks for a value",
     keys: [
       [["Enter"], "Continue"],
       [["Esc"], "Cancel, which returns null"],
