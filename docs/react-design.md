@@ -1,11 +1,13 @@
 # React mode
 
-Design written on 2026-09-19. **R1, R2 and R3 are built**: the mode selector, `#react=` links, JSX, the first
+Design written on 2026-09-19. **R1 to R4 are built**: the mode selector, `#react=` links, JSX, the first
 render, the Components and Browser cards; then `useState`, clicks, re-render
 and the difference committed; then `useEffect` with dependencies and cleanup,
 keys with moves, unmount, custom hooks and controlled inputs with `onChange`.
-R4 (more examples, help text, phone layout, a side-by-side check against real
-React) is not. One thing differs from the
+R4 closed it: a render travels to the Components card and a commit to the
+Browser card (which is also what the phone camera follows), the help dialog
+explains the mode, and `tests/react-parity.test.ts` runs every React example
+through the real React and compares the first page. One thing differs from the
 text below: clicks travel in their own option, `interactions`, beside `inputs`
 instead of inside it, so `prompt()` answers keep their indices. It is
 also a handoff: whoever builds it (a person or another agent) should be able to

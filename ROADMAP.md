@@ -1,7 +1,7 @@
 # Roadmap
 
 What the visualizer teaches today, and the steps that would raise the ceiling.
-Decided together on 2026-09-19. Steps 1 to 4 are done; step 5 is designed.
+Decided together on 2026-09-19. Every step below is done.
 
 ## Today
 
@@ -119,7 +119,7 @@ own `try` can catch it.
 
 `for await` and generators are refused, each by name.
 
-### 5. React mode (R1 to R3 of 4 done)
+### 5. React mode (done)
 
 A second mode behind a **JS · TS / React** selector, never mixed with the
 first: its own parser settings (JSX breaks TypeScript's `<T>value`), its own
@@ -149,9 +149,16 @@ when a dependency changed, its cleanup first, and at unmount); `key` pairs
 items by who they are, so rotating a list is one "move `<li>`" step and each
 item's state follows its key; custom hooks, which needed nothing; and
 controlled inputs — every key typed in the Browser card is a recorded
-interaction that runs `onChange` with `e.target.value`. Next, R4: more
-examples, the help text, the phone layout, and a side-by-side check against
-real React.
+interaction that runs `onChange` with `e.target.value`.
+
+R4: a render travels to the Components card and a commit to the Browser card,
+which is also what the camera follows on a phone; the help dialog explains the
+mode; and every React example is run through the real React in
+`tests/react-parity.test.ts`, which compares the first page, tag by tag.
+
+Left for later: parity after clicks (it needs a DOM in the tests), context,
+`useReducer`, `useRef`, `useMemo`, and a flight of its own for a click (from
+the Browser card to the handler in the code).
 
 ### Probably never
 

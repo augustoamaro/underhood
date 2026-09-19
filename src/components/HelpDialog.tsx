@@ -61,9 +61,11 @@ const groups: { title: string; rows: [string, string][] }[] = [
 export function HelpDialog({
   open,
   onClose,
+  mode = "js",
 }: {
   open: boolean;
   onClose: () => void;
+  mode?: "js" | "react";
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -108,6 +110,26 @@ export function HelpDialog({
             </dl>
           </section>
         ))}
+        {mode === "react" && (
+          <section>
+            <h3>React mode</h3>
+            <p className="help-scope">
+              A component is a function React calls. JSX becomes an element: a
+              description, not yet a thing on the page. Every component renders
+              first; only then the commit changes the Browser card, touching
+              only what differs from the last render. When nothing is left to
+              do, the page waits for you: click or type in the Browser card, and
+              what you did becomes the next steps (Previous and Replay repeat
+              it). Setting state never changes the variable; it asks for another
+              render. Effects run after the commit. Here: components, props and
+              children, fragments, conditionals, lists with key, useState,
+              useEffect, custom hooks, onClick and onChange. Not here: context,
+              useReducer, useRef, useMemo, class components, styles. This is a
+              model of React, without concurrent rendering or StrictMode&apos;s
+              double render.
+            </p>
+          </section>
+        )}
         <section>
           <h3>What it understands</h3>
           <p className="help-scope">

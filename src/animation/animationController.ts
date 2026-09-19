@@ -163,6 +163,51 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
           tone: "amber",
         },
       ];
+    // React mode: a render goes to the Components card, a commit to the page.
+    case "render":
+      return [
+        {
+          ...origin({ kind: "code", line: event.line }),
+          to: `component-${event.instanceId}`,
+          toArea: "components",
+          toLabel: `<${event.name}>`,
+          label: "render",
+          value: event.name,
+          tone: "violet",
+        },
+      ];
+    case "dom-create":
+      return [
+        {
+          ...origin({ kind: "code", line: event.line }),
+          to: `dom-${event.nodeId}`,
+          toArea: "browser",
+          toLabel: `<${event.tag}>`,
+          label: "commit",
+          value: event.text || `<${event.tag}>`,
+          tone: "green",
+        },
+      ];
+    case "dom-text":
+    case "dom-attribute":
+    case "dom-move":
+    case "dom-remove":
+      return [
+        {
+          ...origin({ kind: "code", line: event.line }),
+          to: "browser-page",
+          toArea: "browser",
+          toLabel: "Page",
+          label: "commit",
+          value:
+            event.type === "dom-text"
+              ? event.text
+              : event.type === "dom-attribute"
+                ? event.value
+                : `<${event.tag}>`,
+          tone: event.type === "dom-remove" ? "rose" : "green",
+        },
+      ];
     case "heap-allocate":
       return [
         {

@@ -87,7 +87,11 @@ export function BrowserPanel({
           {waiting ? "waiting for a click" : "localhost"}
         </span>
       </div>
-      <div className="browser-page nodrag nopan" data-waiting={waiting}>
+      <div
+        className="browser-page nodrag nopan"
+        data-waiting={waiting}
+        data-anchor="browser-page"
+      >
         {dom.length === 0 ? (
           <p className="browser-blank">
             A blank page. Nothing is here until React commits.

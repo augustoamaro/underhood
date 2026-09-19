@@ -507,7 +507,11 @@ export default function App() {
             {!editing && <ReferenceArrows revision={`${revision}-${index}`} />}
             {!editing && <MovingValue key={`${revision}-${index}`} />}
           </main>
-          <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
+          <HelpDialog
+            open={helpOpen}
+            onClose={() => setHelpOpen(false)}
+            mode={mode}
+          />
           <ShortcutsDialog
             open={shortcutsOpen}
             onClose={() => setShortcutsOpen(false)}

@@ -167,6 +167,11 @@ interaction, and the handler receives an event whose `target.value` is what
 was typed. Six examples: First render, State & a click, Effects, Lists & keys,
 A controlled input, Props & lists.
 
+A render travels to the Components card and a commit to the Browser card, and
+on a phone the camera follows them. `tests/react-parity.test.ts` runs every
+React example through the real React and compares the first page it paints.
+It is a model of React: no concurrent rendering, no StrictMode double render.
+
 ## Boundaries
 
 The interpreter never uses `eval`, `new Function`, or native execution of the input. It cannot reach DOM, network, storage, imports, or host objects. `prompt()` is modeled inside the interpreter and input panel; it never calls `window.prompt`. The conversions, `Math`, `Number` and the methods of text and numbers are tables of named operations on primitive values; a program cannot reach anything that is not in them, and may declare those names for itself. `JSON` hands the host only plain data copied out of the heap, and copies what it parses back into new boxes. A name JavaScript has and the visualizer lacks (`Date`, `document`) is reported as missing, and no `catch` can hide that. `console.log` writes only to the visualizer's modeled console. Validation checks unsupported constructs even inside unvisited branches.
