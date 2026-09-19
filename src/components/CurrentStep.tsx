@@ -34,21 +34,25 @@ export function CurrentStep({
             : "One event at a time"}
         </span>
       </div>
-      <h3>
+      <h3 title={detail.title}>
         <Arrowed>{detail.title}</Arrowed>
       </h3>
       <p>
         <Arrowed>{detail.detail}</Arrowed>
       </p>
-      {shown.length > 0 && (
-        <ul className="step-changes" aria-label="What changed in this step">
-          {shown.map((change) => (
-            <li key={change.text} data-kind={change.kind}>
-              <Arrowed>{change.text}</Arrowed>
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* Always there, even empty: on a phone it holds its row, so the
+        panel keeps one height and the canvas above it never jumps. */}
+      <ul
+        className="step-changes"
+        aria-label="What changed in this step"
+        aria-hidden={shown.length === 0}
+      >
+        {shown.map((change) => (
+          <li key={change.text} data-kind={change.kind}>
+            <Arrowed>{change.text}</Arrowed>
+          </li>
+        ))}
+      </ul>
       <div className="event-route" hidden={shown.length > 0}>
         {detail.route.map((item, i) => (
           <span key={i}>

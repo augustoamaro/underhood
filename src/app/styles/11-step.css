@@ -154,9 +154,15 @@
   grid-column: 1/-1;
   margin-bottom: 6px;
 }
+/* One height for every step: a longer explanation must not shrink the canvas
+   above it (every change of height made the whole scene re-measure). The
+   title keeps one line, the explanation two, whether it needs them or not. */
 .hud-bottom .current-step h3 {
   font-size: 13px;
   margin: 0 0 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .hud-bottom .current-step p {
   grid-column: 1;
@@ -167,6 +173,7 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  min-height: 3.5em;
 }
 .hud-bottom .current-step .event-route {
   grid-column: 2;
@@ -199,6 +206,9 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  /* Two rows at most, so the changes never make the panel taller. */
+  max-height: 53px;
+  overflow: hidden;
 }
 .step-changes li {
   padding: 3px 8px;
@@ -228,8 +238,17 @@
   display: none;
 }
 @media (max-width: 720px) {
+  /* One row that scrolls sideways, and keeps its place when empty. */
   .hud-bottom .step-changes {
     justify-content: flex-start;
     margin-top: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    min-height: 24px;
+    max-height: none;
+  }
+  .hud-bottom .step-changes li {
+    flex-shrink: 0;
   }
 }

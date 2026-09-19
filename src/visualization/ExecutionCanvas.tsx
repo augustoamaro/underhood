@@ -83,6 +83,16 @@ const initialNodes: CardNode[] = (Object.keys(positions) as CardArea[]).map(
   }),
 );
 /** Top padding clears the floating tools and a card's Origin / Destination tag. */
+/** Narrower than this, one card is legible at a time. */
+const NARROW = 720;
+/** Framing a single card on a phone: tight at the sides, but the top still
+    clears the floating tools and the card's Origin / Destination tag. */
+const ONE_CARD = {
+  top: "84px",
+  right: "12px",
+  bottom: "12px",
+  left: "12px",
+} as const;
 const FIT = {
   padding: { top: "84px", right: "32px", bottom: "32px", left: "32px" },
   maxZoom: 1,
@@ -269,7 +279,7 @@ function CanvasTools({
 function CanvasScene(p: Props) {
   const [nodes, setNodes, onNodesChange] =
     useNodesState<CardNode>(initialNodes);
-  const { fitView } = useReactFlow<CardNode>();
+  const { fitView, setViewport } = useReactFlow<CardNode>();
   const canvas = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<LayoutKind>("grid");
   const hasInput = useRef(false);
@@ -304,7 +314,21 @@ function CanvasScene(p: Props) {
       })),
     );
     requestAnimationFrame(() => {
-      fitView(FIT);
+      // On a phone the whole scene is too small to read, so it opens on the
+      // code, the first thing to read: as wide as the screen, its top just
+      // below the floating tools, the empty foot of the card left below. From
+      // the first step the camera follows the value; "Fit all cards" still
+      // shows everything.
+      if (box && box.width < NARROW) {
+        const at = arranged(kind, hasHeap.current, hasSteps.current).positions
+          .code;
+        const zoom = Math.min(1, (box.width - 24) / CODE_WIDTH);
+        // A fit waits until the cards are measured, and so does React Flow's
+        // own first fit; the width-fitted view goes in after both.
+        void fitView({ nodes: [{ id: "code" }], padding: ONE_CARD }).then(() =>
+          setViewport({ x: 12 - at.x * zoom, y: 84 - at.y * zoom, zoom }),
+        );
+      } else fitView(FIT);
       notifyLayout();
     });
   }
@@ -327,7 +351,7 @@ function CanvasScene(p: Props) {
     const element = canvas.current;
     if (!element) return;
     const observer = new ResizeObserver(([entry]) => {
-      setNarrow(entry.contentRect.width < 720);
+      setNarrow(entry.contentRect.width < NARROW);
       setRoomy(entry.contentRect.width >= 1900);
     });
     observer.observe(element);
@@ -350,7 +374,7 @@ function CanvasScene(p: Props) {
         );
     fitView({
       nodes: ids.map((id) => ({ id })),
-      padding: narrow ? 0.06 : 0.2,
+      padding: narrow ? ONE_CARD : 0.2,
       maxZoom: 1,
       // Slow enough to follow with the eyes: the camera eases out to the
       // origin, then glides with the value for the length of its trip.
