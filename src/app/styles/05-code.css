@@ -270,3 +270,18 @@
 .execution-canvas .code-footer {
   flex-shrink: 0;
 }
+
+/* The exact code a step is about; then, what that code became. */
+.code-focus {
+  color: inherit;
+  background: #81b3f61f;
+  box-shadow: 0 0 0 1px #81b3f659;
+  border-radius: 3px;
+  padding-block: 2px;
+}
+.code-focus[data-became="true"] {
+  color: var(--amber);
+  background: #edbd7a1f;
+  box-shadow: 0 0 0 1px #edbd7a66;
+  cursor: help;
+}

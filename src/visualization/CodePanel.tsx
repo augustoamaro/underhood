@@ -3,6 +3,8 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, Code2, Pencil, X } from "lucide-react";
 import type { ExecutionEvent } from "../trace/events";
+import { substitution } from "../trace/substitution";
+import { useJourney } from "../animation/useJourney";
 
 function highlight(line: string): ReactNode[] {
   const pattern =
@@ -40,6 +42,41 @@ function highlight(line: string): ReactNode[] {
   if (last < line.length) parts.push(line.slice(last));
   return parts;
 }
+/**
+ * The active line, with the code this step is about marked. Once the step has
+ * settled the marked code is replaced by what it became: `i` turns into `0`,
+ * `i < 3` into `true`, `sum(2, 3)` into `5`.
+ */
+function FocusedLine({
+  line,
+  event,
+  settled,
+}: {
+  line: string;
+  event: ExecutionEvent;
+  settled: boolean;
+}) {
+  const span = event.span;
+  // Columns only line up with characters when the line has no tabs.
+  if (!span || line.includes("\t")) return <>{highlight(line) || " "}</>;
+  const original = line.slice(span.start, span.end);
+  const became = settled ? substitution(event) : undefined;
+  return (
+    <>
+      {highlight(line.slice(0, span.start))}
+      <mark
+        className="code-focus"
+        data-became={became !== undefined}
+        title={
+          became !== undefined ? `${original} became ${became}` : undefined
+        }
+      >
+        {became ?? highlight(original)}
+      </mark>
+      {highlight(line.slice(span.end))}
+    </>
+  );
+}
 type Props = {
   code: string;
   draft: string;
@@ -57,6 +94,7 @@ export function CodePanel(p: Props) {
   const scroll = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const reduced = useReducedMotion();
+  const journey = useJourney();
   const activeLine =
     p.event?.type === "loop-back" ? p.event.conditionLine : p.event?.line;
   const lines = p.code.split("\n");
@@ -177,7 +215,15 @@ export function CodePanel(p: Props) {
               >
                 <span className="line-number">{index + 1}</span>
                 <code data-anchor={`code-${index + 1}`}>
-                  {highlight(line) || " "}
+                  {p.event && p.event.line === index + 1 ? (
+                    <FocusedLine
+                      line={line}
+                      event={p.event}
+                      settled={journey.settled}
+                    />
+                  ) : (
+                    highlight(line) || " "
+                  )}
                 </code>
                 {p.event?.type === "return" &&
                   p.event.callerLine === index + 1 && (

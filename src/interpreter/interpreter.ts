@@ -83,6 +83,12 @@ export class Interpreter {
   private line(node: t.Node) {
     return node.loc?.start.line ?? 1;
   }
+  /** Columns within the event's line, when the code sits on that one line. */
+  private span(line: number, node?: t.Node) {
+    const loc = node?.loc;
+    if (!loc || loc.start.line !== line || loc.end.line !== line) return;
+    return { start: loc.start.column, end: loc.end.column };
+  }
   private bodyLine(node: t.Statement) {
     return this.line(
       t.isBlockStatement(node) && node.body.length ? node.body[0] : node,
@@ -115,7 +121,8 @@ export class Interpreter {
       inputs: (this.inputsCopy ??= this.inputs.map((e) => ({ ...e }))),
     };
   }
-  private emit(event: EventInput) {
+  /** `at` is the code the event is about; the panel marks exactly that. */
+  private emit(event: EventInput, at?: t.Node) {
     if (this.steps.length >= MAX_EVENTS)
       throw new InterpreterError(tooLong, event.line);
     if ("value" in event) this.checkValue(event.value, event.line);
@@ -124,6 +131,7 @@ export class Interpreter {
         ...event,
         id: this.steps.length + 1,
         contextId: event.contextId ?? this.environment.id,
+        span: this.span(event.line, at),
       },
       state: this.snapshot(),
     });
@@ -171,13 +179,16 @@ export class Interpreter {
       };
     }
     const binding = this.environment.resolve(node.name, this.line(node));
-    this.emit({
-      type: "read",
-      line: this.line(node),
-      name: node.name,
-      value: binding.value,
-      variableId: binding.id,
-    });
+    this.emit(
+      {
+        type: "read",
+        line: this.line(node),
+        name: node.name,
+        value: binding.value,
+        variableId: binding.id,
+      },
+      node,
+    );
     return { value: binding.value, source: { kind: "memory", id: binding.id } };
   }
   private makeFunction(node: t.Function, name: string): FunctionValue {
@@ -281,14 +292,17 @@ export class Interpreter {
         value += asText(result.value) + segments[i + 1];
         this.checkValue(value, line);
       }
-      this.emit({
-        type: "interpolate",
-        line,
-        expression: this.text(node),
-        segments,
-        operands,
-        value,
-      });
+      this.emit(
+        {
+          type: "interpolate",
+          line,
+          expression: this.text(node),
+          segments,
+          operands,
+          value,
+        },
+        node,
+      );
       return { value, source: { kind: "evaluation" } };
     }
     if (t.isFunctionExpression(node) || t.isArrowFunctionExpression(node)) {
@@ -331,14 +345,17 @@ export class Interpreter {
       ];
       const resolved = `${formatValue(left.value)} ${node.operator} ${right ? formatValue(right.value) : "(skipped)"}`;
       if (!suppress)
-        this.emit({
-          type: "evaluate",
-          line,
-          expression: this.text(node),
-          resolved,
-          value,
-          operands,
-        });
+        this.emit(
+          {
+            type: "evaluate",
+            line,
+            expression: this.text(node),
+            resolved,
+            value,
+            operands,
+          },
+          node,
+        );
       this.lastEvaluation = { expression: this.text(node), resolved, operands };
       return { value, source: { kind: "evaluation" } };
     }
@@ -376,7 +393,8 @@ export class Interpreter {
         operands: [{ ...argument, label: this.text(node.argument) }],
       };
       this.lastEvaluation = detail;
-      if (!suppress) this.emit({ type: "evaluate", line, ...detail, value });
+      if (!suppress)
+        this.emit({ type: "evaluate", line, ...detail, value }, node);
       return { value, source: { kind: "evaluation" } };
     }
     if (t.isUpdateExpression(node)) {
@@ -385,16 +403,19 @@ export class Interpreter {
       const previousValue = old.value;
       const value = Number(previousValue) + (node.operator === "++" ? 1 : -1);
       const binding = this.environment.assign(node.argument.name, value, line);
-      this.emit({
-        type: "assign",
-        operator: node.operator,
-        line,
-        name: binding.name,
-        previousValue,
-        value,
-        variableId: binding.id,
-        source: old.source,
-      });
+      this.emit(
+        {
+          type: "assign",
+          operator: node.operator,
+          line,
+          name: binding.name,
+          previousValue,
+          value,
+          variableId: binding.id,
+          source: old.source,
+        },
+        node,
+      );
       return {
         value: node.prefix ? value : Number(previousValue),
         source: { kind: "memory", id: binding.id },
@@ -410,33 +431,39 @@ export class Interpreter {
           ? result.value
           : binaryOperation(node.operator[0], old?.value, result.value);
       if (old) {
-        this.emit({
-          type: "evaluate",
-          line,
-          expression: this.text(node),
-          resolved: `${formatValue(old.value)} ${node.operator[0]} ${formatValue(result.value)}`,
-          value,
-          operands: [
-            { ...old, label: this.text(node.left) },
-            { ...result, label: this.text(node.right) },
-          ],
-        });
+        this.emit(
+          {
+            type: "evaluate",
+            line,
+            expression: this.text(node),
+            resolved: `${formatValue(old.value)} ${node.operator[0]} ${formatValue(result.value)}`,
+            value,
+            operands: [
+              { ...old, label: this.text(node.left) },
+              { ...result, label: this.text(node.right) },
+            ],
+          },
+          node,
+        );
       }
       const previousValue = this.environment.resolve(
         node.left.name,
         line,
       ).value;
       const binding = this.environment.assign(node.left.name, value, line);
-      this.emit({
-        type: "assign",
-        operator: node.operator,
-        line,
-        name: binding.name,
-        previousValue,
-        value,
-        variableId: binding.id,
-        source: old ? { kind: "evaluation" } : result.source,
-      });
+      this.emit(
+        {
+          type: "assign",
+          operator: node.operator,
+          line,
+          name: binding.name,
+          previousValue,
+          value,
+          variableId: binding.id,
+          source: old ? { kind: "evaluation" } : result.source,
+        },
+        node,
+      );
       return { value, source: { kind: "memory", id: binding.id } };
     }
     if (t.isCallExpression(node)) {
@@ -449,13 +476,16 @@ export class Interpreter {
           values: args.map((a) => a.value),
           line,
         });
-        this.emit({
-          type: "console",
-          line,
-          values: args.map((a) => a.value),
-          sources: args.map((a) => a.source),
-          entryId,
-        });
+        this.emit(
+          {
+            type: "console",
+            line,
+            values: args.map((a) => a.value),
+            sources: args.map((a) => a.source),
+            entryId,
+          },
+          node,
+        );
         return { value: undefined, source: { kind: "code", line } };
       }
       if (t.isIdentifier(node.callee) && !this.hasBinding(node.callee.name)) {
@@ -493,16 +523,19 @@ export class Interpreter {
     const args = call.arguments.map((arg) => this.evaluate(arg));
     if (name === "Number") {
       const value = args.length ? Number(args[0].value) : 0;
-      this.emit({
-        type: "evaluate",
-        line,
-        expression: this.text(call),
-        resolved: `Number(${args.length ? formatValue(args[0].value) : ""})`,
-        value,
-        operands: args.length
-          ? [{ ...args[0], label: this.text(call.arguments[0]) }]
-          : [],
-      });
+      this.emit(
+        {
+          type: "evaluate",
+          line,
+          expression: this.text(call),
+          resolved: `Number(${args.length ? formatValue(args[0].value) : ""})`,
+          value,
+          operands: args.length
+            ? [{ ...args[0], label: this.text(call.arguments[0]) }]
+            : [],
+        },
+        call,
+      );
       return { value, source: { kind: "evaluation" } };
     }
     const request: InputRequest = {
@@ -514,13 +547,16 @@ export class Interpreter {
     };
     this.inputsCopy = undefined;
     this.inputs.push({ ...request });
-    this.emit({
-      type: "input-request",
-      line,
-      requestId: request.id,
-      message: request.message,
-      defaultValue: request.defaultValue,
-    });
+    this.emit(
+      {
+        type: "input-request",
+        line,
+        requestId: request.id,
+        message: request.message,
+        defaultValue: request.defaultValue,
+      },
+      call,
+    );
     if (request.index >= (this.options.inputs?.length ?? 0)) {
       this.pendingInput = request;
       throw new InputSignal();
@@ -552,14 +588,17 @@ export class Interpreter {
       label: `${name}(${args.map((a) => formatValue(a.value)).join(", ")})`,
       callerLine: line,
     });
-    this.emit({
-      type: "function-call",
-      line,
-      name,
-      args: args.map((a) => a.value),
-      sources: args.map((a) => a.source),
-      frameId,
-    });
+    this.emit(
+      {
+        type: "function-call",
+        line,
+        name,
+        args: args.map((a) => a.value),
+        sources: args.map((a) => a.source),
+        frameId,
+      },
+      call,
+    );
     const previous = this.environment;
     const scope = new Environment(
       frameId,
@@ -627,7 +666,17 @@ export class Interpreter {
       this.environment = previous;
       this.stack.pop();
     }
-    this.emit({ type: "function-exit", line, name, frameId, callerLine: line });
+    this.emit(
+      {
+        type: "function-exit",
+        line,
+        name,
+        frameId,
+        callerLine: line,
+        value: result.value,
+      },
+      call,
+    );
     return { value: result.value, source: { kind: "return", line } };
   }
   private condition(
@@ -639,15 +688,20 @@ export class Interpreter {
     const last = this.lastEvaluation as
       { expression: string; resolved: string; operands: Operand[] } | undefined;
     const detail = last?.expression === this.text(node) ? last : undefined;
-    this.emit({
-      type: "condition",
-      line: this.line(node),
-      expression: this.text(node),
-      resolved: detail?.resolved ?? formatValue(evaluated.value),
-      operands: detail?.operands ?? [{ ...evaluated, label: this.text(node) }],
-      result: !!evaluated.value,
-      ...loop,
-    });
+    this.emit(
+      {
+        type: "condition",
+        line: this.line(node),
+        expression: this.text(node),
+        resolved: detail?.resolved ?? formatValue(evaluated.value),
+        operands: detail?.operands ?? [
+          { ...evaluated, label: this.text(node) },
+        ],
+        result: !!evaluated.value,
+        ...loop,
+      },
+      node,
+    );
     return !!evaluated.value;
   }
   private block(node: t.BlockStatement) {
@@ -726,14 +780,17 @@ export class Interpreter {
         ? this.evaluate(node.argument)
         : { value: undefined, source: { kind: "code", line } };
       const frame = this.stack.at(-1)!;
-      this.emit({
-        type: "return",
-        line,
-        functionName: frame.name,
-        value: result.value,
-        source: result.source,
-        callerLine: frame.callerLine,
-      });
+      this.emit(
+        {
+          type: "return",
+          line,
+          functionName: frame.name,
+          value: result.value,
+          source: result.source,
+          callerLine: frame.callerLine,
+        },
+        node,
+      );
       throw new ReturnSignal(result);
     }
     if (t.isExpressionStatement(node)) {
@@ -903,15 +960,18 @@ export class Interpreter {
           kind,
           line,
         );
-        this.emit({
-          type: "declare",
-          line,
-          name: binding.name,
-          value: result.value,
-          kind,
-          variableId: binding.id,
-          source: result.source,
-        });
+        this.emit(
+          {
+            type: "declare",
+            line,
+            name: binding.name,
+            value: result.value,
+            kind,
+            variableId: binding.id,
+            source: result.source,
+          },
+          declaration,
+        );
       }
       return;
     }

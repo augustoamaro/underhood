@@ -120,13 +120,22 @@ type EventPayload =
       source: Source;
       callerLine: number;
     }
-  | { type: "function-exit"; name: string; frameId: string; callerLine: number }
+  | {
+      type: "function-exit";
+      name: string;
+      frameId: string;
+      callerLine: number;
+      /** What the call evaluates to, now that it has returned. */
+      value: Value;
+    }
   | { type: "scope-exit"; name: string }
   | { type: "complete" };
 export type ExecutionEvent = EventPayload & {
   id: number;
   line: number;
   contextId: string;
+  /** Columns of the code this event is about, within its line. */
+  span?: { start: number; end: number };
 };
 export type EventInput = EventPayload & { line: number; contextId?: string };
 
