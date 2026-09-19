@@ -145,6 +145,7 @@ export function useExecutionSession(
       if (
         ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
         target.isContentEditable ||
+        target.closest("[data-owns-keys]") ||
         // A card reached with Tab owns the arrow keys (they move it). A card
         // that was merely clicked must not swallow playback shortcuts.
         (tabbedIntoCard && target.classList.contains("react-flow__node")) ||

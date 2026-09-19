@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowRight, Pause, Play, RotateCcw } from "lucide-react";
+import { SpeedMenu } from "./SpeedMenu";
 type Props = {
   playing: boolean;
   canNext: boolean;
@@ -65,20 +66,7 @@ export function Controls(p: Props) {
         <RotateCcw size={16} />
       </button>
       <div className="control-divider" />
-      <label className="speed-control">
-        <span>Speed</span>
-        <select
-          aria-label="Execution speed"
-          value={p.speed}
-          onChange={(e) => p.onSpeed(Number(e.target.value))}
-        >
-          {[0.5, 1, 1.5, 2].map((speed) => (
-            <option key={speed} value={speed}>
-              {speed}×
-            </option>
-          ))}
-        </select>
-      </label>
+      <SpeedMenu speed={p.speed} onSpeed={p.onSpeed} />
     </div>
   );
 }
