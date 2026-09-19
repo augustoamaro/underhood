@@ -10,7 +10,10 @@ import { asText, binaryOperation } from "./evaluateExpression";
 import {
   formatValue,
   isFunctionValue,
+  isReference,
   type FunctionValue,
+  type HeapObject,
+  type Reference,
   type Evaluated,
   type EventInput,
   type Operand,
@@ -26,6 +29,8 @@ import {
 /** A trace longer than this is more than anyone will step through. */
 export const MAX_EVENTS = 5_000;
 const MAX_OPERATIONS = 50_000;
+const MAX_OBJECTS = 200;
+const MAX_ENTRIES = 100;
 const tooLong = `This program runs for more than ${MAX_EVENTS.toLocaleString("en-US")} steps, which is more than the visualizer can show. Try smaller numbers, or check the loop’s stopping condition if you expected it to end sooner.`;
 
 class ReturnSignal {
@@ -77,6 +82,15 @@ export class Interpreter {
   // Scopes whose code has finished but which a function still remembers.
   private retained: Environment[] = [];
   private nameHint?: string;
+  // Arrays and objects. Variables and entries hold references into here.
+  private heap = new Map<
+    string,
+    { id: string; type: HeapObject["type"]; entries: Map<string, Value> }
+  >();
+  private heapSerial = 0;
+  // Snapshots share an object's copy until that object changes.
+  private heapCopies = new Map<string, HeapObject>();
+  private heapList?: HeapObject[];
   private serial = 0;
   private operations = 0;
   constructor(
@@ -155,6 +169,7 @@ export class Interpreter {
         values: [...e.values],
       }))),
       inputs: (this.inputsCopy ??= this.inputs.map((e) => ({ ...e }))),
+      heap: this.heapSnapshot(),
     };
   }
   /** `at` is the code the event is about; the panel marks exactly that. */
@@ -273,14 +288,152 @@ export class Interpreter {
       ),
     };
   }
+  private heapSnapshot(): HeapObject[] {
+    return (this.heapList ??= [...this.heap.values()].map((object) => {
+      let copy = this.heapCopies.get(object.id);
+      if (!copy) {
+        copy = {
+          id: object.id,
+          type: object.type,
+          entries: [...object.entries].map(([key, value]) => ({ key, value })),
+        };
+        this.heapCopies.set(object.id, copy);
+      }
+      return copy;
+    }));
+  }
+  private touched(id: string) {
+    this.heapCopies.delete(id);
+    this.heapList = undefined;
+  }
+  private allocate(
+    type: HeapObject["type"],
+    entries: [string, Value][],
+    node: t.Node,
+  ): Evaluated {
+    const line = this.line(node);
+    if (this.heap.size >= MAX_OBJECTS)
+      throw new ToolLimitError(
+        `This program keeps more than ${MAX_OBJECTS} objects alive, which is more than the visualizer can show.`,
+        line,
+      );
+    const id = `#${++this.heapSerial}`;
+    this.heap.set(id, { id, type, entries: new Map(entries) });
+    this.heapList = undefined;
+    const value: Reference = { kind: "ref", id };
+    this.emit(
+      { type: "heap-allocate", line, objectId: id, objectType: type, value },
+      node,
+    );
+    return { value, source: { kind: "heap", id } };
+  }
+  /** The object and key a member expression names, e.g. `o.inner["n"]`. */
+  private place(node: t.MemberExpression, doing: "reading" | "setting") {
+    const target = this.evaluate(node.object);
+    const key = node.computed
+      ? this.toText(this.evaluate(node.property).value)
+      : (node.property as t.Identifier).name;
+    const line = this.line(node);
+    if (target.value == null)
+      throw new InterpreterError(
+        `Cannot ${doing === "reading" ? "read" : "set"} properties of ${formatValue(target.value)} (${doing} '${key}').`,
+        line,
+      );
+    if (!isReference(target.value))
+      throw new InterpreterError(
+        `Only arrays and objects have properties in the visualizer, so far; ${this.text(node.object)} is ${formatValue(target.value)}.`,
+        line,
+      );
+    return { object: this.heap.get(target.value.id)!, key };
+  }
+  private getProperty(node: t.MemberExpression): Evaluated {
+    const { object, key } = this.place(node, "reading");
+    const value =
+      object.type === "array" && key === "length"
+        ? object.entries.size
+        : object.entries.get(key);
+    this.emit(
+      {
+        type: "property-read",
+        line: this.line(node),
+        objectId: object.id,
+        key,
+        value,
+      },
+      node,
+    );
+    return { value, source: { kind: "heap", id: object.id, key } };
+  }
+  private setProperty(
+    object: {
+      id: string;
+      type: HeapObject["type"];
+      entries: Map<string, Value>;
+    },
+    key: string,
+    result: Evaluated,
+    node: t.Node,
+  ) {
+    const line = this.line(node);
+    if (object.type === "array") {
+      if (!/^(0|[1-9]\d*)$/.test(key))
+        return unsupported(node, "arrays take numbered entries only, for now");
+      if (Number(key) > object.entries.size)
+        throw new InterpreterError(
+          `Writing entry ${key} of an array with ${object.entries.size} would leave holes in it. Fill the entries in order.`,
+          line,
+        );
+    }
+    if (!object.entries.has(key) && object.entries.size >= MAX_ENTRIES)
+      throw new ToolLimitError(
+        `This object has more than ${MAX_ENTRIES} entries, which is more than the visualizer can show.`,
+        line,
+      );
+    const previousValue = object.entries.get(key);
+    object.entries.set(key, result.value);
+    this.touched(object.id);
+    this.emit(
+      {
+        type: "property-write",
+        line,
+        objectId: object.id,
+        key,
+        previousValue,
+        value: result.value,
+        source: result.source,
+      },
+      node,
+    );
+  }
+  /** String conversion, which for objects needs the heap. */
+  private toText(value: Value): string {
+    if (!isReference(value)) return asText(value);
+    const object = this.heap.get(value.id)!;
+    return object.type === "array"
+      ? [...object.entries.values()]
+          .map((v) => (v == null ? "" : this.toText(v)))
+          .join(",")
+      : "[object Object]";
+  }
   /** Every scope that can still be reached from a value. */
-  private reachableFrom(value: Value, seen = new Set<Environment>()) {
+  private reachableFrom(
+    value: Value,
+    seen = new Set<Environment>(),
+    objects = new Set<string>(),
+  ) {
+    if (isReference(value)) {
+      if (objects.has(value.id)) return seen;
+      objects.add(value.id);
+      for (const inner of this.heap.get(value.id)?.entries.values() ?? [])
+        this.reachableFrom(inner, seen, objects);
+      return seen;
+    }
     if (!isFunctionValue(value)) return seen;
     let scope = this.functionTable.get(value.id)?.environment;
     for (; scope && !seen.has(scope); scope = scope.parent) {
       seen.add(scope);
       for (const binding of scope.bindings.values())
-        this.reachableFrom(binding.value, seen);
+        this.reachableFrom(binding.value, seen, objects);
     }
     return seen;
   }
@@ -308,9 +461,16 @@ export class Interpreter {
       that no variable can reach any more is really gone. */
   private sweep() {
     const reachable = new Set<Environment>();
+    const objects = new Set<string>();
     for (const binding of this.liveBindings())
-      this.reachableFrom(binding.value, reachable);
+      this.reachableFrom(binding.value, reachable, objects);
     this.retained = this.retained.filter((e) => reachable.has(e));
+    // An object no arrow leads to is garbage, and leaves the heap.
+    for (const id of [...this.heap.keys()])
+      if (!objects.has(id)) {
+        this.heap.delete(id);
+        this.touched(id);
+      }
   }
   private leave(scope: Environment) {
     this.environments = this.environments.filter((e) => e !== scope);
@@ -355,7 +515,7 @@ export class Interpreter {
         const expression = node.expressions[i];
         const result = this.evaluate(expression);
         operands.push({ ...result, label: this.text(expression) });
-        value += asText(result.value) + segments[i + 1];
+        value += this.toText(result.value) + segments[i + 1];
         this.checkValue(value, line);
       }
       this.emit(
@@ -371,6 +531,28 @@ export class Interpreter {
       );
       return { value, source: { kind: "evaluation" } };
     }
+    if (t.isArrayExpression(node))
+      return this.allocate(
+        "array",
+        node.elements.map((element, i): [string, Value] => [
+          String(i),
+          this.evaluate(element!).value,
+        ]),
+        node,
+      );
+    if (t.isObjectExpression(node))
+      return this.allocate(
+        "object",
+        node.properties.map((property): [string, Value] => {
+          const { key, value } = property as t.ObjectProperty;
+          const name = t.isIdentifier(key)
+            ? key.name
+            : String((key as t.StringLiteral | t.NumericLiteral).value);
+          return [name, this.evaluate(value).value];
+        }),
+        node,
+      );
+    if (t.isMemberExpression(node)) return this.getProperty(node);
     if (t.isFunctionExpression(node) || t.isArrowFunctionExpression(node)) {
       const own = t.isFunctionExpression(node) ? node.id?.name : undefined;
       // `const double = (n) => …` names the function after its variable.
@@ -401,9 +583,16 @@ export class Interpreter {
         value = left.value;
       else {
         right = this.evaluate(node.right);
+        const identity = ["===", "!==", "==", "!="].includes(node.operator);
+        const operand = (v: Value) =>
+          isReference(v) && !identity ? this.toText(v) : v;
         value = t.isLogicalExpression(node)
           ? right.value
-          : binaryOperation(node.operator, left.value, right.value);
+          : binaryOperation(
+              node.operator,
+              operand(left.value),
+              operand(right.value),
+            );
       }
       const operands: Operand[] = [
         { ...left, label: this.text(node.left) },
@@ -463,6 +652,16 @@ export class Interpreter {
         this.emit({ type: "evaluate", line, ...detail, value }, node);
       return { value, source: { kind: "evaluation" } };
     }
+    if (t.isUpdateExpression(node) && t.isMemberExpression(node.argument)) {
+      const old = this.getProperty(node.argument);
+      const { object, key } = this.place(node.argument, "setting");
+      const value = Number(old.value) + (node.operator === "++" ? 1 : -1);
+      this.setProperty(object, key, { value, source: old.source }, node);
+      return {
+        value: node.prefix ? value : Number(old.value),
+        source: { kind: "heap", id: object.id, key },
+      };
+    }
     if (t.isUpdateExpression(node)) {
       if (!t.isIdentifier(node.argument)) unsupported(node);
       const old = this.read(node.argument);
@@ -485,6 +684,40 @@ export class Interpreter {
       return {
         value: node.prefix ? value : Number(previousValue),
         source: { kind: "memory", id: binding.id },
+      };
+    }
+    if (t.isAssignmentExpression(node) && t.isMemberExpression(node.left)) {
+      // The place is settled first, then the value: JavaScript's own order.
+      const old =
+        node.operator === "=" ? undefined : this.getProperty(node.left);
+      const { object, key } = this.place(node.left, "setting");
+      let result = this.evaluate(node.right);
+      if (old) {
+        const value = binaryOperation(
+          node.operator[0],
+          old.value,
+          result.value,
+        );
+        this.emit(
+          {
+            type: "evaluate",
+            line,
+            expression: this.text(node),
+            resolved: `${formatValue(old.value)} ${node.operator[0]} ${formatValue(result.value)}`,
+            value,
+            operands: [
+              { ...old, label: this.text(node.left) },
+              { ...result, label: this.text(node.right) },
+            ],
+          },
+          node,
+        );
+        result = { value, source: { kind: "evaluation" } };
+      }
+      this.setProperty(object, key, result, node);
+      return {
+        value: result.value,
+        source: { kind: "heap", id: object.id, key },
       };
     }
     if (t.isAssignmentExpression(node)) {
@@ -537,10 +770,16 @@ export class Interpreter {
         const args = node.arguments.map((a) => this.evaluate(a));
         const entryId = `log-${this.serial++}`;
         this.consoleCopy = undefined;
+        const previews = args.map((a) =>
+          isReference(a.value)
+            ? formatValue(a.value, this.heapSnapshot())
+            : undefined,
+        );
         this.console.push({
           id: entryId,
           values: args.map((a) => a.value),
           line,
+          ...(previews.some(Boolean) ? { previews } : {}),
         });
         this.emit(
           {
@@ -963,7 +1202,8 @@ export class Interpreter {
   }
   private statement(node: t.Statement): void {
     this.execute(node);
-    if (this.stack.length === 1 && this.retained.length) this.sweep();
+    if (this.stack.length === 1 && (this.retained.length || this.heap.size))
+      this.sweep();
   }
   private execute(node: t.Statement): void {
     this.tick(node);

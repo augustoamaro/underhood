@@ -10,7 +10,7 @@ const run = (code: string) => {
 const output = (code: string) =>
   run(code)
     .steps.at(-1)!
-    .state.console.map((e) => e.values.map(formatValue).join(" "));
+    .state.console.map((e) => e.values.map((v) => formatValue(v)).join(" "));
 const types = (code: string) => interpret(code).steps.map((s) => s.event.type);
 
 describe("throw, try, catch, finally", () => {

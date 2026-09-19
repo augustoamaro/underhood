@@ -11,6 +11,8 @@ export function substitution(event?: ExecutionEvent): string | undefined {
     case "evaluate":
     case "interpolate":
     case "function-exit":
+    case "property-read":
+    case "heap-allocate":
       return formatValue(event.value);
     case "condition":
       return String(event.result);

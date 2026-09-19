@@ -10,7 +10,7 @@ const run = (code: string) => {
 const output = (code: string) =>
   run(code)
     .steps.at(-1)!
-    .state.console.map((e) => e.values.map(formatValue).join(" "));
+    .state.console.map((e) => e.values.map((v) => formatValue(v)).join(" "));
 
 describe("functions as values", () => {
   it("calls arrow functions, with expression and block bodies", () => {

@@ -1,4 +1,9 @@
-import { formatValue, isFunctionValue, type Value } from "../trace/events";
+import {
+  formatValue,
+  isFunctionValue,
+  isReference,
+  type Value,
+} from "../trace/events";
 
 // Native operators on primitives only. No user code or host objects can reach here.
 export function binaryOperation(
@@ -6,18 +11,19 @@ export function binaryOperation(
   left: Value,
   right: Value,
 ): Value {
-  if (isFunctionValue(left) || isFunctionValue(right)) {
-    // Two function values are equal only when they are the same function.
-    const same =
-      isFunctionValue(left) && isFunctionValue(right) && left.id === right.id;
+  // Functions and objects are equal only to themselves.
+  const identity = (v: Value) =>
+    isFunctionValue(v) || isReference(v) ? `${v.kind}:${v.id}` : undefined;
+  if (identity(left) || identity(right)) {
+    const same = identity(left) === identity(right);
     if (operator === "===" || operator === "==") return same;
     if (operator === "!==" || operator === "!=") return !same;
     if (operator === "+") return asText(left) + asText(right);
-    // Everything else treats a function as not-a-number.
+    // Everything else treats them as not-a-number.
     return binaryOperation(
       operator,
-      isFunctionValue(left) ? NaN : left,
-      isFunctionValue(right) ? NaN : right,
+      identity(left) ? NaN : left,
+      identity(right) ? NaN : right,
     );
   }
   switch (operator) {
@@ -65,5 +71,7 @@ export function binaryOperation(
 }
 /** String conversion as the interpreter models it. */
 export function asText(value: Value): string {
-  return isFunctionValue(value) ? formatValue(value) : String(value);
+  return isFunctionValue(value) || isReference(value)
+    ? formatValue(value)
+    : String(value);
 }

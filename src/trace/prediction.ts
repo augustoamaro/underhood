@@ -1,4 +1,9 @@
-import { isFunctionValue, type ExecutionEvent, type Value } from "./events";
+import {
+  isFunctionValue,
+  isReference,
+  type ExecutionEvent,
+  type Value,
+} from "./events";
 
 export type Prediction = {
   kind: "boolean" | "value";
@@ -24,9 +29,17 @@ export function predictionFor(event?: ExecutionEvent): Prediction | undefined {
           };
     case "evaluate":
     case "interpolate":
-      return isFunctionValue(event.value)
+      return isFunctionValue(event.value) || isReference(event.value)
         ? undefined
         : { kind: "value", expression: event.expression, answer: event.value };
+    case "property-read":
+      return isFunctionValue(event.value) || isReference(event.value)
+        ? undefined
+        : {
+            kind: "value",
+            expression: `${event.objectId}[${event.key}]`,
+            answer: event.value,
+          };
     case "assign":
       return event.operator === "++" || event.operator === "--"
         ? {

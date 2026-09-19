@@ -7,7 +7,7 @@ import {
 } from "../trace/events";
 
 export type Area =
-  "code" | "memory" | "evaluation" | "stack" | "console" | "input";
+  "code" | "memory" | "evaluation" | "stack" | "console" | "input" | "heap";
 export const areaLabels: Record<Area, string> = {
   code: "Source code",
   memory: "Memory",
@@ -15,6 +15,7 @@ export const areaLabels: Record<Area, string> = {
   stack: "Call stack",
   console: "Console",
   input: "Program input",
+  heap: "Heap",
 };
 export type Transfer = {
   from: string;
@@ -54,6 +55,16 @@ function origin(
         from: `memory-${source.id}`,
         fromArea: "memory",
         fromLabel: source.id.slice(source.id.indexOf(":") + 1),
+      };
+    case "heap":
+      return {
+        from:
+          source.key === undefined
+            ? `heap-${source.id}`
+            : `heap-${source.id}:${source.key}`,
+        fromArea: "heap",
+        fromLabel:
+          source.key === undefined ? source.id : `${source.id}[${source.key}]`,
       };
     case "evaluation":
       return {
@@ -140,6 +151,42 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
           tone: "amber",
         },
       ];
+    case "heap-allocate":
+      return [
+        {
+          ...origin({ kind: "code", line: event.line }),
+          to: `heap-${event.objectId}`,
+          toArea: "heap",
+          toLabel: event.objectId,
+          label: event.objectType,
+          value: event.value,
+          tone: "violet",
+        },
+      ];
+    case "property-read":
+      return [
+        {
+          ...origin({ kind: "heap", id: event.objectId, key: event.key }),
+          to: "evaluation-read",
+          toArea: "evaluation",
+          toLabel: "Read value",
+          label: `${event.objectId}[${event.key}]`,
+          value: event.value,
+          tone: "blue",
+        },
+      ];
+    case "property-write":
+      return [
+        {
+          ...origin(event.source),
+          to: `heap-${event.objectId}:${event.key}`,
+          toArea: "heap",
+          toLabel: `${event.objectId}[${event.key}]`,
+          label: event.key,
+          value: event.value,
+          tone: "amber",
+        },
+      ];
     case "catch":
       return event.variableId
         ? [
@@ -213,7 +260,7 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
           toArea: "stack",
           toLabel: "New frame",
           label: "call",
-          value: `${event.name}(${event.args.map(f).join(", ")})`,
+          value: `${event.name}(${event.args.map((v) => f(v)).join(", ")})`,
           tone: "violet",
         },
       ];

@@ -208,6 +208,35 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
             route: ["Condition", "Next statement"],
           };
     }
+    case "heap-allocate":
+      return {
+        title: `Create ${event.objectType === "array" ? "an array" : "an object"} in the heap: ${event.objectId}.`,
+        detail:
+          "Arrays and objects do not fit inside a variable. They live in the heap, and what gets passed around is a reference to them: the way to reach that box.",
+        label: "Create object",
+        tone: "violet",
+        route: ["Code", "Heap"],
+      };
+    case "property-read":
+      return {
+        title: `Read ${event.objectId}[${event.key}]: ${f(event.value)}.`,
+        detail:
+          event.value === undefined
+            ? "That entry does not exist, so the result is undefined. Nothing is created by reading."
+            : "Follow the reference to the box, then take a copy of that entry.",
+        label: "Read property",
+        tone: "blue",
+        route: ["Heap", "Expression"],
+      };
+    case "property-write":
+      return {
+        title: `Set ${event.objectId}[${event.key}] to ${f(event.value)}.`,
+        detail:
+          "The box itself changes. Every variable that holds a reference to it sees the new value, because they all point at the same box.",
+        label: "Write property",
+        tone: "amber",
+        route: ["Value", "Heap"],
+      };
     case "throw":
       return {
         title: `throw ${f(event.value)}: stop right here.`,
@@ -245,7 +274,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "console":
       return {
-        title: `Send ${event.values.map(f).join(", ") || "an empty line"} to the console.`,
+        title: `Send ${event.values.map((v) => f(v)).join(", ") || "an empty line"} to the console.`,
         detail:
           "console.log displays these values as output. Their original variables stay in memory.",
         label: "Console output",
@@ -263,7 +292,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "function-call":
       return {
-        title: `Call ${event.name}(${event.args.map(f).join(", ")}).`,
+        title: `Call ${event.name}(${event.args.map((v) => f(v)).join(", ")}).`,
         detail:
           "Push a new frame onto the call stack. The caller waits while this function executes.",
         label: "Call function",

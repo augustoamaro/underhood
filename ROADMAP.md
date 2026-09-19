@@ -27,6 +27,10 @@ a reference), so it is where a visualizer pays off.
 Each native method has to be modeled by hand, because no host JavaScript ever
 runs. The list grows gradually.
 
+The design is in `docs/heap-design.md`. Steps H1 to H4 are in progress or
+planned there. **Classes (H5: `class`, `constructor`, `new`, methods, `extends`)
+were left out on purpose**, to be decided once H4 is in use.
+
 ### 2. Asynchrony (large, independent of the heap)
 
 `setTimeout`, promises, `async` / `await`, the event loop. Needs a task queue,

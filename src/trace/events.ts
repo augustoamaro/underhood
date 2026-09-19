@@ -7,15 +7,31 @@ export type FunctionValue = {
   params: string[];
 };
 export type Primitive = string | number | boolean | null | undefined;
-export type Value = Primitive | FunctionValue;
+/** Arrays and objects live in the heap; a variable only holds the way there.
+    Two references are the same object when their ids match. */
+export type Reference = { kind: "ref"; id: string };
+export type Value = Primitive | FunctionValue | Reference;
+export type HeapObject = {
+  id: string;
+  type: "array" | "object";
+  /** Arrays use "0", "1", … in order; `length` is derived, never stored. */
+  entries: { key: string; value: Value }[];
+};
+export function isReference(value: Value): value is Reference {
+  return typeof value === "object" && value !== null && value.kind === "ref";
+}
 export function isFunctionValue(value: Value): value is FunctionValue {
-  return typeof value === "object" && value !== null;
+  return (
+    typeof value === "object" && value !== null && value.kind === "function"
+  );
 }
 export type BindingKind = "let" | "const" | "var" | "parameter" | "function";
 export type Source =
   | { kind: "code"; line: number }
   | { kind: "memory"; id: string }
   | { kind: "input"; id: string }
+  /** A whole object (no key), or one of its entries. */
+  | { kind: "heap"; id: string; key?: string }
   | { kind: "evaluation" }
   | { kind: "return"; line: number };
 export type Evaluated = { value: Value; source: Source };
@@ -133,6 +149,21 @@ type EventPayload =
       value: Value;
     }
   | { type: "scope-exit"; name: string }
+  | {
+      type: "heap-allocate";
+      objectId: string;
+      objectType: HeapObject["type"];
+      value: Reference;
+    }
+  | { type: "property-read"; objectId: string; key: string; value: Value }
+  | {
+      type: "property-write";
+      objectId: string;
+      key: string;
+      previousValue: Value;
+      value: Value;
+      source: Source;
+    }
   | { type: "throw"; value: Value; source: Source }
   | {
       type: "catch";
@@ -178,7 +209,14 @@ export type StackFrame = {
   label: string;
   callerLine: number;
 };
-export type ConsoleEntry = { id: string; values: Value[]; line: number };
+export type ConsoleEntry = {
+  id: string;
+  values: Value[];
+  line: number;
+  /** How each object looked when it was printed; later changes do not rewrite
+      what the console already showed. */
+  previews?: (string | undefined)[];
+};
 export type InputRequest = {
   id: string;
   index: number;
@@ -193,6 +231,7 @@ export type RuntimeState = {
   stack: StackFrame[];
   console: ConsoleEntry[];
   inputs: InputEntry[];
+  heap: HeapObject[];
 };
 export type TraceStep = { event: ExecutionEvent; state: RuntimeState };
 export type Trace = {
@@ -205,15 +244,28 @@ export const initialState: RuntimeState = {
   stack: [{ id: "global", name: "global", label: "global()", callerLine: 1 }],
   console: [],
   inputs: [],
+  heap: [],
 };
-export function formatValue(value: Value): string {
+/** With the heap at hand an object prints its contents; without it, its address. */
+export function formatValue(value: Value, heap?: HeapObject[]): string {
+  if (isReference(value)) {
+    const object = heap?.find((h) => h.id === value.id);
+    if (!object) return `→ ${value.id}`;
+    // One level deep: what is inside an inner object is one arrow away.
+    const inner = (v: Value) => formatValue(v);
+    return object.type === "array"
+      ? `[${object.entries.map((e) => inner(e.value)).join(", ")}]`
+      : `{${object.entries.map((e) => `${e.key}: ${inner(e.value)}`).join(", ")}}`;
+  }
   if (isFunctionValue(value))
     return `ƒ ${value.name || "anonymous"}(${value.params.join(", ")})`;
   if (typeof value === "string") return JSON.stringify(value);
   if (Object.is(value, -0)) return "-0";
   return String(value);
 }
-export function valueType(value: Value): string {
+export function valueType(value: Value, heap?: HeapObject[]): string {
+  if (isReference(value))
+    return heap?.find((h) => h.id === value.id)?.type ?? "object";
   return value === null
     ? "null"
     : isFunctionValue(value)

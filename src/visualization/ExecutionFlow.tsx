@@ -271,7 +271,9 @@ export function ExecutionFlow({
               <span className="expression-source">Calling a function</span>
               <div className="call-expression">
                 {event.name}
-                <span>({event.args.map(formatValue).join(", ")})</span>
+                <span>
+                  ({event.args.map((v) => formatValue(v)).join(", ")})
+                </span>
               </div>
               <span className="evaluation-hint">
                 The caller waits. A new context begins.
@@ -312,7 +314,8 @@ export function ExecutionFlow({
             <>
               <span className="expression-source">console.log</span>
               <div className="output-expression">
-                {event.values.map(formatValue).join(" ") || "empty line"}
+                {event.values.map((v) => formatValue(v)).join(" ") ||
+                  "empty line"}
                 <ArrowRight size={22} />
               </div>
               <span className="evaluation-hint">

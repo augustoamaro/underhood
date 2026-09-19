@@ -28,6 +28,9 @@ const allowed = new Set([
   "StringLiteral",
   "TemplateLiteral",
   "TemplateElement",
+  "ArrayExpression",
+  "ObjectExpression",
+  "ObjectProperty",
   "BooleanLiteral",
   "NullLiteral",
   "BinaryExpression",
@@ -147,25 +150,41 @@ export function parseCode(code: string): t.File {
       !["!", "+", "-", "typeof", "void"].includes(node.operator)
     )
       unsupported(node, node.operator);
+    const place = (n: t.Node) => t.isIdentifier(n) || t.isMemberExpression(n);
     if (
       t.isAssignmentExpression(node) &&
-      (!t.isIdentifier(node.left) ||
+      (!place(node.left) ||
         !["=", "+=", "-=", "*=", "/=", "%="].includes(node.operator))
     )
       unsupported(node);
-    if (t.isUpdateExpression(node) && !t.isIdentifier(node.argument))
-      unsupported(node);
+    if (t.isUpdateExpression(node) && !place(node.argument)) unsupported(node);
+    if (t.isArrayExpression(node) && node.elements.some((e) => !e))
+      unsupported(node, "arrays with holes");
+    if (
+      t.isObjectProperty(node) &&
+      (node.computed ||
+        node.shorthand ||
+        !(
+          t.isIdentifier(node.key) ||
+          t.isStringLiteral(node.key) ||
+          t.isNumericLiteral(node.key)
+        ))
+    )
+      unsupported(node, "only plain `key: value` properties, for now");
     if (t.isMemberExpression(node)) {
-      if (!(
-        t.isCallExpression(parent) &&
-        parent.callee === node &&
+      if (node.optional) unsupported(node, "optional chaining");
+      if (t.isPrivateName(node.property)) unsupported(node, "private names");
+      const called = t.isCallExpression(parent) && parent.callee === node;
+      const consoleLog =
         !node.computed &&
         t.isIdentifier(node.object, { name: "console" }) &&
-        t.isIdentifier(node.property, { name: "log" })
-      ))
+        t.isIdentifier(node.property, { name: "log" });
+      // Properties can be read and written. Calling one is another matter:
+      // no native method ever runs, and the modelled ones are not here yet.
+      if (called && !consoleLog)
         unsupported(
           node,
-          "only console.log is available; browser and object access are disabled",
+          "methods are not available yet; only console.log can be called this way",
         );
     }
     if (

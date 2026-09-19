@@ -53,7 +53,7 @@ export function describeChanges(
   for (const entry of after.console.slice(before.console.length))
     changes.push({
       kind: "created",
-      text: `console + ${entry.values.map(formatValue).join(" ") || "empty line"}`,
+      text: `console + ${entry.values.map((v) => formatValue(v)).join(" ") || "empty line"}`,
     });
   return changes;
 }

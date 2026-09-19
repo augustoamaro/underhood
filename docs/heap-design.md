@@ -123,10 +123,8 @@ the program's `try`.
 - **Scope creep.** H1 alone delivers the mental model. H2–H4 are vocabulary
   on top of it and can stop at any step.
 
-## Open questions for you
+## Decisions (2026-09-19)
 
-1. Arrow style: permanent arrows as described, or arrows only on hover with
-   the `#1` labels doing the work the rest of the time?
-2. Should H1 ship with its own example ("Value vs reference") as the default
-   program the app opens with?
-3. Is H5 (classes) wanted at all, or does H4 mark the end?
+1. Arrows are permanent and quiet, and brighten on hover.
+2. H1 ships with a "Value vs reference" example, and the app opens with it.
+3. Classes (H5) are not built now; they are recorded in `ROADMAP.md`.

@@ -1,16 +1,17 @@
 "use client";
 import {
   ArrowRight,
+  Boxes,
   Braces,
   Crosshair,
   Database,
   FileCode2,
   Layers,
+  MessageSquare,
   MoveRight,
   RotateCcw,
   Terminal,
   Waypoints,
-  MessageSquare,
 } from "lucide-react";
 import { useJourney } from "../animation/useJourney";
 import {
@@ -27,6 +28,7 @@ const icons = {
   stack: Layers,
   console: Terminal,
   input: MessageSquare,
+  heap: Boxes,
 };
 export function transferValue(transfer: Transfer) {
   return transfer.label === "function" ||
