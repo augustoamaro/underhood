@@ -13,7 +13,7 @@
   align-items: center;
   gap: 8px;
   color: #acaebe;
-  font-size: 10px;
+  font-size: 11px;
 }
 .timeline-label > svg {
   color: #787c91;
@@ -21,7 +21,7 @@
 .timeline-hint {
   color: #656a7d;
   margin-left: 7px;
-  font-size: 9px;
+  font-size: 11px;
 }
 .timeline-controls {
   display: flex;
@@ -29,7 +29,7 @@
   gap: 16px;
 }
 .event-badge {
-  font-size: 9px;
+  font-size: 11px;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -42,8 +42,8 @@
   background: currentColor;
 }
 .timeline-percent {
-  font: 9px var(--mono);
-  color: #74788c;
+  font: 11px var(--mono);
+  color: #9397aa;
   min-width: 29px;
   text-align: right;
 }
@@ -52,27 +52,36 @@
   align-items: center;
   gap: 4px;
   grid-column: 1/-1;
-  min-height: 17px;
+  min-height: 24px;
 }
+/* The mark is a 24px target; the bar inside it is what you see. */
 .timeline-tick {
   flex: 1;
-  height: 10px;
-  background: #30313c;
-  border: 0;
-  border-radius: 2px;
+  height: 24px;
   min-width: 1px;
   padding: 0;
+  border: 0;
+  background: none;
   position: relative;
 }
-.timeline-tick:hover:not(:disabled) {
-  height: 15px;
+.timeline-tick::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 10px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: #30313c;
+}
+.timeline-tick:hover:not(:disabled)::before {
+  height: 16px;
   background: currentColor;
 }
-.timeline-tick.tick-played {
+.timeline-tick.tick-played::before {
   background: color-mix(in srgb, currentColor 55%, #292a34);
 }
-.timeline-tick.tick-current {
-  height: 17px;
+.timeline-tick.tick-current::before {
+  height: 18px;
   background: currentColor;
   box-shadow:
     0 0 0 2px #18191f,
@@ -89,13 +98,13 @@
     gap: 13px;
   }
   .timeline-label {
-    font-size: 10px;
+    font-size: 11px;
   }
   .timeline-track {
     gap: 3px;
   }
   .event-badge {
-    font-size: 9px;
+    font-size: 11px;
   }
   .timeline-percent {
     display: none;
@@ -112,17 +121,17 @@
   font-size: 11px;
 }
 .event-badge {
-  font-size: 10px;
+  font-size: 11px;
 }
 .timeline-hint {
-  font-size: 10px;
+  font-size: 11px;
 }
 @media (max-width: 720px) {
   .timeline-label {
-    font-size: 10px;
+    font-size: 11px;
   }
   .event-badge {
-    font-size: 9px;
+    font-size: 11px;
   }
 }
 .timeline-slider {
@@ -139,7 +148,7 @@
   display: none;
 }
 .runtime-workspace .timeline-panel {
-  border-radius: 0 0 9px 9px;
+  border-radius: 0 0 8px 8px;
 }
 .hud-bottom .timeline-panel {
   border: 0;
@@ -159,7 +168,7 @@
   align-items: center;
   gap: 12px;
   margin: 0 0 0 auto;
-  font-size: 10px;
+  font-size: 11px;
   color: #8d91a4;
 }
 .value-legend > span {
@@ -188,4 +197,14 @@
   .value-legend {
     display: none;
   }
+}
+
+/* One gutter for every HUD row; the key keeps its distance from the badge. */
+.hud-bottom .timeline-panel {
+  padding: 10px 16px;
+  row-gap: 6px;
+}
+.timeline-controls .value-legend {
+  padding-right: 16px;
+  border-right: 1px solid #2e3540;
 }

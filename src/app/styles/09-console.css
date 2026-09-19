@@ -29,7 +29,7 @@
   margin: 14px 0 5px;
 }
 .console-empty > span {
-  font-size: 10px;
+  font-size: 11px;
   color: #65716e;
 }
 .console-entry {
@@ -43,8 +43,8 @@
   color: #839e90;
 }
 .console-index {
-  font: 9px var(--mono);
-  color: #4e625b;
+  font: 11px var(--mono);
+  color: #7f958c;
   min-width: 12px;
 }
 .console-entry code {
@@ -55,8 +55,8 @@
 }
 .console-line {
   margin-left: auto;
-  font: 8px var(--mono);
-  color: #55645d;
+  font: 11px var(--mono);
+  color: #7f958c;
   flex-shrink: 0;
 }
 .console-prompt {
@@ -107,7 +107,7 @@
   min-height: 20px;
   padding: 2px 4px;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: 4px;
 }
 .execution-canvas .console-content {
   min-height: 0;

@@ -117,7 +117,7 @@
   .execution-status {
     width: 100%;
     padding: 0 2px;
-    font-size: 10px;
+    font-size: 11px;
   }
   .step-counter {
     margin-left: auto;
@@ -152,7 +152,7 @@
   background: #181b23;
 }
 .runtime-workspace .transport-controls {
-  border-radius: 9px 9px 0 0;
+  border-radius: 8px 8px 0 0;
   overflow: clip;
 }
 .runtime-workspace .playground-toolbar {
@@ -163,13 +163,13 @@
   gap: 8px;
 }
 .runtime-workspace .execution-status {
-  font-size: 10px;
+  font-size: 11px;
   gap: 7px;
 }
 .runtime-workspace .step-counter {
   margin-left: 6px;
   padding-left: 12px;
-  font-size: 10px;
+  font-size: 11px;
 }
 @media (min-width: 901px) and (max-width: 1200px) {
   .runtime-workspace .playground-toolbar {
@@ -215,4 +215,19 @@
     border-right: 0;
     border-bottom: 1px solid #2e3540;
   }
+}
+
+/* Every control in the bar shares one height and one gutter. */
+.hud-top .playground-toolbar {
+  padding-inline: 16px;
+}
+.hud-top .controls button,
+.hud-top .controls select,
+.hud-top .speed-control {
+  height: 32px;
+}
+.hud-top .play-button,
+.hud-top .step-button {
+  min-height: 32px;
+  padding-block: 0;
 }

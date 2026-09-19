@@ -4,7 +4,7 @@
   min-height: 185px;
   background: linear-gradient(120deg, #a596fa08, transparent 70%), #1b1b24;
   border: 1px solid #3b344f;
-  border-radius: 7px;
+  border-radius: 8px;
   padding: 17px 18px;
   flex-shrink: 0;
 }
@@ -12,7 +12,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 10px;
+  font-size: 11px;
   margin-bottom: 15px;
   gap: 10px;
 }
@@ -23,11 +23,11 @@
   color: var(--violet);
 }
 .current-step-top > span:last-child {
-  font: 9px var(--mono);
+  font: 11px var(--mono);
   color: #89839e;
 }
 .current-step h3 {
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
   margin: 0 0 8px;
   color: #e1dff0;
@@ -47,14 +47,14 @@
   gap: 7px;
   align-items: center;
   margin-top: 16px;
-  font-size: 9px;
+  font-size: 11px;
   flex-wrap: wrap;
 }
 .event-route > span {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #828195;
+  color: #9d9cb3;
 }
 .event-route .route-destination {
   color: var(--violet);
@@ -94,7 +94,7 @@
   font-size: 11px;
 }
 .current-step-top > span:last-child {
-  font-size: 10px;
+  font-size: 11px;
 }
 .runtime-workspace > .current-step {
   margin: 0 18px 16px;

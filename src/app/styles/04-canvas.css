@@ -36,7 +36,7 @@
   margin: 0 5px;
 }
 .canvas-zoom {
-  font: 10px var(--mono);
+  font: 11px var(--mono);
   color: #9eadc2;
   min-width: 37px;
   text-align: center;
@@ -59,7 +59,7 @@
   outline-offset: 8px;
 }
 .execution-canvas .react-flow__attribution {
-  font-size: 8px;
+  font-size: 11px;
   background: #17202b;
   color: #758da6;
 }
@@ -84,7 +84,7 @@
   position: absolute;
   top: -25px;
   left: 1px;
-  font: 10px var(--mono);
+  font: 11px var(--mono);
   display: inline-flex;
   align-items: center;
   gap: 6px;

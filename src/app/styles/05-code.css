@@ -33,7 +33,7 @@
 }
 .js-icon {
   font:
-    700 9px "Inter Variable",
+    700 11px "Inter Variable",
     sans-serif;
   background: #e7cb6c;
   color: #29220e;
@@ -77,9 +77,9 @@
   text-align: right;
   padding-right: 18px;
   flex-shrink: 0;
-  color: #565a6c;
+  color: #7d8296;
   user-select: none;
-  font-size: 10px;
+  font-size: 11px;
 }
 .code-line code {
   font: inherit;
@@ -136,10 +136,10 @@
 }
 .return-indicator {
   color: var(--amber);
-  font: 9px var(--mono);
+  font: 11px var(--mono);
   padding: 3px 5px;
   background: #edbd7a14;
-  border-radius: 3px;
+  border-radius: 4px;
   margin-left: 8px;
 }
 .code-footer {
@@ -150,7 +150,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 9px;
+  font-size: 11px;
   color: #7c7f92;
   gap: 10px;
 }
@@ -192,7 +192,7 @@
   padding: 8px 12px;
   gap: 10px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 11px;
   border-top: 1px solid var(--border);
 }
 @media (min-width: 1450px) {
@@ -236,7 +236,7 @@
   font-size: 12px;
 }
 .code-footer {
-  font-size: 10px;
+  font-size: 11px;
 }
 .line-number {
   color: #82879b;

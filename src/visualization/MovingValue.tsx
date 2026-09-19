@@ -87,13 +87,13 @@ function RailPacket({
       </svg>
       <div
         className={`endpoint-tag source-tag ${journey.phase === "source" ? "tag-engaged" : ""}`}
-        style={{ left: connection.source.x, top: connection.source.y - 22 }}
+        style={{ left: connection.source.x, top: connection.source.y - 23 }}
       >
         1 <span>source</span>
       </div>
       <div
         className={`endpoint-tag target-tag ${received ? "tag-engaged" : ""}`}
-        style={{ left: connection.target.x, top: connection.target.y - 22 }}
+        style={{ left: connection.target.x, top: connection.target.y - 23 }}
       >
         {received ? <Check size={10} /> : "2"}{" "}
         <span>{received ? "received" : "destination"}</span>

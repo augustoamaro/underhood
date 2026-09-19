@@ -26,17 +26,17 @@ export function ExecutionTimeline({
       <div className="timeline-label">
         <GitBranch size={14} />
         <span>Execution timeline</span>
+        <span className={`event-badge tone-${description.tone}`}>
+          {description.label}
+        </span>
         <span className="timeline-hint">
           {trace.pendingInput
             ? "More steps after your response."
             : "Every mark is a moment."}
         </span>
-        {legend}
       </div>
       <div className="timeline-controls">
-        <span className={`event-badge tone-${description.tone}`}>
-          {description.label}
-        </span>
+        {legend}
         <span className="timeline-percent">
           {trace.pendingInput ? "Awaiting input" : `${Math.round(progress)}%`}
         </span>

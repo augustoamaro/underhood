@@ -2,7 +2,7 @@
 
 .count-badge {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   background: #292b35;
   color: #a7aaba;
   padding: 2px 5px;
@@ -26,7 +26,7 @@
 }
 .context-card {
   border: 1px solid #33313f;
-  border-radius: 5px;
+  border-radius: 6px;
   overflow: hidden;
   margin-bottom: 10px;
   background: #1c1b25;
@@ -41,7 +41,7 @@
   background: #a596fa09;
   border-bottom: 1px solid #33303f;
   padding: 9px 11px;
-  font-size: 10px;
+  font-size: 11px;
   gap: 6px;
 }
 .context-title > span:first-child {
@@ -53,7 +53,7 @@
 }
 .context-kind {
   color: #81798f;
-  font-size: 9px;
+  font-size: 11px;
 }
 .function-context {
   border-color: #385475;
@@ -79,12 +79,12 @@
   justify-content: center;
   gap: 25px;
   font-family: var(--mono);
-  font-size: 10px;
-  color: #6c687b;
+  font-size: 11px;
+  color: #9794aa;
 }
 .memory-empty p {
-  font-size: 10px;
-  color: #7e7a8e;
+  font-size: 11px;
+  color: #9f9bb1;
   margin: 13px 0 0;
 }
 .variables {
@@ -102,8 +102,8 @@
   background: #a596fa06;
 }
 .variable-kind {
-  font: 9px var(--mono);
-  color: #747184;
+  font: 11px var(--mono);
+  color: #9896ab;
   min-width: 19px;
   text-align: center;
   display: flex;
@@ -124,9 +124,10 @@
   margin: 0 4px;
 }
 .variable-type {
-  font: 8px var(--mono);
-  color: #777386;
+  font: 11px var(--mono);
+  color: #9592a6;
   min-width: 41px;
+  padding-left: 10px;
   text-align: right;
 }
 .parameter-preview {
@@ -148,7 +149,7 @@
 .parameter-preview b {
   font: 17px var(--mono);
   border: 1px solid #81b3f64a;
-  border-radius: 5px;
+  border-radius: 6px;
   padding: 7px 12px;
   color: #b1d0fb;
   background: #81b3f60a;
@@ -161,13 +162,13 @@
     font-size: 13px;
   }
   .variable-type {
-    font-size: 9px;
+    font-size: 11px;
   }
   .context-title {
     font-size: 11px;
   }
   .context-kind {
-    font-size: 10px;
+    font-size: 11px;
   }
 }
 @media (max-width: 1100px) {
@@ -175,7 +176,7 @@
     font-size: 11px;
   }
   .variable-type {
-    font-size: 9px;
+    font-size: 11px;
   }
 }
 @media (max-width: 720px) {
@@ -184,20 +185,20 @@
     min-height: 210px;
   }
   .context-kind {
-    font-size: 10px;
+    font-size: 11px;
   }
   .variable-type {
-    font-size: 9px;
+    font-size: 11px;
   }
 }
 .context-title {
   font-size: 11px;
 }
 .context-kind {
-  font-size: 10px;
+  font-size: 11px;
 }
 .variable-type {
-  font-size: 9px;
+  font-size: 11px;
 }
 .memory-empty p {
   font-size: 11px;

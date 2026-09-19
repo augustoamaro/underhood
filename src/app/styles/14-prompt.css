@@ -37,7 +37,7 @@
   padding: 24px;
 }
 .prompt-origin {
-  font: 10px var(--mono);
+  font: 11px var(--mono);
   color: var(--blue);
   letter-spacing: 0.02em;
 }

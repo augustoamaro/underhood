@@ -56,7 +56,7 @@ function Station({
         <span className="station-role">
           {role === "source" ? "From" : "To"} <span>{areaLabels[area]}</span>
         </span>
-        <strong>{label}</strong>
+        <strong title={label}>{label}</strong>
       </div>
       <span className="station-port" />
     </div>

@@ -111,7 +111,7 @@ h1 {
   justify-content: center;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 6px;
   width: 32px;
   height: 32px;
   color: #a5a7b7;
@@ -129,7 +129,7 @@ h1 {
 }
 .panel {
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: 8px;
   overflow: hidden;
   background: #18191f;
   min-width: 0;
@@ -162,23 +162,23 @@ h1 {
 .heading-muted {
   color: #7e8092;
   font-weight: 400;
-  font-size: 10px;
+  font-size: 11px;
   margin-left: -4px;
 }
 .subtle-label {
-  font-size: 9px;
-  color: #7e8193;
+  font-size: 11px;
+  color: #a0a4b8;
   white-space: nowrap;
 }
 .footer-separator {
-  color: #40434f;
+  color: #6e7286;
   margin: 0 8px;
 }
 .apply-button {
   color: #d5caff;
   background: #a596fa19;
   border-color: #a596fa40;
-  font-size: 10px;
+  font-size: 11px;
   min-height: 28px;
   padding: 5px 8px;
 }
@@ -212,12 +212,12 @@ h1 {
   background: #86b8ef0d;
 }
 .value-function {
-  font-size: 10px;
+  font-size: 11px;
   min-width: 50px;
 }
 .panel-note {
   padding: 10px 14px;
-  font-size: 9px;
+  font-size: 11px;
   color: #73788a;
   display: flex;
   gap: 6px;
@@ -270,7 +270,7 @@ h1 {
   font-weight: 550;
 }
 .error-banner p {
-  font: 10px/1.7 var(--mono);
+  font: 11px/1.7 var(--mono);
   margin: 4px 0 0;
   overflow-wrap: anywhere;
   color: #d0a0ad;
@@ -285,7 +285,7 @@ kbd {
   border-bottom-width: 2px;
   border-radius: 4px;
   padding: 3px 6px;
-  font-size: 10px;
+  font-size: 11px;
   color: #c4bfd8;
   min-width: 25px;
   text-align: center;
@@ -308,7 +308,7 @@ kbd {
     font-size: 29px;
   }
   .panel-note {
-    font-size: 10px;
+    font-size: 11px;
   }
 }
 @media (max-width: 1100px) {
@@ -322,7 +322,7 @@ kbd {
     font-size: 12px;
   }
   .panel-note {
-    font-size: 10px;
+    font-size: 11px;
   }
 }
 @media (max-width: 720px) {
@@ -345,13 +345,13 @@ kbd {
     flex-basis: 100%;
   }
   .heading-muted {
-    font-size: 10px;
+    font-size: 11px;
   }
   .subtle-label {
-    font-size: 10px;
+    font-size: 11px;
   }
   .panel-note {
-    font-size: 10px;
+    font-size: 11px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -372,11 +372,11 @@ kbd {
   font-size: 12px;
 }
 .panel-note {
-  font-size: 10px;
+  font-size: 11px;
   color: #868b9c;
 }
 .subtle-label {
-  font-size: 10px;
+  font-size: 11px;
 }
 .button {
   font-size: 13px;
