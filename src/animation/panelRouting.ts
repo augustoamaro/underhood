@@ -1,4 +1,8 @@
 import { railFromPoints, type Point, type Rail } from "./railGeometry";
+/** Space kept between a rail and any card it passes. */
+export const CLEARANCE = 10;
+/** What one extra corner is worth, in pixels of detour. */
+const TURN_COST = 48;
 export type PanelRect = { x: number; y: number; width: number; height: number };
 export function visiblePanelRect(
   panel: PanelRect,
@@ -41,10 +45,10 @@ export function routeAroundPanels(
       p.y <= bounds.y + bounds.height);
   if (!inBounds(from) || !inBounds(to)) return;
   const obstacles = panels.map((r) => ({
-    x: r.x - 5,
-    y: r.y - 5,
-    width: r.width + 10,
-    height: r.height + 10,
+    x: r.x - CLEARANCE,
+    y: r.y - CLEARANCE,
+    width: r.width + CLEARANCE * 2,
+    height: r.height + CLEARANCE * 2,
   }));
   const inside = (p: Point) =>
     obstacles.some(
@@ -82,45 +86,57 @@ export function routeAroundPanels(
   const blocked = points.map(inside);
   const start = points.findIndex((p) => p.x === from.x && p.y === from.y);
   const end = points.findIndex((p) => p.x === to.x && p.y === to.y);
-  const distance = points.map(() => Infinity),
-    previous = points.map(() => -1),
-    visited = new Set<number>();
-  distance[start] = 0;
-  while (visited.size < points.length) {
+  // Dijkstra over (point, direction of arrival): a turn costs extra, so the
+  // rail takes one clean corner rather than a staircase of the same length.
+  const states = points.length * 2;
+  const distance = new Array<number>(states).fill(Infinity),
+    previous = new Array<number>(states).fill(-1),
+    visited = new Uint8Array(states);
+  distance[start * 2] = distance[start * 2 + 1] = 0;
+  let reached = -1;
+  for (;;) {
     let current = -1,
       shortest = Infinity;
-    for (let i = 0; i < points.length; i++)
-      if (!visited.has(i) && distance[i] < shortest) {
+    for (let i = 0; i < states; i++)
+      if (!visited[i] && distance[i] < shortest) {
         current = i;
         shortest = distance[i];
       }
     if (current < 0) return;
-    if (current === end) break;
-    visited.add(current);
-    const x = current % xs.length,
-      y = Math.floor(current / xs.length);
+    const node = current >> 1,
+      heading = current & 1;
+    if (node === end) {
+      reached = current;
+      break;
+    }
+    visited[current] = 1;
+    const x = node % xs.length,
+      y = Math.floor(node / xs.length);
     const neighbors = [
-      x > 0 ? current - 1 : -1,
-      x < xs.length - 1 ? current + 1 : -1,
-      y > 0 ? current - xs.length : -1,
-      y < ys.length - 1 ? current + xs.length : -1,
+      [x > 0 ? node - 1 : -1, 0],
+      [x < xs.length - 1 ? node + 1 : -1, 0],
+      [y > 0 ? node - xs.length : -1, 1],
+      [y < ys.length - 1 ? node + xs.length : -1, 1],
     ];
-    for (const next of neighbors) {
-      if (next < 0 || visited.has(next) || blocked[next]) continue;
-      const a = points[current],
+    for (const [next, direction] of neighbors) {
+      if (next < 0 || blocked[next] || visited[next * 2 + direction]) continue;
+      const a = points[node],
         b = points[next];
       if (obstacles.some((r) => segmentCrossesPanel(a, b, r))) continue;
-      const candidate = shortest + Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
-      if (candidate < distance[next]) {
-        distance[next] = candidate;
-        previous[next] = current;
+      const turn = node !== start && direction !== heading ? TURN_COST : 0;
+      const candidate =
+        shortest + Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + turn;
+      if (candidate < distance[next * 2 + direction]) {
+        distance[next * 2 + direction] = candidate;
+        previous[next * 2 + direction] = current;
       }
     }
   }
-  if (!Number.isFinite(distance[end])) return;
   const path: Point[] = [];
-  for (let index = end; index >= 0; index = previous[index])
-    path.unshift(points[index]);
+  for (let state = reached; state >= 0; state = previous[state]) {
+    path.unshift(points[state >> 1]);
+    if (state >> 1 === start) break;
+  }
   const simplified = path.filter(
     (p, i) =>
       !i ||

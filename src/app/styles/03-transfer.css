@@ -265,11 +265,6 @@
   stroke-width: 2px;
   stroke-linecap: square;
 }
-.rail-joint {
-  fill: #1c2635;
-  stroke: currentColor;
-  stroke-width: 1px;
-}
 .rail-socket {
   fill: #171d27;
   stroke: currentColor;

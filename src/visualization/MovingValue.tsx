@@ -7,10 +7,14 @@ import {
   travelProgress,
   type Transfer,
 } from "../animation/animationController";
-import { pointOnRail, type Rail } from "../animation/railGeometry";
+import { pointOnRail, withStubs, type Rail } from "../animation/railGeometry";
 import { routeAroundPanels, visiblePanelRect } from "../animation/panelRouting";
 import { transferValue } from "./TransferDock";
 
+/** Gap between a card and the rail's socket, and the straight run before a turn. */
+const EDGE = 6;
+const PORT = 24;
+const SNAP = 32;
 type Connection = {
   rail: Rail;
   source: { x: number; y: number; width: number; height: number };
@@ -51,17 +55,6 @@ function RailPacket({
           d={connection.rail.path}
           style={{ pathLength: progress }}
         />
-        {connection.rail.points.slice(1, -1).map((p, i) => (
-          <rect
-            key={i}
-            x={p.x - 2.5}
-            y={p.y - 2.5}
-            width="5"
-            height="5"
-            rx="1"
-            className="rail-joint"
-          />
-        ))}
         <circle
           cx={start.x}
           cy={start.y}
@@ -189,44 +182,28 @@ export function MovingValue() {
       // a bracket inside each card. Rails never cross card text.
       const clamp = (n: number, min: number, max: number) =>
         Math.max(min, Math.min(max, n));
-      const sy = clamp(
+      let sy = clamp(
         source.y + source.height / 2,
         a.y + 22,
         a.y + a.height - 16,
       );
-      const ty = clamp(
+      let ty = clamp(
         target.y + target.height / 2,
         b.y + 22,
         b.y + b.height - 16,
       );
-      const sx = clamp(
-        source.x + source.width / 2,
-        a.x + 24,
-        a.x + a.width - 24,
-      );
-      const tx = clamp(
-        target.x + target.width / 2,
-        b.x + 24,
-        b.x + b.width - 24,
-      );
-      const samePanel = sourcePanel === targetPanel;
-      let fromPoint, toPoint;
-      if (samePanel) {
-        const x = a.x + a.width + 9;
-        fromPoint = { x, y: sy };
-        toPoint = { x, y: ty };
-      } else if (b.x >= a.x + a.width) {
-        fromPoint = { x: a.x + a.width + 9, y: sy };
-        toPoint = { x: b.x - 9, y: ty };
-      } else if (a.x >= b.x + b.width) {
-        fromPoint = { x: a.x - 9, y: sy };
-        toPoint = { x: b.x + b.width + 9, y: ty };
-      } else if (b.y >= a.y + a.height) {
-        fromPoint = { x: sx, y: a.y + a.height + 9 };
-        toPoint = { x: tx, y: b.y - 9 };
-      } else {
-        fromPoint = { x: sx, y: a.y - 9 };
-        toPoint = { x: tx, y: b.y + b.height + 9 };
+      let sx = clamp(source.x + source.width / 2, a.x + 24, a.x + a.width - 24);
+      let tx = clamp(target.x + target.width / 2, b.x + 24, b.x + b.width - 24);
+      // Nearly aligned ends meet on one line: a straight rail beats a tiny jog.
+      const besideEachOther = b.x >= a.x + a.width || a.x >= b.x + b.width;
+      if (besideEachOther && Math.abs(sy - ty) < SNAP) {
+        const low = Math.max(a.y, b.y) + 22,
+          high = Math.min(a.y + a.height, b.y + b.height) - 16;
+        if (low <= high) sy = ty = clamp((sy + ty) / 2, low, high);
+      } else if (!besideEachOther && Math.abs(sx - tx) < SNAP) {
+        const low = Math.max(a.x, b.x) + 24,
+          high = Math.min(a.x + a.width, b.x + b.width) - 24;
+        if (low <= high) sx = tx = clamp((sx + tx) / 2, low, high);
       }
       const canvas = surface.querySelector<HTMLElement>(
         "[data-execution-canvas]",
@@ -250,11 +227,14 @@ export function MovingValue() {
         }
       }
       const canvasRect = canvas ? relative(canvas) : undefined;
+      // With Focus path on, the other cards fade out. A rail that swerved
+      // around a card nobody can see would read as a detour around nothing.
       const obstacles = [
         ...surface.querySelectorAll<HTMLElement>(
           ".panel, .transport-controls, .canvas-tools, .current-step, .timeline-panel",
         ),
       ].flatMap((element) => {
+        if (element.closest(".card-dimmed")) return [];
         const box = relative(element);
         const visible =
           canvasRect && element.closest("[data-execution-canvas]")
@@ -268,34 +248,58 @@ export function MovingValue() {
         to.closest("[data-execution-canvas]")
           ? canvasRect
           : { x: 0, y: 0, width: rect.width, height: rect.height };
-      let rail = routeAroundPanels(fromPoint, toPoint, obstacles, bounds);
-      if (!rail) {
-        // Nearby cards can obscure a preferred side port. Try their other edges
-        // rather than dropping the transfer or drawing through a card.
-        const sourcePorts = [
-          { x: a.x - 9, y: sy },
-          { x: a.x + a.width + 9, y: sy },
-          { x: sx, y: a.y - 9 },
-          { x: sx, y: a.y + a.height + 9 },
-        ];
-        const targetPorts = [
-          { x: b.x - 9, y: ty },
-          { x: b.x + b.width + 9, y: ty },
-          { x: tx, y: b.y - 9 },
-          { x: tx, y: b.y + b.height + 9 },
-        ];
-        const candidates = sourcePorts
-          .flatMap((start) => targetPorts.map((end) => ({ start, end })))
-          .sort(
-            (a, b) =>
-              Math.abs(a.start.x - a.end.x) +
-              Math.abs(a.start.y - a.end.y) -
-              (Math.abs(b.start.x - b.end.x) + Math.abs(b.start.y - b.end.y)),
-          );
-        for (const { start, end } of candidates) {
-          rail = routeAroundPanels(start, end, obstacles, bounds);
-          if (rail) break;
-        }
+      // A rail meets its card at the edge, runs straight out to a port, and
+      // only then may turn: it never travels alongside the card it just left.
+      type Side = "left" | "right" | "top" | "bottom";
+      const sides: Side[] = ["left", "right", "top", "bottom"];
+      const outside = (
+        box: typeof a,
+        side: Side,
+        along: { x: number; y: number },
+        distance: number,
+      ) =>
+        side === "left"
+          ? { x: box.x - distance, y: along.y }
+          : side === "right"
+            ? { x: box.x + box.width + distance, y: along.y }
+            : side === "top"
+              ? { x: along.x, y: box.y - distance }
+              : { x: along.x, y: box.y + box.height + distance };
+      const preferred: [Side, Side] =
+        sourcePanel === targetPanel
+          ? ["right", "right"]
+          : b.x >= a.x + a.width
+            ? ["right", "left"]
+            : a.x >= b.x + b.width
+              ? ["left", "right"]
+              : b.y >= a.y + a.height
+                ? ["bottom", "top"]
+                : ["top", "bottom"];
+      const span = (pair: [Side, Side]) => {
+        const start = outside(a, pair[0], { x: sx, y: sy }, PORT),
+          end = outside(b, pair[1], { x: tx, y: ty }, PORT);
+        return Math.abs(start.x - end.x) + Math.abs(start.y - end.y);
+      };
+      const pairs = [
+        preferred,
+        ...sides
+          .flatMap((s) => sides.map((t): [Side, Side] => [s, t]))
+          .sort((p, q) => span(p) - span(q)),
+      ];
+      let rail: Rail | undefined;
+      for (const [sourceSide, targetSide] of pairs) {
+        const startPort = outside(a, sourceSide, { x: sx, y: sy }, PORT),
+          endPort = outside(b, targetSide, { x: tx, y: ty }, PORT);
+        const routed = routeAroundPanels(startPort, endPort, obstacles, bounds);
+        if (!routed) continue;
+        rail = withStubs(
+          outside(a, sourceSide, { x: sx, y: sy }, EDGE),
+          startPort,
+          routed,
+          endPort,
+          outside(b, targetSide, { x: tx, y: ty }, EDGE),
+        );
+        break;
       }
       if (!rail) {
         setMeasured(undefined);
@@ -308,6 +312,12 @@ export function MovingValue() {
       frame = requestAnimationFrame(measure);
     };
     schedule();
+    // Focus path changes which cards are in the way.
+    const focusObserver = new MutationObserver(schedule);
+    focusObserver.observe(surface, {
+      attributes: true,
+      attributeFilter: ["data-focus-path"],
+    });
     const observer = new ResizeObserver(schedule);
     observer.observe(surface);
     surface.querySelectorAll(".panel").forEach((e) => observer.observe(e));
@@ -318,6 +328,7 @@ export function MovingValue() {
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      focusObserver.disconnect();
       surface.removeEventListener("scroll", schedule, true);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("underhood:canvas-layout", schedule);
