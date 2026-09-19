@@ -52,6 +52,15 @@ export const examples = [
     code: "function sum(a, b) {\n  const total = a + b;\n  return total;\n}\n\nconst result = sum(2, 3);\n\nconsole.log(result);",
   },
   {
+    id: "try-catch",
+    name: "Try / catch",
+    filename: "errors.js",
+    concept: "A throw jumps. A catch lands it.",
+    description:
+      "Watch a throw abandon two calls, land in the catch, and finally run regardless.",
+    code: 'function check(age) {\n  if (age < 0) {\n    throw "age cannot be negative";\n  }\n  return age;\n}\n\nfunction register(age) {\n  const valid = check(age);\n  console.log("registered", valid);\n}\n\ntry {\n  register(30);\n  register(-1);\n} catch (problem) {\n  console.log("failed:", problem);\n} finally {\n  console.log("done");\n}',
+  },
+  {
     id: "closure",
     name: "Closures",
     filename: "counter.js",

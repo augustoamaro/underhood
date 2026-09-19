@@ -65,6 +65,19 @@ export class Environment {
       line,
     );
   }
+  /** `var`: exists from the start of its function, as undefined. */
+  hoistVar(name: string): Binding | undefined {
+    if (this.bindings.has(name)) return;
+    const binding: Binding = {
+      id: `${this.id}:${name}`,
+      name,
+      kind: "var",
+      value: undefined,
+      initialized: true,
+    };
+    this.bindings.set(name, binding);
+    return binding;
+  }
   registerFunction(name: string, value: FunctionValue, line: number): Binding {
     const binding = this.bindings.get(name);
     if (

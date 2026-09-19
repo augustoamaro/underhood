@@ -93,10 +93,11 @@ export function HelpDialog({
           <b>Supported in this MVP</b>
           <p>
             let, const, primitive values, arithmetic, comparisons, assignments,
-            if / else, the ? : operator, while, do…while, for, break, continue,
-            functions (declarations, expressions and arrows), default
-            parameters, functions as values, closures, console.log, Number(),
-            prompt(), and template strings with ${"{"}…{"}"}.
+            var, if / else, switch, the ? : operator, while, do…while, for,
+            break, continue, throw, try / catch / finally, functions
+            (declarations, expressions and arrows), default parameters,
+            functions as values, closures, console.log, Number(), prompt(), and
+            template strings with ${"{"}…{"}"}.
           </p>
           <p>
             Arrays, objects, arrow functions, other browser APIs, and async code

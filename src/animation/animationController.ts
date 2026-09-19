@@ -140,6 +140,20 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
           tone: "amber",
         },
       ];
+    case "catch":
+      return event.variableId
+        ? [
+            {
+              ...origin({ kind: "code", line: event.line }),
+              to: `memory-${event.variableId}`,
+              toArea: "memory",
+              toLabel: event.name ?? "caught value",
+              label: "caught",
+              value: event.value,
+              tone: "amber",
+            },
+          ]
+        : [];
     case "function-declare":
       return [
         {

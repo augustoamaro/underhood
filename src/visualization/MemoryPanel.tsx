@@ -152,6 +152,8 @@ export function MemoryPanel({
                               "ƒ"
                             ) : variable.kind === "parameter" ? (
                               "arg"
+                            ) : variable.kind === "var" ? (
+                              "var"
                             ) : (
                               "let"
                             )}

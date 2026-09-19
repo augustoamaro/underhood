@@ -10,8 +10,10 @@ export class InterpreterError extends Error {
     this.name = "InterpreterError";
   }
 }
+/** Not a fault in the program: the visualizer's own limits. Never catchable. */
+export class ToolLimitError extends InterpreterError {}
 export function unsupported(node: t.Node, detail?: string): never {
-  throw new InterpreterError(
+  throw new ToolLimitError(
     `This syntax is not supported by the visualizer yet: ${detail ?? node.type}.`,
     node.loc?.start.line,
   );
@@ -50,6 +52,11 @@ const allowed = new Set([
   "CallExpression",
   "MemberExpression",
   "ReturnStatement",
+  "ThrowStatement",
+  "TryStatement",
+  "CatchClause",
+  "SwitchStatement",
+  "SwitchCase",
   "TSTypeAnnotation",
   "TSNumberKeyword",
   "TSStringKeyword",
@@ -104,8 +111,13 @@ export function parseCode(code: string): t.File {
         node.loc?.start.line,
       );
     if (!allowed.has(node.type)) unsupported(node);
-    if (t.isVariableDeclaration(node) && !["let", "const"].includes(node.kind))
-      unsupported(node, "use let or const instead of var");
+    if (
+      t.isVariableDeclaration(node) &&
+      !["let", "const", "var"].includes(node.kind)
+    )
+      unsupported(node, node.kind);
+    if (t.isCatchClause(node) && node.param && !t.isIdentifier(node.param))
+      unsupported(node, "destructuring");
     if ((t.isBreakStatement(node) || t.isContinueStatement(node)) && node.label)
       unsupported(node, "labels");
     if (t.isVariableDeclaration(node) && node.declare)
@@ -198,6 +210,8 @@ export function parseCode(code: string): t.File {
   each(ast, (node) => {
     if (t.isVariableDeclarator(node) && t.isIdentifier(node.id))
       declared.add(node.id.name);
+    if (t.isCatchClause(node) && t.isIdentifier(node.param))
+      declared.add(node.param.name);
     if (t.isFunction(node)) {
       if ("id" in node && node.id) declared.add(node.id.name);
       for (const param of node.params) {

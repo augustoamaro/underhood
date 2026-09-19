@@ -5,8 +5,9 @@ Decided together on 2026-09-19; nothing below is started.
 
 ## Today
 
-The imperative core and functions as values: variables and scope, decisions,
-loops, recursion, closures, callbacks. No data structures, no asynchrony.
+The imperative core and functions as values: variables and scope (`var`
+included), decisions and `switch`, loops, recursion, closures, callbacks,
+`throw` / `try` / `catch` / `finally`. No data structures, no asynchrony.
 
 ## Next steps, in the order that makes sense
 
@@ -31,11 +32,6 @@ runs. The list grows gradually.
 `setTimeout`, promises, `async` / `await`, the event loop. Needs a task queue,
 a microtask queue, a notion of time, and cards for them. The linear trace still
 works once future events are modeled.
-
-### Small additions, any time
-
-Each is about the size of `break` / `continue`: `switch`, `try` / `catch` /
-`throw`, `var` with its hoisting.
 
 ### Probably never
 

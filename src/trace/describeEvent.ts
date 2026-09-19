@@ -55,9 +55,11 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
     case "declare":
       return {
         title: `Give ${event.name} a place in memory.`,
-        detail: isFunctionValue(event.value)
-          ? `A function is a value too. ${event.name} now holds ${f(event.value)}, and the function remembers the scope it was created in.`
-          : `${event.kind === "const" ? "Create a constant" : "Create a variable"} named ${event.name} and store ${f(event.value)} in it.`,
+        detail: event.hoisted
+          ? `var is hoisted: ${event.name} exists from the start of its function, holding undefined, long before its own line runs.`
+          : isFunctionValue(event.value)
+            ? `A function is a value too. ${event.name} now holds ${f(event.value)}, and the function remembers the scope it was created in.`
+            : `${event.kind === "const" ? "Create a constant" : "Create a variable"} named ${event.name} and store ${f(event.value)} in it.`,
         label: "Declare variable",
         tone: "violet",
         route: [
@@ -98,8 +100,8 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title: `${event.resolved} → ${event.result}`,
         detail: event.result
-          ? `The condition is true. ${event.ternary ? "The expression becomes the value before the colon." : event.loopId ? "The loop can run another iteration." : "Execution will follow the if branch."}`
-          : `The condition is false. ${event.ternary ? "The expression becomes the value after the colon." : event.loopId ? "Execution will leave the loop." : "Execution will skip the if branch."}`,
+          ? `The condition is true. ${event.switchCase ? "This case matches: execution enters the switch here." : event.ternary ? "The expression becomes the value before the colon." : event.loopId ? "The loop can run another iteration." : "Execution will follow the if branch."}`
+          : `The condition is false. ${event.switchCase ? "Not this case. The switch tries the next one." : event.ternary ? "The expression becomes the value after the colon." : event.loopId ? "Execution will leave the loop." : "Execution will skip the if branch."}`,
         label: "Check condition",
         tone: event.result ? "green" : "rose",
         route: ["Memory", "Condition", String(event.result)],
@@ -206,6 +208,41 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
             route: ["Condition", "Next statement"],
           };
     }
+    case "throw":
+      return {
+        title: `throw ${f(event.value)}: stop right here.`,
+        detail:
+          "Normal execution ends at this line. JavaScript now looks for the nearest catch, leaving every block and function on the way.",
+        label: "Throw",
+        tone: "rose",
+        route: ["This line", "Nearest catch"],
+      };
+    case "catch":
+      return {
+        title: `Caught ${f(event.value)}.`,
+        detail: `${event.unwound ? `${event.unwound} ${event.unwound === 1 ? "call was" : "calls were"} abandoned on the way here. ` : ""}${event.name ? `The thrown value is now in ${event.name}, and ` : "E"}xecution continues inside the catch block.`,
+        label: "Catch",
+        tone: "amber",
+        route: ["Throw", "Catch block"],
+      };
+    case "finally":
+      return {
+        title: "finally: this part always runs.",
+        detail:
+          "Whether the try finished, threw, or returned, the finally block runs before execution moves on.",
+        label: "Finally",
+        tone: "violet",
+        route: ["Try", "Finally"],
+      };
+    case "switch-break":
+      return {
+        title: "break: leave the switch.",
+        detail:
+          "Without this break, execution would run on into the next case.",
+        label: "Break",
+        tone: "rose",
+        route: ["Case", "After the switch"],
+      };
     case "console":
       return {
         title: `Send ${event.values.map(f).join(", ") || "an empty line"} to the console.`,

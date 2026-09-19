@@ -11,7 +11,7 @@ export type Value = Primitive | FunctionValue;
 export function isFunctionValue(value: Value): value is FunctionValue {
   return typeof value === "object" && value !== null;
 }
-export type BindingKind = "let" | "const" | "parameter" | "function";
+export type BindingKind = "let" | "const" | "var" | "parameter" | "function";
 export type Source =
   | { kind: "code"; line: number }
   | { kind: "memory"; id: string }
@@ -46,6 +46,8 @@ type EventPayload =
       kind: BindingKind;
       variableId: string;
       source: Source;
+      /** A `var` announced at the top of its function, before its line runs. */
+      hoisted?: boolean;
     }
   | { type: "read"; name: string; value: Value; variableId: string }
   | {
@@ -74,6 +76,8 @@ type EventPayload =
       loopKind?: LoopKind;
       /** The test of a `a ? b : c` expression rather than of a statement. */
       ternary?: boolean;
+      /** One `case` being compared with the value of a `switch`. */
+      switchCase?: boolean;
     }
   | { type: "branch"; result: boolean; branch: "then" | "else" | "skip" }
   | {
@@ -129,6 +133,17 @@ type EventPayload =
       value: Value;
     }
   | { type: "scope-exit"; name: string }
+  | { type: "throw"; value: Value; source: Source }
+  | {
+      type: "catch";
+      value: Value;
+      name?: string;
+      variableId?: string;
+      /** Calls abandoned on the way from the throw to this catch. */
+      unwound: number;
+    }
+  | { type: "finally" }
+  | { type: "switch-break" }
   | { type: "complete" };
 export type ExecutionEvent = EventPayload & {
   id: number;

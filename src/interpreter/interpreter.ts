@@ -1,5 +1,10 @@
 import * as t from "@babel/types";
-import { parseCode, InterpreterError, unsupported } from "../parser/parseCode";
+import {
+  parseCode,
+  InterpreterError,
+  ToolLimitError,
+  unsupported,
+} from "../parser/parseCode";
 import { Environment } from "./environment";
 import { asText, binaryOperation } from "./evaluateExpression";
 import {
@@ -27,6 +32,14 @@ class ReturnSignal {
   constructor(public result: Evaluated) {}
 }
 class BreakSignal {}
+/** A value thrown by the program, on its way to the nearest catch. */
+class ThrowSignal {
+  constructor(
+    public value: Value,
+    public line: number,
+    public depth: number,
+  ) {}
+}
 class ContinueSignal {}
 class InputSignal {}
 type LoopFrame = {
@@ -52,6 +65,10 @@ export class Interpreter {
   private inputsCopy?: RuntimeState["inputs"];
   private pendingInput?: InputRequest;
   private loops: LoopFrame[] = [];
+  // What an unlabelled break would leave, innermost last.
+  private breakables: ("loop" | "switch")[] = [];
+  // How many try blocks with a catch the execution is currently inside.
+  private catching = 0;
   // What a function value stands for: its code and the scope it was born in.
   private functionTable = new Map<
     string,
@@ -69,6 +86,7 @@ export class Interpreter {
   run(): Trace {
     try {
       const ast = parseCode(this.code);
+      this.hoistVars(ast.program.body);
       this.prepare(ast.program.body);
       for (const statement of ast.program.body) this.statement(statement);
       this.emit({ type: "complete", line: this.steps.at(-1)?.event.line ?? 1 });
@@ -76,6 +94,14 @@ export class Interpreter {
     } catch (error) {
       if (error instanceof InputSignal)
         return { steps: this.steps, pendingInput: this.pendingInput };
+      if (error instanceof ThrowSignal)
+        return {
+          steps: this.steps,
+          error: {
+            message: `Uncaught ${formatValue(error.value)}. Nothing caught what this line threw.`,
+            line: error.line,
+          },
+        };
       const e = error as InterpreterError;
       return { steps: this.steps, error: { message: e.message, line: e.line } };
     }
@@ -99,7 +125,7 @@ export class Interpreter {
   }
   private tick(node: t.Node) {
     if (++this.operations > MAX_OPERATIONS)
-      throw new InterpreterError(tooLong, this.line(node));
+      throw new ToolLimitError(tooLong, this.line(node));
   }
   private snapshot(): RuntimeState {
     return {
@@ -134,7 +160,7 @@ export class Interpreter {
   /** `at` is the code the event is about; the panel marks exactly that. */
   private emit(event: EventInput, at?: t.Node) {
     if (this.steps.length >= MAX_EVENTS)
-      throw new InterpreterError(tooLong, event.line);
+      throw new ToolLimitError(tooLong, event.line);
     if ("value" in event) this.checkValue(event.value, event.line);
     this.steps.push({
       event: {
@@ -148,7 +174,7 @@ export class Interpreter {
   }
   private prepare(statements: t.Statement[]) {
     for (const statement of statements) {
-      if (t.isVariableDeclaration(statement))
+      if (t.isVariableDeclaration(statement) && statement.kind !== "var")
         for (const declaration of statement.declarations) {
           if (!t.isIdentifier(declaration.id)) unsupported(declaration);
           this.environment.reserve(
@@ -200,6 +226,36 @@ export class Interpreter {
       node,
     );
     return { value: binding.value, source: { kind: "memory", id: binding.id } };
+  }
+  /** A `var` belongs to the whole function, wherever in it the line sits. */
+  private hoistVars(statements: t.Statement[]) {
+    const visit = (node: t.Node | null | undefined): void => {
+      if (!node || t.isFunction(node)) return;
+      if (t.isVariableDeclaration(node) && node.kind === "var") {
+        for (const declaration of node.declarations) {
+          if (!t.isIdentifier(declaration.id)) continue;
+          const binding = this.environment.hoistVar(declaration.id.name);
+          if (binding)
+            this.emit({
+              type: "declare",
+              line: this.line(declaration),
+              name: binding.name,
+              value: undefined,
+              kind: "var",
+              variableId: binding.id,
+              source: { kind: "code", line: this.line(declaration) },
+              hoisted: true,
+            });
+        }
+        return;
+      }
+      for (const key of t.VISITOR_KEYS[node.type] ?? []) {
+        const child = (node as unknown as Record<string, unknown>)[key];
+        for (const n of Array.isArray(child) ? child : [child])
+          if (n && typeof n === "object" && "type" in n) visit(n as t.Node);
+      }
+    };
+    statements.forEach(visit);
   }
   private makeFunction(node: t.Function, name: string): FunctionValue {
     const id = `fn-${this.serial++}`;
@@ -270,7 +326,7 @@ export class Interpreter {
   }
   private checkValue(value: Value, line: number) {
     if (typeof value === "string" && value.length > 4096)
-      throw new InterpreterError(
+      throw new ToolLimitError(
         "Value size limit reached (4,096 characters). Use a smaller string.",
         line,
       );
@@ -586,7 +642,7 @@ export class Interpreter {
     const fn = this.functionTable.get(target.id)!;
     const name = target.name || "anonymous";
     if (this.stack.length >= 40)
-      throw new InterpreterError(
+      throw new ToolLimitError(
         "Call stack limit reached (40 frames). Check the function’s stopping condition.",
         line,
       );
@@ -652,6 +708,7 @@ export class Interpreter {
     };
     try {
       if (t.isBlockStatement(body)) {
+        this.hoistVars(body.body);
         this.prepare(body.body);
         for (const statement of body.body) this.statement(statement);
       } else {
@@ -733,6 +790,9 @@ export class Interpreter {
     } catch (signal) {
       stopped = !(
         signal instanceof ReturnSignal ||
+        // A throw that something will catch leaves the block for good; one
+        // that nothing catches ends the run, and nothing follows it.
+        (signal instanceof ThrowSignal && this.catching > 0) ||
         signal instanceof BreakSignal ||
         signal instanceof ContinueSignal
       );
@@ -748,6 +808,130 @@ export class Interpreter {
         });
     }
   }
+  private tryStatement(node: t.TryStatement): void {
+    // What the program may catch: its own throws and its own runtime errors.
+    // The visualizer's limits are not the program's business.
+    const catchable = (signal: unknown) =>
+      signal instanceof ThrowSignal ||
+      (signal instanceof InterpreterError &&
+        !(signal instanceof ToolLimitError));
+    const depth = this.stack.length;
+    let leaving: unknown;
+    let finished = false;
+    try {
+      try {
+        if (node.handler) this.catching++;
+        try {
+          this.block(node.block);
+        } finally {
+          if (node.handler) this.catching--;
+        }
+      } catch (signal) {
+        if (!catchable(signal) || !node.handler) throw signal;
+        const thrown = signal as ThrowSignal | InterpreterError;
+        const value =
+          thrown instanceof ThrowSignal ? thrown.value : thrown.message;
+        const from = thrown instanceof ThrowSignal ? thrown.depth : depth;
+        const handler = node.handler;
+        const previous = this.environment;
+        const scope = new Environment(
+          `catch-${this.serial++}`,
+          `Catch · line ${this.line(handler)}`,
+          "block",
+          previous,
+        );
+        this.environment = scope;
+        this.environments.push(scope);
+        try {
+          const param = t.isIdentifier(handler.param)
+            ? scope.initialize(
+                handler.param.name,
+                value,
+                "let",
+                this.line(handler),
+              )
+            : undefined;
+          this.emit({
+            type: "catch",
+            line: this.line(handler),
+            value,
+            name: param?.name,
+            variableId: param?.id,
+            unwound: Math.max(0, from - depth),
+          });
+          this.block(handler.body);
+        } finally {
+          this.leave(scope);
+          this.environment = previous;
+        }
+      }
+      finished = true;
+    } catch (signal) {
+      leaving = signal;
+      throw signal;
+    } finally {
+      const onTheWayOut =
+        leaving instanceof ReturnSignal ||
+        leaving instanceof BreakSignal ||
+        leaving instanceof ContinueSignal ||
+        catchable(leaving);
+      if (node.finalizer && (finished || onTheWayOut)) {
+        this.emit({ type: "finally", line: this.line(node.finalizer) });
+        this.block(node.finalizer);
+      }
+    }
+  }
+  private switchStatement(node: t.SwitchStatement): void {
+    const subject = this.evaluate(node.discriminant);
+    const previous = this.environment;
+    const scope = new Environment(
+      `switch-${this.serial++}`,
+      `Switch · line ${this.line(node)}`,
+      "block",
+      previous,
+    );
+    this.environment = scope;
+    this.environments.push(scope);
+    this.breakables.push("switch");
+    try {
+      this.prepare(node.cases.flatMap((c) => c.consequent));
+      let start = node.cases.findIndex((c) => !c.test);
+      for (const [i, option] of node.cases.entries()) {
+        if (!option.test) continue;
+        const candidate = this.evaluate(option.test);
+        const result = binaryOperation("===", subject.value, candidate.value);
+        this.emit(
+          {
+            type: "condition",
+            line: this.line(option),
+            expression: `${this.text(node.discriminant)} === ${this.text(option.test)}`,
+            resolved: `${formatValue(subject.value)} === ${formatValue(candidate.value)}`,
+            operands: [
+              { ...subject, label: this.text(node.discriminant) },
+              { ...candidate, label: this.text(option.test) },
+            ],
+            result: result === true,
+            switchCase: true,
+          },
+          option.test,
+        );
+        if (result === true) {
+          start = i;
+          break;
+        }
+      }
+      // From the chosen case on, cases run into each other until a break.
+      if (start >= 0)
+        for (const option of node.cases.slice(start))
+          for (const statement of option.consequent) this.statement(statement);
+    } catch (signal) {
+      if (!(signal instanceof BreakSignal)) throw signal;
+    } finally {
+      this.breakables.pop();
+      this.leave(scope);
+      this.environment = previous;
+    }
+  }
   private enterLoop(loopKind: LoopKind, conditionLine: number): LoopFrame {
     const loop = {
       loopId: `loop-${this.serial++}`,
@@ -756,6 +940,7 @@ export class Interpreter {
       iteration: 0,
     };
     this.loops.push(loop);
+    this.breakables.push("loop");
     return loop;
   }
   /** Runs one iteration's body. True when a break ended the loop. */
@@ -823,6 +1008,20 @@ export class Interpreter {
       if (branch) this.statement(branch);
       return;
     }
+    if (t.isThrowStatement(node)) {
+      const thrown = this.evaluate(node.argument);
+      this.emit(
+        { type: "throw", line, value: thrown.value, source: thrown.source },
+        node,
+      );
+      throw new ThrowSignal(thrown.value, line, this.stack.length);
+    }
+    if (t.isTryStatement(node)) return this.tryStatement(node);
+    if (t.isSwitchStatement(node)) return this.switchStatement(node);
+    if (t.isBreakStatement(node) && this.breakables.at(-1) === "switch") {
+      this.emit({ type: "switch-break", line }, node);
+      throw new BreakSignal();
+    }
     if (t.isBreakStatement(node) || t.isContinueStatement(node)) {
       const breaking = t.isBreakStatement(node);
       this.emit({
@@ -852,6 +1051,7 @@ export class Interpreter {
         }
       } finally {
         this.loops.pop();
+        this.breakables.pop();
       }
       this.exitLoop(loop, node, broke);
       return;
@@ -879,6 +1079,7 @@ export class Interpreter {
         } while (true);
       } finally {
         this.loops.pop();
+        this.breakables.pop();
       }
       this.exitLoop(loop, node, broke);
       return;
@@ -948,6 +1149,7 @@ export class Interpreter {
         }
       } finally {
         this.loops.pop();
+        this.breakables.pop();
         this.leave(scope);
         this.environment = previous;
       }
@@ -963,13 +1165,18 @@ export class Interpreter {
         const result: Evaluated = declaration.init
           ? this.evaluate(declaration.init)
           : { value: undefined, source: { kind: "code", line } };
-        const kind = node.kind as "let" | "const";
-        const binding = this.environment.initialize(
-          declaration.id.name,
-          result.value,
-          kind,
-          line,
-        );
+        const kind = node.kind as "let" | "const" | "var";
+        // `var x;` with nothing to store changes nothing: x already exists.
+        if (kind === "var" && !declaration.init) continue;
+        const binding =
+          kind === "var"
+            ? this.environment.assign(declaration.id.name, result.value, line)
+            : this.environment.initialize(
+                declaration.id.name,
+                result.value,
+                kind,
+                line,
+              );
         this.emit(
           {
             type: "declare",

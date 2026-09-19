@@ -12,7 +12,7 @@ import { useJourney } from "../animation/useJourney";
 
 function highlight(line: string): ReactNode[] {
   const pattern =
-    /(\/\/.*$|`(?:[^`\\]|\\.)*`|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:let|const|function|return|if|else|while|for|do|break|continue|true|false|null|undefined|number|string|boolean)\b|\b\d+(?:\.\d+)?\b|\bconsole\b|\b[a-zA-Z_$][\w$]*(?=\s*\()|[+\-*/<>=!]+)/g;
+    /(\/\/.*$|`(?:[^`\\]|\\.)*`|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:let|const|var|function|return|if|else|while|for|do|break|continue|switch|case|default|try|catch|finally|throw|true|false|null|undefined|number|string|boolean)\b|\b\d+(?:\.\d+)?\b|\bconsole\b|\b[a-zA-Z_$][\w$]*(?=\s*\()|[+\-*/<>=!]+)/g;
   const parts: ReactNode[] = [];
   let last = 0;
   for (const match of line.matchAll(pattern)) {
@@ -25,7 +25,7 @@ function highlight(line: string): ReactNode[] {
         ? "syntax-string"
         : /^\d/.test(value)
           ? "syntax-number"
-          : /^(let|const|function|return|if|else|while|for|do|break|continue)$/.test(
+          : /^(let|const|var|function|return|if|else|while|for|do|break|continue|switch|case|default|try|catch|finally|throw)$/.test(
                 value,
               )
             ? "syntax-keyword"
