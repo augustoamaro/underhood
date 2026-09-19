@@ -17,6 +17,7 @@ import { TransferDock } from "./visualization/TransferDock";
 import { Controls } from "./components/Controls";
 import { CurrentStep } from "./components/CurrentStep";
 import { HelpDialog } from "./components/HelpDialog";
+import { PromptDialog } from "./components/PromptDialog";
 import { CodePanel } from "./visualization/CodePanel";
 import { MovingValue } from "./visualization/MovingValue";
 import { InputPanel } from "./visualization/InputPanel";
@@ -32,6 +33,8 @@ export default function App() {
   const [editing, setEditing] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [focusPath, setFocusPath] = useState(true);
+  // A prompt the learner chose to answer later, from the Program input card.
+  const [postponedPrompt, setPostponedPrompt] = useState<string>();
   const example = examples.find((e) => e.id === exampleId);
   const {
     trace,
@@ -59,6 +62,9 @@ export default function App() {
     answerInput,
     seek,
   } = useExecutionSession(code, editing, helpOpen);
+  // Postponing lasts only while that prompt is waiting: reset, stepping back
+  // or a new run must bring the dialog back.
+  if (!pendingInput && postponedPrompt) setPostponedPrompt(undefined);
   function chooseExample(id: string) {
     const selected = examples.find((e) => e.id === id);
     if (!selected) return;
@@ -284,6 +290,18 @@ export default function App() {
             {!editing && <MovingValue key={`${revision}-${index}`} />}
           </main>
           <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
+          <PromptDialog
+            request={pendingInput}
+            open={
+              !!pendingInput &&
+              journey.settled &&
+              !editing &&
+              !helpOpen &&
+              postponedPrompt !== pendingInput.id
+            }
+            onAnswer={answerInput}
+            onDismiss={() => setPostponedPrompt(pendingInput?.id)}
+          />
         </div>
       </JourneyContext.Provider>
     </MotionConfig>

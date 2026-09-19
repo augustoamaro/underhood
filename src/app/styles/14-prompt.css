@@ -1,0 +1,107 @@
+/* The prompt() dialog: execution is waiting, so everything else steps back. */
+.prompt-dialog {
+  /* The CSS reset removes a dialog's own centring margin. */
+  margin: auto;
+  width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  background: #16181f;
+  color: var(--text);
+  border: 1px solid #2f3340;
+  border-radius: 14px;
+  box-shadow: 0 30px 90px #000a;
+}
+.prompt-dialog::backdrop {
+  background: #07080bcc;
+  backdrop-filter: blur(3px);
+}
+.prompt-dialog[open] {
+  animation: prompt-arrive 0.16s ease-out;
+}
+.prompt-dialog[open]::backdrop {
+  animation: prompt-dim 0.16s ease-out;
+}
+@keyframes prompt-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+@keyframes prompt-dim {
+  from {
+    opacity: 0;
+  }
+}
+.prompt-form {
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+}
+.prompt-origin {
+  font: 10px var(--mono);
+  color: var(--blue);
+  letter-spacing: 0.02em;
+}
+.prompt-form h2 {
+  margin: 10px 0 18px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.prompt-form input {
+  height: 44px;
+  padding: 0 14px;
+  background: #0f1116;
+  color: var(--text);
+  font: 15px var(--mono);
+  border: 1px solid #343846;
+  border-radius: 8px;
+  outline: none;
+}
+.prompt-form input:focus-visible {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
+}
+.prompt-note {
+  margin: 10px 0 20px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.prompt-note code {
+  font: 11px var(--mono);
+  color: #c9cbd8;
+}
+.prompt-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.prompt-later {
+  margin-right: auto;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.prompt-later:hover {
+  color: var(--text);
+}
+.prompt-continue {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #0d1320;
+  font-weight: 600;
+}
+.prompt-continue:hover {
+  filter: brightness(1.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .prompt-dialog[open],
+  .prompt-dialog[open]::backdrop {
+    animation: none;
+  }
+}

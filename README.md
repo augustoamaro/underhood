@@ -32,7 +32,7 @@ npm start          # Serve the production build
 5. Use **Replay step** to watch the current transfer again without advancing, and **Focus path** to dim unrelated panels. **Play** waits for every delivery and calculation, and picks up again by itself once you answer a prompt; **Pause** freezes the packet too. Change speed to 0.5×, 1×, 1.5×, or 2×.
 6. Select the pencil to paste your own code. **Apply code** parses it and prepares a fresh trace; it does not run arbitrary JavaScript.
 7. Select a timeline mark to inspect a particular event.
-8. When `prompt()` is reached, answer in **Program input**. **Send** returns a string (even for digits); **Cancel** returns `null`. `Number(...)` shows a separate conversion event. Playback waits for your response. **Previous** and **Replay** reuse recorded responses; **Change inputs** starts over.
+8. When `prompt()` is reached, the question travels to **Program input**, then the rest of the screen dims and a dialog asks for your answer. **Look around first** closes the dialog without answering; the Program input card still accepts the answer. **Send** returns a string (even for digits); **Cancel** returns `null`. `Number(...)` shows a separate conversion event. Playback waits for your response. **Previous** and **Replay** reuse recorded responses; **Change inputs** starts over.
 9. The whole scene is one canvas. **Scroll or pinch** to zoom, drag the background to pan, and drag cards by their titles. Over a card whose content overflows (a long program, a full console) the wheel scrolls that card instead. **Fit all cards** frames the entire scene, **Focus active cards** frames the current origin and destination, and **Reset card positions** restores the layout without restarting execution.
 
 The page itself never scrolls. Source code, memory, expression evaluation, stack, and console are movable React Flow cards; programs that call `prompt()` add a Program input card, and the canvas frames it whenever a question is waiting outside the view. The editor card widens while you edit. Controls and the From → To strip stay fixed above the canvas; the explanation and the timeline stay fixed below it, so zooming never hides them. The starting arrangement is chosen from the canvas shape: two rows normally, one row on short, wide screens. The active origin and destination stay illuminated, while Focus path darkens unrelated cards. Rails route around card boundaries instead of across their contents, and update when cards move or the viewport changes.
@@ -68,6 +68,7 @@ Source code
 - `src/hooks/useExecutionSession.ts`: recorded inputs, trace generation, playback cursor, pause/resume, reset, and keyboard shortcuts.
 - `src/components/ExecutionTimeline.tsx`: timeline and seeking, including traces that grow after an input.
 - `src/visualization/InputPanel.tsx`: simulated prompts and immutable input history.
+- `src/components/PromptDialog.tsx`: the modal that collects a `prompt()` answer. Escape cancels, which returns `null`, as `window.prompt` does.
 - `src/visualization/TemplateAssembly.tsx`: inserts evaluated operands between literal string segments.
 - `src/examples/examples.ts`: eight editable sample programs, including the input loop and accumulator.
 - `src/App.tsx`: composes the fixed HUD rows and the canvas between them.
