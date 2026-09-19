@@ -105,8 +105,21 @@ Modules, the DOM, `fetch`, generators, real TypeScript type checking.
 
 ## Known gaps
 
-- On a phone the cards open at about 27% zoom and only become readable after
-  a pinch. Idea: follow the active cards automatically.
+- On a phone the canvas opens on the whole scene at 25% zoom (the minimum), cut
+  at the left edge and unreadable. From the first step the camera follows the
+  value and frames the active card at about 96%, so only the first view is
+  affected. Seen in a 390×844 viewport on 2026-09-19.
+- Predict asks about a heap read by its box ("What will #1[0] be?"), not by
+  the code (`aluno.notas[0]`); and an answer that is true or false is typed
+  unless it comes from an `if`, which offers two buttons.
+- After a loop ends, its card (iteration, stages, "no entries left") stays in
+  the Expression lab until the program finishes.
+- A runtime error in the learner's program (`null.x`) gets the same banner as
+  a gap in the visualizer, "Cannot visualize this program", and playback stays
+  off even for the steps before the error.
+- Chrome reports "ResizeObserver loop completed with undelivered
+  notifications" while cards grow and the ones below make room. It is harmless
+  (the notifications arrive a frame later) and Next.js does not list it.
 - An anonymous function returned from a call shows as `ƒ anonymous()`, as in
   JavaScript, where it has no name either.
 - Hovering a heap box lights the arrows that arrive at it, not the ones that
