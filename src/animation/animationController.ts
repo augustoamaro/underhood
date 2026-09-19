@@ -7,7 +7,14 @@ import {
 } from "../trace/events";
 
 export type Area =
-  "code" | "memory" | "evaluation" | "stack" | "console" | "input" | "heap";
+  | "code"
+  | "memory"
+  | "evaluation"
+  | "stack"
+  | "console"
+  | "input"
+  | "heap"
+  | "loop";
 export const areaLabels: Record<Area, string> = {
   code: "Source code",
   memory: "Memory",
@@ -16,6 +23,7 @@ export const areaLabels: Record<Area, string> = {
   console: "Console",
   input: "Program input",
   heap: "Heap",
+  loop: "Event loop",
 };
 export type Transfer = {
   from: string;

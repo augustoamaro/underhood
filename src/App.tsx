@@ -30,6 +30,7 @@ import { CodePanel } from "./visualization/CodePanel";
 import { MovingValue } from "./visualization/MovingValue";
 import { ReferenceArrows } from "./visualization/ReferenceArrows";
 import { HeapPanel } from "./visualization/HeapPanel";
+import { EventLoopPanel } from "./visualization/EventLoopPanel";
 import { StepsPanel } from "./visualization/StepsPanel";
 import { InputPanel } from "./visualization/InputPanel";
 import { useExecutionSession } from "./hooks/useExecutionSession";
@@ -360,6 +361,15 @@ export default function App() {
               }
               stepsPanel={
                 <StepsPanel steps={trace.steps} index={index} onSeek={seek} />
+              }
+              loopPanel={
+                trace.steps.some(
+                  (s) =>
+                    s.state.clock.timers.length ||
+                    s.state.clock.microtasks.length,
+                ) ? (
+                  <EventLoopPanel clock={state.clock} />
+                ) : undefined
               }
               heapPanel={
                 trace.steps.some((s) => s.state.heap.length > 0) ? (

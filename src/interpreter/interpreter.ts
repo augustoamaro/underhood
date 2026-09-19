@@ -59,8 +59,8 @@ type ClassInfo = {
   constructorFn?: FunctionValue;
   methods: Map<string, FunctionValue>;
   fields: t.ClassProperty[];
-  /** Error, TypeError, RangeError: JavaScript's own, with a message. */
-  native?: boolean;
+  /** JavaScript's own: an error carries a message, a promise settles. */
+  builtin?: "error" | "promise";
 };
 
 /** A key JavaScript treats as a whole number: an array index. */
@@ -151,10 +151,13 @@ export class Interpreter {
   private functionTable = new Map<
     string,
     {
-      node: t.Function;
-      environment: Environment;
+      /** A function of the program: its code and the scope it was born in. */
+      node?: t.Function;
+      environment?: Environment;
       /** The class a method belongs to, which is where `super` starts. */
       homeClassId?: string;
+      /** `resolve`, `reject`: the interpreter's own, with no body to step. */
+      native?: (args: Operand[], node: t.Node) => Evaluated;
     }
   >();
   // What a class value stands for: its constructor, its methods, its fields,
@@ -175,6 +178,37 @@ export class Interpreter {
   // Values the interpreter itself holds while a loop runs: `for (x of [1, 2])`
   // walks an array no variable points to, and it must outlive its turns.
   private holding: Value[] = [];
+  // Virtual time and the two queues: nothing here ever waits for real.
+  private now = 0;
+  private timers: {
+    id: string;
+    due: number;
+    order: number;
+    label: string;
+    fn: FunctionValue;
+    args: Operand[];
+  }[] = [];
+  private microtasks: {
+    id: string;
+    label: string;
+    run: () => void;
+  }[] = [];
+  private clockCopy?: RuntimeState["clock"];
+  // What each promise box knows: its state, its value, and who is waiting.
+  private promises = new Map<
+    string,
+    {
+      state: "pending" | "fulfilled" | "rejected";
+      value: Value;
+      handled: boolean;
+      reactions: {
+        onFulfilled?: FunctionValue;
+        onRejected?: FunctionValue;
+        result: Reference;
+        node: t.Node;
+      }[];
+    }
+  >();
   // Snapshots share an object's copy until that object changes.
   private heapCopies = new Map<string, HeapObject>();
   private heapList?: HeapObject[];
@@ -194,6 +228,8 @@ export class Interpreter {
       this.hoistVars(ast.program.body);
       this.prepare(ast.program.body);
       for (const statement of ast.program.body) this.statement(statement);
+      this.runEventLoop();
+      this.unhandledRejection();
       this.emit({ type: "complete", line: this.steps.at(-1)?.event.line ?? 1 });
       return { steps: this.steps };
     } catch (error) {
@@ -270,7 +306,7 @@ export class Interpreter {
           isFunctionValue(v.value)
             ? {
                 ...v,
-                scopeId: this.functionTable.get(v.value.id)?.environment.id,
+                scopeId: this.functionTable.get(v.value.id)?.environment?.id,
               }
             : v,
         ),
@@ -282,6 +318,13 @@ export class Interpreter {
       }))),
       inputs: (this.inputsCopy ??= this.inputs.map((e) => ({ ...e }))),
       heap: this.heapSnapshot(),
+      clock: (this.clockCopy ??= {
+        now: this.now,
+        microtasks: this.microtasks.map((m) => ({ id: m.id, label: m.label })),
+        timers: [...this.timers]
+          .sort((a, b) => a.due - b.due || a.order - b.order)
+          .map((t) => ({ id: t.id, label: t.label, due: t.due })),
+      }),
     };
   }
   /** `at` is the code the event is about; the panel marks exactly that. */
@@ -344,6 +387,11 @@ export class Interpreter {
     )
       return {
         value: this.errorClass(node.name),
+        source: { kind: "code", line: this.line(node) },
+      };
+    if (node.name === "Promise" && !this.hasBinding("Promise"))
+      return {
+        value: this.promiseClass(),
         source: { kind: "code", line: this.line(node) },
       };
     if (
@@ -449,7 +497,258 @@ export class Interpreter {
       params: info.constructorFn?.params ?? [],
     };
   }
-  /** Error, TypeError and RangeError, made the first time a program asks. */
+  // ---- the event loop -------------------------------------------------
+  private touchedClock() {
+    this.clockCopy = undefined;
+  }
+  /** A function the interpreter itself provides, callable by the program. */
+  private makeNative(
+    name: string,
+    params: string[],
+    call: (args: Operand[], node: t.Node) => Evaluated,
+  ): FunctionValue {
+    const id = `fn-${this.serial++}`;
+    this.functionTable.set(id, { native: call });
+    return { kind: "function", id, name, params };
+  }
+  private isNative(id: string) {
+    return (this.functionTable.get(id) as { native?: unknown } | undefined)
+      ?.native as ((args: Operand[], node: t.Node) => Evaluated) | undefined;
+  }
+  private queueMicrotask(label: string, node: t.Node, run: () => void) {
+    this.microtasks.push({ id: `micro-${this.serial++}`, label, run });
+    this.touchedClock();
+    this.emit(
+      { type: "queued", queue: "microtask", label, line: this.line(node) },
+      node,
+    );
+  }
+  /** The promise class: its boxes are made by the interpreter, not by a body. */
+  private promiseClass(): ClassValue {
+    const id = "class-Promise";
+    if (!this.classTable.has(id))
+      this.classTable.set(id, {
+        id,
+        name: "Promise",
+        environment: this.environment,
+        methods: new Map(),
+        fields: [],
+        builtin: "promise",
+      });
+    return { kind: "class", id, name: "Promise", params: ["executor"] };
+  }
+  /** A new promise box, pending, with its record beside it. */
+  private makePromise(node: t.Node): Reference {
+    const info = this.classTable.get(this.promiseClass().id)!;
+    const made = this.allocate("object", [["estado", "pending"]], node, info);
+    const ref = made.value as Reference;
+    this.promises.set(ref.id, {
+      state: "pending",
+      value: undefined,
+      handled: false,
+      reactions: [],
+    });
+    return ref;
+  }
+  /** Settling writes what the box knows, then lines up who was waiting. */
+  private settle(
+    promise: Reference,
+    state: "fulfilled" | "rejected",
+    value: Value,
+    node: t.Node,
+  ) {
+    const record = this.promises.get(promise.id);
+    if (!record || record.state !== "pending") return;
+    // A promise settled with a promise waits for that one instead.
+    const inner = isReference(value) ? this.promises.get(value.id) : undefined;
+    if (inner && state === "fulfilled") {
+      this.follow(value as Reference, promise, node);
+      return;
+    }
+    record.state = state;
+    record.value = value;
+    const box = this.heap.get(promise.id)!;
+    this.setProperty(
+      box,
+      "estado",
+      { value: state, source: { kind: "code", line: this.line(node) } },
+      node,
+    );
+    this.setProperty(
+      box,
+      "valor",
+      { value, source: { kind: "code", line: this.line(node) } },
+      node,
+    );
+    for (const reaction of record.reactions.splice(0))
+      this.scheduleReaction(record, reaction, node);
+  }
+  /** `p.then(f)` inside a reaction: this promise ends where that one does. */
+  private follow(inner: Reference, outer: Reference, node: t.Node) {
+    const record = this.promises.get(inner.id)!;
+    record.handled = true;
+    const reaction = {
+      onFulfilled: this.makeNative("resolve", ["valor"], (args) => {
+        this.settle(outer, "fulfilled", args[0]?.value, node);
+        return {
+          value: undefined,
+          source: { kind: "code", line: this.line(node) },
+        };
+      }),
+      onRejected: this.makeNative("reject", ["motivo"], (args) => {
+        this.settle(outer, "rejected", args[0]?.value, node);
+        return {
+          value: undefined,
+          source: { kind: "code", line: this.line(node) },
+        };
+      }),
+      result: this.makePromise(node),
+      node,
+    };
+    if (record.state === "pending") record.reactions.push(reaction);
+    else this.scheduleReaction(record, reaction, node);
+  }
+  private scheduleReaction(
+    record: { state: "pending" | "fulfilled" | "rejected"; value: Value },
+    reaction: {
+      onFulfilled?: FunctionValue;
+      onRejected?: FunctionValue;
+      result: Reference;
+      node: t.Node;
+    },
+    node: t.Node,
+  ) {
+    const rejected = record.state === "rejected";
+    const handler = rejected ? reaction.onRejected : reaction.onFulfilled;
+    const label = handler?.name
+      ? `${handler.name}()`
+      : rejected
+        ? "catch"
+        : "then";
+    this.queueMicrotask(label, node, () => {
+      if (!handler) {
+        // Nothing to run here: the answer passes straight through.
+        this.settle(
+          reaction.result,
+          rejected ? "rejected" : "fulfilled",
+          record.value,
+          reaction.node,
+        );
+        return;
+      }
+      try {
+        const answer = this.callFunction(
+          reaction.node as unknown as Call,
+          handler,
+          [
+            {
+              value: record.value,
+              source: { kind: "code" as const, line: this.line(reaction.node) },
+            },
+          ],
+        );
+        this.settle(reaction.result, "fulfilled", answer.value, reaction.node);
+      } catch (signal) {
+        if (signal instanceof ThrowSignal)
+          this.settle(reaction.result, "rejected", signal.value, reaction.node);
+        else throw signal;
+      }
+    });
+  }
+  /** Nothing waits for real: when the stack empties, the clock moves on. */
+  /** A rejection nobody was waiting for ends the program, as a browser says. */
+  private unhandledRejection() {
+    for (const [id, record] of this.promises)
+      if (record.state === "rejected" && !record.handled)
+        throw new InterpreterError(
+          `Uncaught (in promise) ${this.thrownAs(record.value)}. Nothing was waiting for this promise with .catch(…).`,
+          this.steps.find(
+            (s) => s.event.type === "heap-allocate" && s.event.objectId === id,
+          )?.event.line,
+        );
+  }
+  private runEventLoop() {
+    for (;;) {
+      const micro = this.microtasks.shift();
+      if (micro) {
+        this.touchedClock();
+        this.emit({
+          type: "dequeued",
+          queue: "microtask",
+          label: micro.label,
+          at: this.now,
+          line: this.steps.at(-1)?.event.line ?? 1,
+        });
+        micro.run();
+        continue;
+      }
+      if (!this.timers.length) return;
+      this.timers.sort((a, b) => a.due - b.due || a.order - b.order);
+      const timer = this.timers.shift()!;
+      const moved = timer.due > this.now;
+      this.now = Math.max(this.now, timer.due);
+      this.touchedClock();
+      this.emit({
+        type: "dequeued",
+        queue: "timer",
+        label: timer.label,
+        at: this.now,
+        moved,
+        line: this.line(
+          this.functionTable.get(timer.fn.id)?.node ?? ({} as t.Node),
+        ),
+      });
+      this.callFunction(
+        (this.functionTable.get(timer.fn.id)?.node ?? {}) as unknown as Call,
+        timer.fn,
+        timer.args,
+      );
+    }
+  }
+  /** setTimeout leaves work for later; clearTimeout takes it back. */
+  private timerCall(call: t.CallExpression, name: string): Evaluated {
+    const line = this.line(call);
+    const args = this.evaluateArguments(call.arguments);
+    if (name === "clearTimeout") {
+      const id = this.toText(args[0]?.value);
+      this.timers = this.timers.filter((timer) => timer.id !== id);
+      this.touchedClock();
+      return { value: undefined, source: { kind: "code", line } };
+    }
+    const fn = args[0]?.value;
+    if (!isFunctionValue(fn))
+      throw new InterpreterError(
+        `setTimeout() needs a function to run later; it got ${formatValue(args[0]?.value, this.heapSnapshot())}.`,
+        line,
+      );
+    const delay = Math.max(
+      0,
+      Math.trunc(Number(this.primitive(args[1]?.value))) || 0,
+    );
+    const id = `timer-${this.serial++}`;
+    const label = `${fn.name || "anonymous"}()`;
+    this.timers.push({
+      id,
+      due: this.now + delay,
+      order: this.serial++,
+      label,
+      fn,
+      args: args.slice(2),
+    });
+    this.touchedClock();
+    this.emit(
+      {
+        type: "queued",
+        queue: "timer",
+        label,
+        due: this.now + delay,
+        timerId: id,
+        line,
+      },
+      call,
+    );
+    return { value: id, source: { kind: "code", line } };
+  }
   private errorClass(name: string): ClassValue {
     const id = `class-${name}`;
     if (!this.classTable.has(id))
@@ -460,7 +759,7 @@ export class Interpreter {
         environment: this.environment,
         methods: new Map(),
         fields: [],
-        native: true,
+        builtin: "error",
       });
     return { kind: "class", id, name, params: ["message"] };
   }
@@ -515,6 +814,40 @@ export class Interpreter {
     args: Operand[],
   ): Evaluated {
     const info = this.classTable.get(value.id)!;
+    if (info.builtin === "promise") {
+      const promise = this.makePromise(node);
+      const executor = args[0]?.value;
+      if (!isFunctionValue(executor))
+        throw new InterpreterError(
+          "Promise resolver is not a function. new Promise() needs (resolve, reject) => …",
+          this.line(node),
+        );
+      // The function runs at once, as in JavaScript; what it is handed are
+      // two functions that settle this box whenever they are called.
+      this.callFunction(node as unknown as Call, executor, [
+        {
+          value: this.makeNative("resolve", ["valor"], (given) => {
+            this.settle(promise, "fulfilled", given[0]?.value, node);
+            return {
+              value: undefined,
+              source: { kind: "code", line: this.line(node) },
+            };
+          }),
+          source: { kind: "code", line: this.line(node) },
+        },
+        {
+          value: this.makeNative("reject", ["motivo"], (given) => {
+            this.settle(promise, "rejected", given[0]?.value, node);
+            return {
+              value: undefined,
+              source: { kind: "code", line: this.line(node) },
+            };
+          }),
+          source: { kind: "code", line: this.line(node) },
+        },
+      ]);
+      return { value: promise, source: { kind: "heap", id: promise.id } };
+    }
     const made = this.allocate("object", [], node, info);
     this.runConstructor(info, made.value as Reference, args, node);
     return {
@@ -528,7 +861,7 @@ export class Interpreter {
     args: Operand[],
     node: t.Node,
   ) {
-    if (info.native) {
+    if (info.builtin === "error") {
       const box = this.heap.get(instance.id)!;
       const message = args[0]?.value;
       this.setProperty(
@@ -920,6 +1253,84 @@ export class Interpreter {
       );
     }
     if (namespace === "JSON") return this.json(call, name, computed);
+    if (namespace === "Promise") {
+      const args = this.evaluateArguments(call.arguments);
+      const settled = (state: "fulfilled" | "rejected", value: Value) => {
+        const promise = this.makePromise(call);
+        this.settle(promise, state, value, call);
+        return {
+          value: promise,
+          source: { kind: "heap" as const, id: promise.id },
+        };
+      };
+      if (name === "resolve") return settled("fulfilled", args[0]?.value);
+      if (name === "reject") return settled("rejected", args[0]?.value);
+      if (name === "all" || name === "race") {
+        const box = isReference(args[0]?.value)
+          ? this.heap.get(args[0].value.id)
+          : undefined;
+        if (box?.type !== "array")
+          throw new InterpreterError(`Promise.${name}() needs an array.`, line);
+        const items = [...box.entries.values()];
+        const promise = this.makePromise(call);
+        const results: Value[] = new Array(items.length).fill(undefined);
+        let left = items.length;
+        if (name === "all" && !left)
+          this.settle(
+            promise,
+            "fulfilled",
+            this.allocate("array", [], call).value,
+            call,
+          );
+        items.forEach((item, i) => {
+          const record = isReference(item)
+            ? this.promises.get(item.id)
+            : undefined;
+          const done = (state: "fulfilled" | "rejected", value: Value) => {
+            if (name === "race")
+              return this.settle(promise, state, value, call);
+            if (state === "rejected")
+              return this.settle(promise, "rejected", value, call);
+            results[i] = value;
+            if (--left === 0)
+              this.settle(
+                promise,
+                "fulfilled",
+                this.allocate(
+                  "array",
+                  results.map((v, n): [string, Value] => [String(n), v]),
+                  call,
+                ).value,
+                call,
+              );
+          };
+          if (!record) return done("fulfilled", item);
+          record.handled = true;
+          const reaction = {
+            onFulfilled: this.makeNative("recebe", ["valor"], (given) => {
+              done("fulfilled", given[0]?.value);
+              return {
+                value: undefined,
+                source: { kind: "code" as const, line },
+              };
+            }),
+            onRejected: this.makeNative("falha", ["motivo"], (given) => {
+              done("rejected", given[0]?.value);
+              return {
+                value: undefined,
+                source: { kind: "code" as const, line },
+              };
+            }),
+            result: this.makePromise(call),
+            node: call,
+          };
+          if (record.state === "pending") record.reactions.push(reaction);
+          else this.scheduleReaction(record, reaction, call);
+        });
+        return { value: promise, source: { kind: "heap", id: promise.id } };
+      }
+      return unsupported(call, `Promise.${name}() is not available yet`);
+    }
     if (namespace === "Object" || namespace === "Array") {
       const args = this.evaluateArguments(call.arguments);
       const subject = args[0]?.value;
@@ -1023,6 +1434,27 @@ export class Interpreter {
     const object = isReference(target.value)
       ? this.heap.get(target.value.id)
       : undefined;
+    const record = isReference(target.value)
+      ? this.promises.get(target.value.id)
+      : undefined;
+    if (record && ["then", "catch", "finally"].includes(name)) {
+      const args = this.evaluateArguments(call.arguments);
+      const fn = (at: number) => {
+        const value = args[at]?.value;
+        return isFunctionValue(value) ? value : undefined;
+      };
+      const result = this.makePromise(call);
+      record.handled = true;
+      const reaction =
+        name === "finally"
+          ? { onFulfilled: fn(0), onRejected: fn(0), result, node: call }
+          : name === "catch"
+            ? { onRejected: fn(0), result, node: call }
+            : { onFulfilled: fn(0), onRejected: fn(1), result, node: call };
+      if (record.state === "pending") record.reactions.push(reaction);
+      else this.scheduleReaction(record, reaction, call);
+      return { value: result, source: { kind: "heap", id: result.id } };
+    }
     const own = object && this.lookup(object, name);
     if (isFunctionValue(own))
       return this.callFunction(call, own, undefined, target.value);
@@ -1979,6 +2411,27 @@ export class Interpreter {
       this.reachableFrom(binding.value, reachable, objects);
     for (const value of this.holding)
       this.reachableFrom(value, reachable, objects);
+    // Work that is waiting keeps what it needs: the function in a timer, the
+    // value a promise carries, the boxes a reaction will settle.
+    for (const timer of this.timers) {
+      this.reachableFrom(timer.fn, reachable, objects);
+      for (const arg of timer.args)
+        this.reachableFrom(arg.value, reachable, objects);
+    }
+    for (const [id, record] of this.promises) {
+      if (
+        record.state === "pending" ||
+        record.reactions.length ||
+        this.microtasks.length
+      )
+        this.reachableFrom({ kind: "ref", id }, reachable, objects);
+      this.reachableFrom(record.value, reachable, objects);
+      for (const reaction of record.reactions) {
+        this.reachableFrom(reaction.onFulfilled, reachable, objects);
+        this.reachableFrom(reaction.onRejected, reachable, objects);
+        this.reachableFrom(reaction.result, reachable, objects);
+      }
+    }
     this.retained = this.retained.filter((e) => reachable.has(e));
     // An object no arrow leads to is garbage, and leaves the heap.
     for (const id of [...this.heap.keys()])
@@ -2556,6 +3009,8 @@ export class Interpreter {
         return { value: undefined, source: { kind: "code", line } };
       }
       if (t.isIdentifier(node.callee) && !this.hasBinding(node.callee.name)) {
+        if (["setTimeout", "clearTimeout"].includes(node.callee.name))
+          return this.timerCall(node, node.callee.name);
         if (
           node.callee.name === "prompt" ||
           models(conversions, node.callee.name)
@@ -2647,7 +3102,32 @@ export class Interpreter {
     receiver?: Value,
   ): Evaluated {
     const line = this.line(call);
-    const fn = this.functionTable.get(target.id)!;
+    // `resolve` and `reject` come from the interpreter, not from the program:
+    // they have no body to step through, so they answer in one step.
+    const native = this.isNative(target.id);
+    if (native) {
+      const args = given ?? this.evaluateArguments(call.arguments ?? []);
+      this.emit(
+        {
+          type: "function-call",
+          line,
+          name: target.name,
+          args: args.map((a) => a.value),
+          sources: args.map((a) => a.source),
+          frameId: `native-${this.serial++}`,
+        },
+        call.start === undefined ? undefined : call,
+      );
+      return native(
+        args.map((a, i) => ({ ...a, label: `arg ${i + 1}` })),
+        call,
+      );
+    }
+    // Past the native branch, a function value always has a body and a scope.
+    const fn = this.functionTable.get(target.id) as {
+      node: t.Function;
+      environment: Environment;
+    };
     const name = target.name || "anonymous";
     if (this.stack.length >= 40)
       throw new ToolLimitError(

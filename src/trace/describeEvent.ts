@@ -364,6 +364,37 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         tone: "rose",
         route: [`Line ${event.line}`, "Stop"],
       };
+    case "queued":
+      return {
+        title:
+          event.queue === "timer"
+            ? `Set a timer for ${event.due} ms: ${event.label}.`
+            : `Line up ${event.label} as a microtask.`,
+        detail:
+          event.queue === "timer"
+            ? "setTimeout does not wait here and now: it leaves the function for later, and the program carries on to the next line."
+            : "A settled promise does not call its function at once. It joins the microtask queue, which runs as soon as the program's own code is finished, and before any timer.",
+        label: event.queue === "timer" ? "Set timer" : "Queue microtask",
+        tone: "violet",
+        route: ["Code", event.queue === "timer" ? "Timers" : "Microtasks"],
+      };
+    case "dequeued":
+      return {
+        title:
+          event.queue === "timer"
+            ? `${event.moved ? `The clock moves to ${event.at} ms. ` : ""}Run the timer: ${event.label}.`
+            : `Run the next microtask: ${event.label}.`,
+        detail:
+          event.queue === "timer"
+            ? "Nothing is running and no microtask is waiting, so the earliest timer is due. Its function is called like any other."
+            : "The stack is empty and the microtask queue is not, so the first one in line runs. Every microtask runs before any timer.",
+        label: event.queue === "timer" ? "Run timer" : "Run microtask",
+        tone: event.queue === "timer" ? "amber" : "blue",
+        route: [
+          event.queue === "timer" ? "Timers" : "Microtasks",
+          "Call stack",
+        ],
+      };
     case "complete":
       return {
         title: "That’s the whole story.",

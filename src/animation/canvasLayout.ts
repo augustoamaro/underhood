@@ -6,7 +6,8 @@ export type CardArea =
   | "evaluation"
   | "stack"
   | "console"
-  | "heap";
+  | "heap"
+  | "loop";
 export type LayoutKind = "grid" | "row";
 export type Layout = {
   positions: Record<CardArea, { x: number; y: number }>;
@@ -25,6 +26,7 @@ export const layouts: Record<LayoutKind, Layout> = {
       stack: { x: 510, y: 495 },
       console: { x: 955, y: 495 },
       heap: { x: 1400, y: 35 },
+      loop: { x: 1400, y: 495 },
     },
     codeHeight: 690,
   },
@@ -39,6 +41,7 @@ export const layouts: Record<LayoutKind, Layout> = {
       stack: { x: 1400, y: 35 },
       console: { x: 1400, y: 315 },
       heap: { x: 1845, y: 35 },
+      loop: { x: 1845, y: 315 },
     },
     codeHeight: 510,
   },
@@ -60,6 +63,7 @@ const cardHeights: Record<Exclude<CardArea, "code">, number> = {
   evaluation: 400,
   stack: 230,
   console: 230,
+  loop: 330,
 };
 const COLUMN = 445;
 /**
@@ -71,6 +75,7 @@ export function arranged(
   kind: LayoutKind,
   hasHeap: boolean,
   hasSteps = true,
+  hasLoop = false,
 ): Layout {
   // Without the steps card, what the program asks takes its place.
   const base: Layout = hasSteps
@@ -82,7 +87,18 @@ export function arranged(
           input: layouts[kind].positions.steps,
         },
       };
-  if (!hasHeap) return base;
+  // The event loop card sits under the heap; without a heap it takes its place.
+  const withLoop: Layout =
+    hasLoop && !hasHeap
+      ? {
+          ...base,
+          positions: {
+            ...base.positions,
+            loop: { x: base.positions.heap.x, y: base.positions.heap.y },
+          },
+        }
+      : base;
+  if (!hasHeap) return withLoop;
   const heapX = base.positions.evaluation.x;
   const positions = Object.fromEntries(
     (Object.keys(base.positions) as CardArea[]).map((area) => {
@@ -105,11 +121,13 @@ export function layoutBounds(
   hasInput = false,
   hasHeap = false,
   hasSteps = true,
+  hasLoop = false,
 ) {
   const areas = (Object.keys(layout.positions) as CardArea[]).filter(
     (area) =>
       (hasInput || area !== "input") &&
       (hasHeap || area !== "heap") &&
+      (hasLoop || area !== "loop") &&
       (hasSteps || area !== "steps"),
   );
   const boxes = areas.map((area) => ({

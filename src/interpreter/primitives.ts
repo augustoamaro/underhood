@@ -143,7 +143,6 @@ export const knownGlobals = new Set([
   "parseFloat",
   "prompt",
   "Date",
-  "Promise",
   "Map",
   "Set",
   "Symbol",
@@ -156,7 +155,6 @@ export const knownGlobals = new Set([
   "document",
   "globalThis",
   "fetch",
-  "setTimeout",
   "setInterval",
   "alert",
 ]);

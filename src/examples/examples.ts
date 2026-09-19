@@ -115,6 +115,24 @@ export const examples = [
     code: "function makeCounter() {\n  let count = 0;\n\n  return () => {\n    count++;\n    return count;\n  };\n}\n\nconst next = makeCounter();\n\nconsole.log(next());\nconsole.log(next());",
   },
   {
+    id: "class",
+    name: "Classes",
+    filename: "account.class.js",
+    concept: "Many boxes, one place for their behaviour.",
+    description:
+      "Two accounts made from the same class, and a method that changes one of them.",
+    code: 'class Conta {\n  constructor(dono, saldo) {\n    this.dono = dono;\n    this.saldo = saldo;\n  }\n\n  depositar(valor) {\n    this.saldo += valor;\n    return this.saldo;\n  }\n}\n\nconst ana = new Conta("Ana", 100);\nconst bia = new Conta("Bia", 50);\n\nana.depositar(20);\n\nconsole.log(ana.saldo, bia.saldo, ana instanceof Conta);',
+  },
+  {
+    id: "event-loop",
+    name: "Event loop",
+    filename: "queue.js",
+    concept: "Who runs now, who waits.",
+    description:
+      "The order nobody guesses: the program first, then microtasks, then timers.",
+    code: 'console.log("1: the program runs");\n\nsetTimeout(() => {\n  console.log("4: the timer, after everything");\n}, 0);\n\nPromise.resolve().then(() => {\n  console.log("3: the microtask, before any timer");\n});\n\nconsole.log("2: still the program");',
+  },
+  {
     id: "input",
     name: "Input & conversion",
     filename: "input-loop.ts",

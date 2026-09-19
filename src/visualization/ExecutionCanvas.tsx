@@ -65,6 +65,7 @@ type Props = {
   inputPanel?: ReactNode;
   /** Present only for programs that create arrays or objects. */
   heapPanel?: ReactNode;
+  loopPanel?: ReactNode;
   awaitingInput: boolean;
   editing: boolean;
 };
@@ -162,6 +163,8 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
         p.inputPanel
       ) : data.area === "heap" ? (
         p.heapPanel
+      ) : data.area === "loop" ? (
+        p.loopPanel
       ) : data.area === "memory" ? (
         <MemoryPanel
           state={p.state}
@@ -285,6 +288,7 @@ function CanvasScene(p: Props) {
   const hasInput = useRef(false);
   const showInput = !!p.inputPanel;
   const showHeap = !!p.heapPanel;
+  const showLoop = !!p.loopPanel;
   // One more column makes every card smaller, so the steps card is on by
   // default only where there is room to spare.
   const [stepsChoice, setStepsChoice] = useState<boolean>();
@@ -292,6 +296,7 @@ function CanvasScene(p: Props) {
   const showSteps = stepsChoice ?? roomy;
   const hasSteps = useRef(false);
   const hasHeap = useRef(false);
+  const hasLoop = useRef(false);
   const value = useMemo(() => p, [p]);
   function arrange() {
     const box = canvas.current?.getBoundingClientRect();
@@ -308,9 +313,12 @@ function CanvasScene(p: Props) {
     setNodes((nodes) =>
       nodes.map((n) => ({
         ...n,
-        position: arranged(kind, hasHeap.current, hasSteps.current).positions[
-          n.data.area
-        ],
+        position: arranged(
+          kind,
+          hasHeap.current,
+          hasSteps.current,
+          hasLoop.current,
+        ).positions[n.data.area],
       })),
     );
     requestAnimationFrame(() => {
@@ -320,8 +328,12 @@ function CanvasScene(p: Props) {
       // the first step the camera follows the value; "Fit all cards" still
       // shows everything.
       if (box && box.width < NARROW) {
-        const at = arranged(kind, hasHeap.current, hasSteps.current).positions
-          .code;
+        const at = arranged(
+          kind,
+          hasHeap.current,
+          hasSteps.current,
+          hasLoop.current,
+        ).positions.code;
         const zoom = Math.min(1, (box.width - 24) / CODE_WIDTH);
         // A fit waits until the cards are measured, and so does React Flow's
         // own first fit; the width-fitted view goes in after both.
@@ -338,9 +350,10 @@ function CanvasScene(p: Props) {
   useEffect(() => {
     hasInput.current = showInput;
     hasHeap.current = showHeap;
+    hasLoop.current = showLoop;
     hasSteps.current = showSteps;
     arrangeLatest.current();
-  }, [showInput, showHeap, showSteps]);
+  }, [showInput, showHeap, showSteps, showLoop]);
   // Following: on a phone only one card is legible at a time, so the camera
   // frames the origin and then travels with the value to its destination. It
   // is on by default only where the whole scene cannot be read at once.
@@ -431,7 +444,9 @@ function CanvasScene(p: Props) {
               }
             : n.id === "heap"
               ? { ...n, hidden: !showHeap }
-              : n,
+              : n.id === "loop"
+                ? { ...n, hidden: !showLoop }
+                : n,
     );
     // Cards grow with their content; whatever sits below makes room. While a
     // card is being dragged the layout stays still under the pointer.
@@ -451,7 +466,7 @@ function CanvasScene(p: Props) {
         ? n
         : { ...n, position: { x: n.position.x, y: y[n.id] } },
     );
-  }, [nodes, p.editing, showInput, showHeap, showSteps, layout]);
+  }, [nodes, p.editing, showInput, showHeap, showSteps, showLoop, layout]);
   // Rails follow cards that were moved out of the way.
   const settled = shown.map((n) => n.position.y).join();
   useEffect(() => {

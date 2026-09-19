@@ -12,6 +12,7 @@ import {
   MoveRight,
   RotateCcw,
   Terminal,
+  Timer,
   Waypoints,
 } from "lucide-react";
 import { useJourney } from "../animation/useJourney";
@@ -30,6 +31,7 @@ const icons = {
   console: Terminal,
   input: MessageSquare,
   heap: Boxes,
+  loop: Timer,
 };
 export function transferValue(transfer: Transfer) {
   return transfer.label === "function" ||

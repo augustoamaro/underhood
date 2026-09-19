@@ -122,3 +122,74 @@
   stroke-width: 2;
   opacity: 1;
 }
+
+/* Event loop card: the clock, and the work that is waiting. */
+.execution-canvas .loop-panel {
+  height: auto;
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+}
+.loop-clock {
+  font: 11px var(--sans);
+  color: #9db0cf;
+}
+.loop-clock b {
+  font: 13px var(--mono);
+  color: #cfe0fb;
+}
+.loop-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.loop-queue-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #9db0cf;
+  margin-bottom: 6px;
+}
+.loop-queue ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.loop-queue li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  border: 1px solid #2b3a52;
+  border-radius: 5px;
+  background: #182030;
+  font: 11px var(--mono);
+  color: #d5d7e3;
+}
+/* The one that goes next is the point of the card. */
+.loop-queue li[data-next="true"] {
+  border-color: #6f8fc4;
+  background: #1b2740;
+}
+.loop-queue[data-queue="timer"] li[data-next="true"] {
+  border-color: #edbd7a66;
+}
+.loop-due {
+  font: 10px var(--sans);
+  color: #9db0cf;
+}
+.loop-queue-empty {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}

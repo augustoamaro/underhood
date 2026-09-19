@@ -204,6 +204,22 @@ type EventPayload =
     }
   | { type: "finally" }
   | { type: "switch-break" }
+  | {
+      /** Work put in a queue: a timer that was set, a reaction lined up. */
+      type: "queued";
+      queue: "microtask" | "timer";
+      label: string;
+      due?: number;
+      timerId?: string;
+    }
+  | {
+      /** Work taken out of a queue and run; `at` is the clock by then. */
+      type: "dequeued";
+      queue: "microtask" | "timer";
+      label: string;
+      at: number;
+      moved?: boolean;
+    }
   | { type: "complete" }
   /** The program's own error ended it here: nothing after this line runs. */
   | { type: "error"; message: string };
@@ -263,7 +279,11 @@ export type RuntimeState = {
   console: ConsoleEntry[];
   inputs: InputEntry[];
   heap: HeapObject[];
+  /** Virtual time, and the work the event loop still has to do. */
+  clock: { now: number; microtasks: Waiting[]; timers: Waiting[] };
 };
+/** What is waiting, and when the clock says it is due. */
+export type Waiting = { id: string; label: string; due?: number };
 export type TraceStep = { event: ExecutionEvent; state: RuntimeState };
 export type Trace = {
   steps: TraceStep[];
@@ -285,6 +305,7 @@ export const initialState: RuntimeState = {
   console: [],
   inputs: [],
   heap: [],
+  clock: { now: 0, microtasks: [], timers: [] },
 };
 /** What a value is, in one word: an instance says its class. */
 export function valueLabel(value: Value, heap?: HeapObject[]): string {

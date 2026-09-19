@@ -176,8 +176,12 @@ export function parseCode(code: string): t.File {
         unsupported(node, "getters and setters");
     }
     if (t.isFunction(node)) {
-      if (node.async || node.generator)
-        unsupported(node, "async functions and generators");
+      if (node.async)
+        unsupported(
+          node,
+          "async and await, for now; setTimeout, promises and .then(…) are here, and they show the same queue",
+        );
+      if (node.generator) unsupported(node, "generators");
       if (t.isFunctionDeclaration(node) && !node.id)
         unsupported(node, "a function declaration needs a name");
       if (t.isObjectMethod(node) && (node.kind !== "method" || node.computed))
@@ -264,6 +268,8 @@ export function parseCode(code: string): t.File {
     "parseFloat",
     "isNaN",
     "prompt",
+    "setTimeout",
+    "clearTimeout",
   ]);
   const callable = new Set([
     "Super",
