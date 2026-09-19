@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, Code2, Pencil, X } from "lucide-react";
 import type { ExecutionEvent } from "../trace/events";
@@ -127,7 +127,12 @@ export function CodePanel(p: Props) {
         <div className="code-scroll" ref={scroll}>
           <div
             className="code-lines"
-            style={{ minHeight: Math.max(lines.length, 7) * 32 + 32 }}
+            style={
+              {
+                minHeight: Math.max(lines.length, 7) * 32 + 32,
+                "--line-digits": String(lines.length).length,
+              } as CSSProperties
+            }
           >
             {activeLine && (
               <motion.div

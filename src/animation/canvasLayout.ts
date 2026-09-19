@@ -71,3 +71,39 @@ export function layoutFor(
   };
   return fit("row") > fit("grid") ? "row" : "grid";
 }
+
+/** Room a card keeps above it: its Origin / Destination tag lives there. */
+export const CARD_GAP = 44;
+export type CardBox = {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+/**
+ * Cards grow with their content. Working from the top, each card that would
+ * sit on, or too close under, one already placed moves down just enough. The
+ * result depends only on where cards belong and how tall they are now, so
+ * everything returns by itself when a card shrinks.
+ */
+export function settle(boxes: CardBox[]): Record<string, number> {
+  const placed: CardBox[] = [];
+  for (const box of [...boxes].sort((a, b) => a.y - b.y)) {
+    let y = box.y;
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const above of placed) {
+        const sharesColumn =
+          box.x < above.x + above.width && above.x < box.x + box.width;
+        const floor = above.y + above.height + CARD_GAP;
+        if (sharesColumn && y < floor && y + box.height > above.y) {
+          y = floor;
+          moved = true;
+        }
+      }
+    }
+    placed.push({ ...box, y });
+  }
+  return Object.fromEntries(placed.map((b) => [b.id, b.y]));
+}

@@ -103,7 +103,13 @@
   font-size: 11px;
   color: #8890a6;
 }
-.execution-canvas .stack-panel,
+/* The stack grows with its frames, within reason. The console keeps its
+   height and scrolls: output has no natural end. */
+.execution-canvas .stack-panel {
+  height: auto;
+  min-height: 230px;
+  max-height: 460px;
+}
 .execution-canvas .console-panel {
   height: 230px;
   min-height: 0;

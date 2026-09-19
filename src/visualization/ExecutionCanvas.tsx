@@ -27,6 +27,7 @@ import {
   INPUT_HEIGHT,
   layoutFor,
   layouts,
+  settle,
   type CardArea,
   type LayoutKind,
 } from "../animation/canvasLayout";
@@ -64,6 +65,11 @@ const initialNodes: CardNode[] = (Object.keys(positions) as CardArea[]).map(
     deletable: false,
   }),
 );
+/** Top padding clears the floating tools and a card's Origin / Destination tag. */
+const FIT = {
+  padding: { top: "64px", right: "32px", bottom: "32px", left: "32px" },
+  maxZoom: 1,
+} as const;
 const notifyLayout = () =>
   window.dispatchEvent(new Event("underhood:canvas-layout"));
 
@@ -175,7 +181,7 @@ function CanvasTools({ resetLayout }: { resetLayout: () => void }) {
         <button
           aria-label="Fit all cards"
           title="Fit all cards"
-          onClick={() => fitView({ padding: 0.12, maxZoom: 1, duration })}
+          onClick={() => fitView({ ...FIT, duration })}
         >
           <Maximize size={15} />
         </button>
@@ -227,7 +233,7 @@ function CanvasScene(p: Props) {
       })),
     );
     requestAnimationFrame(() => {
-      fitView({ padding: 0.12, maxZoom: 1 });
+      fitView(FIT);
       notifyLayout();
     });
   }
@@ -260,28 +266,50 @@ function CanvasScene(p: Props) {
       });
   }, [p.awaitingInput, fitView]);
   // The editor needs room; while editing it may overlap its neighbours.
-  const shown = useMemo(
-    () =>
-      nodes.map((n) =>
-        n.id === "code"
+  const shown = useMemo(() => {
+    const sized = nodes.map((n) =>
+      n.id === "code"
+        ? {
+            ...n,
+            zIndex: p.editing ? 10 : 0,
+            style: {
+              width: p.editing ? CODE_EDITING_WIDTH : CODE_WIDTH,
+              height: layouts[layout].codeHeight,
+            },
+          }
+        : n.id === "input"
           ? {
               ...n,
-              zIndex: p.editing ? 10 : 0,
-              style: {
-                width: p.editing ? CODE_EDITING_WIDTH : CODE_WIDTH,
-                height: layouts[layout].codeHeight,
-              },
+              hidden: !showInput,
+              style: { width: CARD_WIDTH, height: INPUT_HEIGHT },
             }
-          : n.id === "input"
-            ? {
-                ...n,
-                hidden: !showInput,
-                style: { width: CARD_WIDTH, height: INPUT_HEIGHT },
-              }
-            : n,
-      ),
-    [nodes, p.editing, showInput, layout],
-  );
+          : n,
+    );
+    // Cards grow with their content; whatever sits below makes room. While a
+    // card is being dragged the layout stays still under the pointer.
+    if (sized.some((n) => n.dragging)) return sized;
+    const y = settle(
+      sized
+        .filter((n) => !n.hidden && n.measured?.height)
+        .map((n) => ({
+          id: n.id,
+          ...n.position,
+          width: n.measured!.width ?? CARD_WIDTH,
+          height: n.measured!.height!,
+        })),
+    );
+    return sized.map((n) =>
+      y[n.id] === undefined || y[n.id] === n.position.y
+        ? n
+        : { ...n, position: { x: n.position.x, y: y[n.id] } },
+    );
+  }, [nodes, p.editing, showInput, layout]);
+  // Rails follow cards that were moved out of the way.
+  const settled = shown.map((n) => n.position.y).join();
+  useEffect(() => {
+    const frame = requestAnimationFrame(notifyLayout);
+    return () => cancelAnimationFrame(frame);
+  }, [settled]);
   return (
     <SceneContext.Provider value={value}>
       <div
@@ -301,7 +329,7 @@ function CanvasScene(p: Props) {
           onNodeDrag={notifyLayout}
           onNodeDragStop={notifyLayout}
           fitView
-          fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
+          fitViewOptions={FIT}
           minZoom={0.25}
           maxZoom={2.5}
           nodesConnectable={false}

@@ -56,21 +56,6 @@
   color: #9495aa;
   line-height: 1.7;
 }
-.keyboard-guide {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  border-block: 1px solid #323441;
-  padding: 17px 0;
-  margin: 20px 0;
-  color: #9a9baf;
-  font-size: 11px;
-}
-.keyboard-guide span {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
 .supported-note b {
   font-size: 12px;
   color: #c5bfda;

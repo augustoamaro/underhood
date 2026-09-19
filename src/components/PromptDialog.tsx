@@ -24,7 +24,7 @@ export function PromptDialog({
   }, [open, request?.id]);
   return (
     <dialog
-      className="prompt-dialog"
+      className="sheet-dialog prompt-dialog"
       ref={dialog}
       aria-labelledby="prompt-question"
       // Escape means what it means for window.prompt: cancel, which returns null.

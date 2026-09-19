@@ -286,21 +286,18 @@
   fill: currentColor;
   fill-opacity: 0.04;
 }
+/* A numbered badge on the corner of the bracket. It marks the order of the
+   journey without covering whatever sits above the value. */
 .endpoint-tag {
   position: absolute;
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  /* 19px tall, so it sits exactly on top of the 4px bracket around a value. */
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
   font: 11px/1 var(--mono);
-  padding: 3px 6px;
   border: 1px solid color-mix(in srgb, currentColor 45%, #202632);
-  border-radius: 4px 4px 0 0;
+  border-radius: 50%;
   background: #181f2b;
-  white-space: nowrap;
-}
-.endpoint-tag > span {
-  opacity: 0.85;
 }
 .tag-engaged {
   border-color: currentColor;

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MotionConfig } from "framer-motion";
 import Link from "next/link";
 import {
@@ -18,6 +18,7 @@ import { Controls } from "./components/Controls";
 import { CurrentStep } from "./components/CurrentStep";
 import { HelpDialog } from "./components/HelpDialog";
 import { PromptDialog } from "./components/PromptDialog";
+import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { CodePanel } from "./visualization/CodePanel";
 import { MovingValue } from "./visualization/MovingValue";
 import { InputPanel } from "./visualization/InputPanel";
@@ -32,6 +33,7 @@ export default function App() {
   const [draft, setDraft] = useState<string>(startingExample.code);
   const [editing, setEditing] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [focusPath, setFocusPath] = useState(true);
   // A prompt the learner chose to answer later, from the Program input card.
   const [postponedPrompt, setPostponedPrompt] = useState<string>();
@@ -61,7 +63,17 @@ export default function App() {
     replayStep,
     answerInput,
     seek,
-  } = useExecutionSession(code, editing, helpOpen);
+  } = useExecutionSession(code, editing, helpOpen || shortcutsOpen);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (e.key !== "?" || target.closest("input, textarea, select")) return;
+      e.preventDefault();
+      setShortcutsOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   // Postponing lasts only while that prompt is waiting: reset, stepping back
   // or a new run must bring the dialog back.
   if (!pendingInput && postponedPrompt) setPostponedPrompt(undefined);
@@ -134,7 +146,13 @@ export default function App() {
               <button className="nav-button" onClick={openGuide}>
                 <BookOpen size={15} /> How it works
               </button>
-              <button className="nav-button" onClick={openGuide}>
+              <button
+                className="nav-button"
+                onClick={() => {
+                  setPlaying(false);
+                  setShortcutsOpen(true);
+                }}
+              >
                 <Keyboard size={15} /> Shortcuts
               </button>
               <span className="version-tag">
@@ -292,6 +310,10 @@ export default function App() {
             {!editing && <MovingValue key={`${revision}-${index}`} />}
           </main>
           <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
+          <ShortcutsDialog
+            open={shortcutsOpen}
+            onClose={() => setShortcutsOpen(false)}
+          />
           <PromptDialog
             request={pendingInput}
             open={
@@ -299,6 +321,7 @@ export default function App() {
               journey.settled &&
               !editing &&
               !helpOpen &&
+              !shortcutsOpen &&
               postponedPrompt !== pendingInput.id
             }
             onAnswer={answerInput}

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  CARD_GAP,
   layoutBounds,
   layoutFor,
   layouts,
+  settle,
 } from "../src/animation/canvasLayout";
 
 describe("canvas layout", () => {
@@ -42,5 +44,52 @@ describe("canvas layout", () => {
                 b.y + b.h <= a.y,
             ).toBe(true);
     }
+  });
+});
+
+describe("settling cards that grow", () => {
+  const boxesOf = (
+    kind: "grid" | "row",
+    heights: Record<string, number> = {},
+  ) =>
+    layoutBounds(layouts[kind], true).boxes.map((b, i) => {
+      const id = Object.keys(layouts[kind].positions)[i];
+      return { id, ...b, height: heights[id] ?? b.height };
+    });
+  it("leaves both starting arrangements exactly where they are", () => {
+    for (const kind of ["grid", "row"] as const) {
+      const boxes = boxesOf(kind);
+      expect(settle(boxes)).toEqual(
+        Object.fromEntries(boxes.map((b) => [b.id, b.y])),
+      );
+    }
+  });
+  it("moves the card below out of the way when the one above grows", () => {
+    const y = settle(boxesOf("grid", { evaluation: 520 }));
+    expect(y.console).toBe(35 + 520 + CARD_GAP);
+    // Other columns are not disturbed.
+    expect(y.stack).toBe(495);
+    expect(y.code).toBe(35);
+  });
+  it("pushes a whole column down in a chain", () => {
+    const y = settle(boxesOf("row", { stack: 400 }));
+    expect(y.console).toBe(35 + 400 + CARD_GAP);
+  });
+  it("lets everything return once the card shrinks again", () => {
+    expect(settle(boxesOf("grid", { evaluation: 400 })).console).toBe(495);
+  });
+  it("never leaves two cards overlapping, whatever their sizes", () => {
+    const boxes = boxesOf("grid", { memory: 700, evaluation: 650, code: 900 });
+    const y = settle(boxes);
+    const placed = boxes.map((b) => ({ ...b, y: y[b.id] }));
+    for (const a of placed)
+      for (const b of placed)
+        if (a !== b)
+          expect(
+            a.x + a.width <= b.x ||
+              b.x + b.width <= a.x ||
+              a.y + a.height <= b.y ||
+              b.y + b.height <= a.y,
+          ).toBe(true);
   });
 });

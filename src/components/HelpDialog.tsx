@@ -89,27 +89,13 @@ export function HelpDialog({
             </span>
           </li>
         </ol>
-        <div className="keyboard-guide">
-          <span>
-            <kbd>Space</kbd> Play / pause
-          </span>
-          <span>
-            <kbd>→</kbd> Next
-          </span>
-          <span>
-            <kbd>←</kbd> Previous
-          </span>
-          <span>
-            <kbd>R</kbd> Reset
-          </span>
-        </div>
         <div className="supported-note">
           <b>Supported in this MVP</b>
           <p>
             let, const, primitive values, arithmetic, comparisons, assignments,
-            if / else, while, for, named functions, parameters, returns, and
-            console.log, Number(), prompt(), and template strings with ${"{"}…
-            {"}"}.
+            if / else, the ? : operator, while, do…while, for, break, continue,
+            named functions, parameters, returns, console.log, Number(),
+            prompt(), and template strings with ${"{"}…{"}"}.
           </p>
           <p>
             Arrays, objects, arrow functions, other browser APIs, and async code

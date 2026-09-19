@@ -215,10 +215,14 @@
     min-height: 350px;
   }
 }
+/* Grows with its variables, within reason; the card below makes room. */
 .execution-canvas .memory-panel {
-  height: 335px;
-  min-height: 0;
+  height: auto;
+  min-height: 335px;
+  max-height: 620px;
 }
 .execution-canvas .memory-scroll {
   min-height: 0;
+  /* The card's own limit decides when scrolling starts. */
+  max-height: none;
 }

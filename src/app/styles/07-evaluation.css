@@ -427,11 +427,13 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+/* Never scrolls: an expression is read whole, so the card takes the height
+   it needs and the card below makes room. */
 .execution-canvas .evaluation-panel {
-  height: 400px;
-  min-height: 0;
+  height: auto;
+  min-height: 400px;
 }
 .execution-canvas .evaluation-stage {
   min-height: 0;
-  overflow: auto;
+  overflow: visible;
 }
