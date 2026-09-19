@@ -62,6 +62,7 @@ Source code
 - `src/share.ts`: a program in a URL fragment, and back.
 - `src/trace/describeEvent.ts`: concise educational explanations derived from events.
 - `src/animation/animationController.ts`: maps semantic events and value origins to spatial transfers. No example-specific animation logic.
+- Values travel at a steady pace (about 340 px/s at 1×, between 0.9 s and 3.6 s a trip): the overlay reports each rail's length and the clock turns it into time, so a far card takes longer to reach instead of making the value fly past unread. The speed control scales the whole step; it is not what makes one long trip readable.
 - `src/animation/useJourney.tsx`: one pausable, speed-aware clock shared by moving packets, destination values, calculation results, and autoplay. Previous and timeline seeking restore snapshots immediately.
 - `src/animation/railGeometry.ts`: rounded orthogonal paths, the straight stubs that join a rail to its cards, and distance-based interpolation for the packet.
 - `src/animation/panelRouting.ts`: obstacle-aware shortest paths in which a turn costs extra, with clearance around cards, constrained to the canvas for transfers between canvas cards.

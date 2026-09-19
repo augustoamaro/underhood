@@ -328,10 +328,27 @@ export function getTransfers(
 }
 
 export const PICKUP_MS = 450;
+/** The trip when nothing has been measured yet, and the pace of every trip. */
 export const TRAVEL_MS = 1050;
 export const RECEIVE_MS = 350;
 export const TRANSFER_MS = PICKUP_MS + TRAVEL_MS + RECEIVE_MS;
 export const RESOLVE_MS = 400;
+/**
+ * A value moves at a steady pace, so a far card takes longer to reach instead
+ * of making the value fly. At a fixed time per trip a rail across the canvas
+ * went by too fast to read what was travelling on it; slowing the whole
+ * program down to follow one long trip is what the speed control is not for.
+ */
+const PIXELS_PER_SECOND = 340;
+export const MIN_TRAVEL_MS = 900;
+export const MAX_TRAVEL_MS = 3600;
+export function travelMsFor(railLength: number): number {
+  if (!Number.isFinite(railLength)) return TRAVEL_MS;
+  return Math.max(
+    MIN_TRAVEL_MS,
+    Math.min(MAX_TRAVEL_MS, (railLength / PIXELS_PER_SECOND) * 1000),
+  );
+}
 export type JourneyPhase =
   "source" | "travel" | "receive" | "resolve" | "settled";
 export type JourneyState = {
@@ -340,33 +357,45 @@ export type JourneyState = {
   delivered: number;
   settled: boolean;
 };
-export function journeyDuration(count: number) {
-  return count ? count * TRANSFER_MS + RESOLVE_MS : 650;
+/** How long each transfer of a step travels; a bare count means the default. */
+export type Travels = number | readonly number[];
+const each = (travels: Travels): readonly number[] =>
+  typeof travels === "number"
+    ? Array.from({ length: travels }, () => TRAVEL_MS)
+    : travels;
+const transferMs = (travel: number) => PICKUP_MS + travel + RECEIVE_MS;
+/** When transfer `index` starts, counted from the beginning of the step. */
+const startOf = (list: readonly number[], index: number) =>
+  list.slice(0, index).reduce((sum, travel) => sum + transferMs(travel), 0);
+export function journeyDuration(travels: Travels) {
+  const list = each(travels);
+  return list.length ? startOf(list, list.length) + RESOLVE_MS : 650;
 }
-export function journeyAt(elapsed: number, count: number): JourneyState {
-  if (elapsed >= journeyDuration(count))
+export function journeyAt(elapsed: number, travels: Travels): JourneyState {
+  const list = each(travels);
+  const count = list.length;
+  if (elapsed >= journeyDuration(list))
     return {
       phase: "settled",
       active: Math.max(0, count - 1),
       delivered: count,
       settled: true,
     };
-  if (!count || elapsed >= count * TRANSFER_MS)
+  if (!count || elapsed >= startOf(list, count))
     return {
       phase: "resolve",
       active: Math.max(0, count - 1),
       delivered: count,
       settled: false,
     };
-  const active = Math.min(
-    count - 1,
-    Math.floor(Math.max(0, elapsed) / TRANSFER_MS),
-  );
-  const local = Math.max(0, elapsed) - active * TRANSFER_MS;
+  const now = Math.max(0, elapsed);
+  let active = 0;
+  while (active < count - 1 && now >= startOf(list, active + 1)) active++;
+  const local = now - startOf(list, active);
   const phase =
     local < PICKUP_MS
       ? "source"
-      : local < PICKUP_MS + TRAVEL_MS
+      : local < PICKUP_MS + list[active]
         ? "travel"
         : "receive";
   return {
@@ -376,9 +405,15 @@ export function journeyAt(elapsed: number, count: number): JourneyState {
     settled: false,
   };
 }
-export function travelProgress(elapsed: number, index: number) {
+export function travelProgress(
+  elapsed: number,
+  index: number,
+  travels?: Travels,
+) {
+  const list = each(travels ?? index + 1);
+  const travel = list[index] ?? TRAVEL_MS;
   return Math.max(
     0,
-    Math.min(1, (elapsed - index * TRANSFER_MS - PICKUP_MS) / TRAVEL_MS),
+    Math.min(1, (elapsed - startOf(list, index) - PICKUP_MS) / travel),
   );
 }

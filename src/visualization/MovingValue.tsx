@@ -39,7 +39,7 @@ function RailPacket({
 }) {
   const journey = useJourney();
   const progress = useTransform(journey.elapsed, (t) =>
-    travelProgress(t, index),
+    travelProgress(t, index, journey.travels),
   );
   const x = useTransform(progress, (p) => pointOnRail(connection.rail, p).x);
   const y = useTransform(progress, (p) => pointOnRail(connection.rail, p).y);
@@ -141,6 +141,9 @@ export function MovingValue() {
     connection: Connection;
   }>();
   const measureKey = `${journey.runKey}-${journey.active}`;
+  // Stable for the whole step, so the measuring effect does not restart with
+  // every tick of the journey.
+  const { reportRail, active } = journey;
   useLayoutEffect(() => {
     if (!transfer) return;
     const surface = document.querySelector<HTMLElement>("[data-flow-surface]");
@@ -221,10 +224,12 @@ export function MovingValue() {
           x: r.x + r.width / 2,
           y: r.y + r.height / 2,
         });
+        const direct = railFromPoints([centre(source), centre(target)]);
+        reportRail(active, direct.length);
         setMeasured({
           key: measureKey,
           connection: {
-            rail: railFromPoints([centre(source), centre(target)]),
+            rail: direct,
             source,
             target,
             bare: true,
@@ -343,6 +348,7 @@ export function MovingValue() {
         setMeasured(undefined);
         return;
       }
+      reportRail(active, rail.length);
       setMeasured({ key: measureKey, connection: { rail, source, target } });
     };
     const schedule = () => {
@@ -375,7 +381,7 @@ export function MovingValue() {
         p.classList.remove("journey-source-panel", "journey-target-panel"),
       );
     };
-  }, [transfer, measureKey]);
+  }, [transfer, measureKey, reportRail, active]);
   if (!transfer || measured?.key !== measureKey) return null;
   return (
     <div

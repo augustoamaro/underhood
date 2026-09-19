@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useCallback,
   useLayoutEffect,
   useMemo,
   useState,
@@ -13,6 +14,8 @@ import {
   getTransfers,
   journeyAt,
   journeyDuration,
+  TRAVEL_MS,
+  travelMsFor,
   type JourneyState,
   type Transfer,
 } from "./animationController";
@@ -25,6 +28,10 @@ export type Journey = JourneyState & {
   paused: boolean;
   runKey: string;
   received: (anchor: string) => boolean;
+  /** How long each transfer of this step travels, once its rail is measured. */
+  travels: readonly number[];
+  /** The overlay reports a rail's length; the clock turns it into time. */
+  reportRail: (index: number, length: number) => void;
 };
 export const JourneyContext = createContext<Journey | null>(null);
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
@@ -61,12 +68,41 @@ export function useJourneyClock(
     [event, runtime],
   );
   const elapsed = useMotionValue(0);
+  // A trip's time comes from the length of its rail, which only the overlay
+  // knows, and only once it has measured the screen. The first report for a
+  // transfer stands: a pan or zoom mid-flight must not change its pace.
+  const [measured, setMeasured] = useState<{
+    key: string;
+    values: Record<number, number>;
+  }>({ key: "", values: {} });
+  const travels = useMemo(
+    () =>
+      transfers.map((_, i) =>
+        measured.key === runKey ? (measured.values[i] ?? TRAVEL_MS) : TRAVEL_MS,
+      ),
+    [transfers, measured, runKey],
+  );
+  const reportRail = useCallback(
+    (index: number, length: number) =>
+      setMeasured((current) => {
+        const values = current.key === runKey ? current.values : {};
+        return index in values
+          ? current
+          : {
+              key: runKey,
+              values: { ...values, [index]: travelMsFor(length) },
+            };
+      }),
+    [runKey],
+  );
   const [snapshot, setSnapshot] = useState<{
     key: string;
     state: JourneyState;
   }>({ key: "", state: journeyAt(0, 0) });
   useLayoutEffect(() => {
-    elapsed.set(instant || reduced ? journeyDuration(transfers.length) : 0);
+    elapsed.set(instant || reduced ? journeyDuration(travels) : 0);
+    // Only a new step rewinds the clock; a rail being measured must not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runKey, elapsed, instant, reduced, transfers.length]);
   useEffect(() => {
     if (!event || reduced || instant || paused) return;
@@ -77,12 +113,12 @@ export function useJourneyClock(
       if (previous)
         elapsed.set(
           Math.min(
-            journeyDuration(transfers.length),
+            journeyDuration(travels),
             elapsed.get() + (time - previous) * speed,
           ),
         );
       previous = time;
-      const state = journeyAt(elapsed.get(), transfers.length);
+      const state = journeyAt(elapsed.get(), travels);
       const signature = `${state.phase}-${state.active}`;
       if (signature !== lastSignature) {
         lastSignature = signature;
@@ -92,25 +128,18 @@ export function useJourneyClock(
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [
-    event,
-    transfers.length,
-    speed,
-    paused,
-    reduced,
-    instant,
-    runKey,
-    elapsed,
-  ]);
+  }, [event, travels, speed, paused, reduced, instant, runKey, elapsed]);
   const state =
     !event || reduced || instant
-      ? journeyAt(journeyDuration(transfers.length), transfers.length)
+      ? journeyAt(journeyDuration(travels), travels)
       : snapshot.key === runKey
         ? snapshot.state
-        : journeyAt(0, transfers.length);
+        : journeyAt(0, travels);
   return {
     ...state,
     transfers,
+    travels,
+    reportRail,
     elapsed,
     reduced,
     paused,
