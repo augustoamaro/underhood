@@ -15,6 +15,11 @@ import {
   type InterpreterOptions,
 } from "../trace/events";
 
+/** A trace longer than this is more than anyone will step through. */
+export const MAX_EVENTS = 5_000;
+const MAX_OPERATIONS = 50_000;
+const tooLong = `This program runs for more than ${MAX_EVENTS.toLocaleString("en-US")} steps, which is more than the visualizer can show. Try smaller numbers, or check the loop’s stopping condition if you expected it to end sooner.`;
+
 class ReturnSignal {
   constructor(public result: Evaluated) {}
 }
@@ -30,6 +35,10 @@ export class Interpreter {
   ];
   private console: RuntimeState["console"] = [];
   private inputs: RuntimeState["inputs"] = [];
+  // Output and input history only grow, so consecutive snapshots share one
+  // frozen copy until the next change. Long traces stay small this way.
+  private consoleCopy?: RuntimeState["console"];
+  private inputsCopy?: RuntimeState["inputs"];
   private pendingInput?: InputRequest;
   private serial = 0;
   private operations = 0;
@@ -63,11 +72,8 @@ export class Interpreter {
     return this.code.slice(node.start ?? 0, node.end ?? 0);
   }
   private tick(node: t.Node) {
-    if (++this.operations > 10_000)
-      throw new InterpreterError(
-        "Execution limit reached. Check for an infinite loop or use a smaller example.",
-        this.line(node),
-      );
+    if (++this.operations > MAX_OPERATIONS)
+      throw new InterpreterError(tooLong, this.line(node));
   }
   private snapshot(): RuntimeState {
     return {
@@ -75,16 +81,16 @@ export class Interpreter {
         .map((e) => e.snapshot())
         .filter((e) => e.kind !== "block" || e.variables.length > 0),
       stack: this.stack.map((s) => ({ ...s })),
-      console: this.console.map((e) => ({ ...e, values: [...e.values] })),
-      inputs: this.inputs.map((e) => ({ ...e })),
+      console: (this.consoleCopy ??= this.console.map((e) => ({
+        ...e,
+        values: [...e.values],
+      }))),
+      inputs: (this.inputsCopy ??= this.inputs.map((e) => ({ ...e }))),
     };
   }
   private emit(event: EventInput) {
-    if (this.steps.length >= 1_000)
-      throw new InterpreterError(
-        "Execution limit reached (1,000 events). Check for an infinite loop or use a smaller example.",
-        event.line,
-      );
+    if (this.steps.length >= MAX_EVENTS)
+      throw new InterpreterError(tooLong, event.line);
     if ("value" in event) this.checkValue(event.value, event.line);
     this.steps.push({
       event: {
@@ -331,6 +337,7 @@ export class Interpreter {
       if (t.isMemberExpression(node.callee)) {
         const args = node.arguments.map((a) => this.evaluate(a));
         const entryId = `log-${this.serial++}`;
+        this.consoleCopy = undefined;
         this.console.push({
           id: entryId,
           values: args.map((a) => a.value),
@@ -386,6 +393,7 @@ export class Interpreter {
       defaultValue: args[1]?.value === undefined ? "" : String(args[1].value),
       line,
     };
+    this.inputsCopy = undefined;
     this.inputs.push({ ...request });
     this.emit({
       type: "input-request",
@@ -400,6 +408,7 @@ export class Interpreter {
     }
     const value = this.options.inputs![request.index];
     this.checkValue(value, line);
+    this.inputsCopy = undefined;
     this.inputs[request.index].value = value;
     this.emit({ type: "input-response", line, requestId: request.id, value });
     return { value, source: { kind: "input", id: request.id } };
@@ -514,13 +523,19 @@ export class Interpreter {
     );
     this.environment = block;
     this.environments.push(block);
+    // A return leaves the block for good; an error or a pending prompt does
+    // not, and nothing may be recorded after the step that stopped the run.
+    let stopped = false;
     try {
       this.prepare(node.body);
       for (const statement of node.body) this.statement(statement);
+    } catch (signal) {
+      stopped = !(signal instanceof ReturnSignal);
+      throw signal;
     } finally {
       this.environments = this.environments.filter((e) => e !== block);
       this.environment = previous;
-      if (block.bindings.size && !this.pendingInput)
+      if (block.bindings.size && !stopped)
         this.emit({
           type: "scope-exit",
           name: block.name,

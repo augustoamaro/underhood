@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { interpret } from "../src/interpreter/interpreter";
+import { interpret, MAX_EVENTS } from "../src/interpreter/interpreter";
 
 describe("phase 1: observable values and replayable state", () => {
   it("declares, reads, updates and outputs a value in execution order", () => {
@@ -116,8 +116,8 @@ describe("phase 3: while", () => {
   });
   it("stops an infinite loop within a bounded trace", () => {
     const trace = interpret("while (true) {}");
-    expect(trace.error?.message).toMatch(/limit/i);
-    expect(trace.steps.length).toBeLessThanOrEqual(1000);
+    expect(trace.error?.message).toMatch(/stopping condition/i);
+    expect(trace.steps.length).toBeLessThanOrEqual(MAX_EVENTS);
   });
 });
 
@@ -143,7 +143,9 @@ describe("phase 4: for", () => {
     ).toMatch(/not defined/);
   });
   it("bounds for loops even without a condition or update", () => {
-    expect(interpret("for (;;) {}").error?.message).toMatch(/limit/i);
+    expect(interpret("for (;;) {}").error?.message).toMatch(
+      /stopping condition/i,
+    );
   });
 });
 

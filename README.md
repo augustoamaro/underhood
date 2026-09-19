@@ -104,7 +104,7 @@ The interpreter never uses `eval`, `new Function`, or native execution of the in
 
 Arrays, objects, classes, `var`, destructuring, arrow functions, function values, callbacks, promises, asynchronous code, Web APIs, imports, and the event loop are deliberately outside the MVP. Unsupported syntax receives a clear error instead of falling back to native execution.
 
-Budgets keep examples bounded: 20,000 source characters, 4,000 AST nodes, AST depth 80, 10,000 interpreter operations, 1,000 events, 40 call frames, and 4,096 characters per string value. Failed programs show an error and disable playback until edited. No partially successful trace is presented as a complete program.
+Budgets keep examples bounded: 20,000 source characters, 4,000 AST nodes, AST depth 80, 50,000 interpreter operations, 5,000 events, 40 call frames, and 4,096 characters per string value. A run that exceeds the event budget is reported as too long to show, not as an infinite loop, because the interpreter cannot tell the two apart. Output and input history are shared between consecutive snapshots until they change, which keeps long traces small. Failed programs record nothing after the failing step, show an error, and disable playback until edited. No partially successful trace is presented as a complete program.
 
 ## Validation
 
