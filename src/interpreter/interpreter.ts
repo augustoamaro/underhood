@@ -81,7 +81,16 @@ type Instance = {
   node: TreeNode;
   record: ElementRecord;
   fn: FunctionValue;
-  hooks: { value: Value; pending: Value[] }[];
+  hooks: {
+    kind: "state" | "effect";
+    value: Value;
+    pending: Value[];
+    /** An effect: what to run, what it depends on, what it left to clean. */
+    fn?: FunctionValue;
+    deps?: Value[];
+    cleanup?: FunctionValue;
+    due?: boolean;
+  }[];
   cursor: number;
   dirty: boolean;
   rendered: Rendered[];
@@ -288,7 +297,7 @@ export class Interpreter {
   private removals: Rendered[] = [];
   private listeners = new Map<
     string,
-    { fn: FunctionValue; node: t.Node; tag: string }
+    { click?: FunctionValue; change?: FunctionValue; node: t.Node; tag: string }
   >();
   // What each promise box knows: its state, its value, and who is waiting.
   private promises = new Map<
@@ -828,8 +837,10 @@ export class Interpreter {
       this.rootRendered,
       "mount",
     );
-    this.applyRemovals();
+    yield* this.applyRemovals();
     this.patch(this.rootRendered, this.reactDom, 0);
+    yield* this.runEffects();
+    yield* this.flushRenders();
     return { value: undefined, source: { kind: "code", line } };
   }
   /**
@@ -842,13 +853,33 @@ export class Interpreter {
     tree: TreeNode[],
     old: Rendered[],
     reason: "mount" | "state" | "parent",
-    cursor = { at: 0 },
+    shared?: { at: number; used: Set<Rendered> },
   ): Run<Rendered[]> {
-    const top = cursor.at === 0;
+    const pairing = shared ?? { at: 0, used: new Set<Rendered>() };
+    const keyOf = (r: Rendered) =>
+      r.kind === "host"
+        ? r.record.key
+        : r.kind === "component"
+          ? r.instance.record.key
+          : undefined;
+    // A key says who is who; without one, the place in the list does.
+    const take = (key?: string): Rendered | undefined => {
+      if (key !== undefined) {
+        const found = old.find((r) => !pairing.used.has(r) && keyOf(r) === key);
+        if (found) pairing.used.add(found);
+        return found;
+      }
+      while (pairing.at < old.length) {
+        const next = old[pairing.at++];
+        if (pairing.used.has(next) || keyOf(next) !== undefined) continue;
+        pairing.used.add(next);
+        return next;
+      }
+    };
     const out: Rendered[] = [];
     for (const child of children) {
       if (!isElementValue(child)) {
-        const before = old[cursor.at++];
+        const before = take();
         const from = before?.kind === "text" ? before : undefined;
         if (before && !from) this.removals.push(before);
         out.push({ kind: "text", text: String(child), from });
@@ -862,12 +893,12 @@ export class Interpreter {
             tree,
             old,
             reason,
-            cursor,
+            pairing,
           )),
         );
         continue;
       }
-      const before = old[cursor.at++];
+      const before = take(record.key);
       if (typeof record.type === "string") {
         if (!TAGS.has(record.type))
           return unsupported(
@@ -904,7 +935,7 @@ export class Interpreter {
         yield* this.renderInstance(kept, record, tree, kept ? reason : "mount"),
       );
     }
-    if (top) this.removals.push(...old.slice(cursor.at));
+    if (!shared) this.removals.push(...old.filter((r) => !pairing.used.has(r)));
     return out;
   }
   /** One component runs: the first time, or again with what React kept. */
@@ -986,8 +1017,13 @@ export class Interpreter {
       this.rendering = outer;
     }
     instance.node.hooks = instance.hooks.map((h) => ({
-      kind: "state",
-      value: h.value,
+      kind: h.kind,
+      value:
+        h.kind === "state"
+          ? h.value
+          : h.deps
+            ? `[${h.deps.map((d) => formatValue(d)).join(", ")}]`
+            : "every render",
     }));
     this.reactCopy = undefined;
     const shown = answer.value;
@@ -1020,7 +1056,7 @@ export class Interpreter {
       const initial = call.arguments[0]
         ? (yield* this.evaluate(call.arguments[0])).value
         : undefined;
-      instance.hooks.push({ value: initial, pending: [] });
+      instance.hooks.push({ kind: "state", value: initial, pending: [] });
     }
     const slot = instance.hooks[index];
     // What was asked for since the last render, one after the other.
@@ -1081,8 +1117,9 @@ export class Interpreter {
       const holder: TreeNode[] = [];
       yield* this.renderInstance(instance, instance.record, holder, "state");
       if (at >= 0) parent[at] = instance.node;
-      this.applyRemovals();
+      yield* this.applyRemovals();
       this.patch(instance.rendered, where.container, where.index);
+      yield* this.runEffects();
     }
   }
   private parentOf(node: TreeNode, tree: TreeNode[]): TreeNode[] | undefined {
@@ -1117,31 +1154,125 @@ export class Interpreter {
     return search(this.reactDom) ?? { container: this.reactDom, index: 0 };
   }
   /** What the new description no longer has leaves the page first. */
-  private applyRemovals() {
-    const drop = (item: Rendered): void => {
-      if (item.kind === "component") {
-        this.instances = this.instances.filter((i) => i !== item.instance);
-        return item.children.forEach(drop);
-      }
-      const dom = item.dom;
-      if (!dom) return;
-      const forget = (n: DomNode): void => {
-        this.listeners.delete(n.id);
-        n.children.forEach(forget);
-      };
-      forget(dom);
-      const { container, index } = this.locate([item]);
-      if (container[index] === dom) container.splice(index, 1);
-      this.reactCopy = undefined;
-      if (item.kind === "host")
-        this.emit({
-          type: "dom-remove",
-          line: this.line(item.record.node),
-          nodeId: dom.id,
-          tag: dom.tag,
-        });
+  private *applyRemovals(): Run<void> {
+    for (const item of this.removals.splice(0)) yield* this.drop(item);
+  }
+  private *drop(item: Rendered): Run<void> {
+    if (item.kind === "component") {
+      // Leaving the page: what its effects left behind is cleaned up.
+      for (const [index, hook] of item.instance.hooks.entries())
+        if (hook.cleanup) yield* this.cleanUp(item.instance, index);
+      this.instances = this.instances.filter((i) => i !== item.instance);
+      for (const child of item.children) yield* this.drop(child);
+      return;
+    }
+    const dom = item.dom;
+    if (!dom) return;
+    if (item.kind === "host")
+      for (const child of item.children)
+        if (child.kind === "component") yield* this.drop(child);
+    const forget = (n: DomNode): void => {
+      this.listeners.delete(n.id);
+      n.children.forEach(forget);
     };
-    for (const item of this.removals.splice(0)) drop(item);
+    forget(dom);
+    const { container, index } = this.locate([item]);
+    if (container[index] !== dom) return;
+    container.splice(index, 1);
+    this.reactCopy = undefined;
+    if (item.kind === "host")
+      this.emit({
+        type: "dom-remove",
+        line: this.line(item.record.node),
+        nodeId: dom.id,
+        tag: dom.tag,
+      });
+  }
+  /** useEffect: noted during the render, run only after the commit. */
+  private *useEffect(call: t.CallExpression): Run<Evaluated> {
+    const line = this.line(call);
+    const instance = this.rendering;
+    if (!instance)
+      throw new InterpreterError(
+        "useEffect only works inside a component, while it renders.",
+        line,
+      );
+    const args = yield* this.evaluateArguments(call.arguments);
+    const fn = args[0]?.value;
+    if (!isFunctionValue(fn))
+      throw new InterpreterError(
+        "useEffect needs a function to run after the render.",
+        line,
+      );
+    const list = isReference(args[1]?.value)
+      ? this.heap.get(args[1].value.id)
+      : undefined;
+    const deps =
+      list?.type === "array" ? [...list.entries.values()] : undefined;
+    const index = instance.cursor++;
+    const slot = instance.hooks[index];
+    if (!slot)
+      instance.hooks.push({
+        kind: "effect",
+        value: undefined,
+        pending: [],
+        fn,
+        deps,
+        due: true,
+      });
+    else {
+      // Same dependencies as last render: nothing to do this time.
+      const same =
+        !!deps &&
+        !!slot.deps &&
+        deps.length === slot.deps.length &&
+        deps.every((d, i) => sameValue(d, slot.deps![i]));
+      slot.fn = fn;
+      slot.deps = deps;
+      slot.due = !same;
+    }
+    return { value: undefined, source: { kind: "code", line } };
+  }
+  private *cleanUp(instance: Instance, index: number): Run<void> {
+    const hook = instance.hooks[index];
+    const cleanup = hook.cleanup!;
+    hook.cleanup = undefined;
+    const node = instance.record.node;
+    this.emit(
+      {
+        type: "effect-cleanup",
+        line: this.line(node),
+        name: instance.node.name,
+        index,
+      },
+      node,
+    );
+    yield* this.callFunction(node as unknown as Call, cleanup, []);
+  }
+  /** The page is up to date: now the effects that are due, in order. */
+  private *runEffects(): Run<void> {
+    for (const instance of [...this.instances])
+      for (const [index, hook] of instance.hooks.entries()) {
+        if (hook.kind !== "effect" || !hook.due || !hook.fn) continue;
+        hook.due = false;
+        if (hook.cleanup) yield* this.cleanUp(instance, index);
+        const node = instance.record.node;
+        this.emit(
+          {
+            type: "effect-run",
+            line: this.line(node),
+            name: instance.node.name,
+            index,
+          },
+          node,
+        );
+        const left = yield* this.callFunction(
+          node as unknown as Call,
+          hook.fn,
+          [],
+        );
+        if (isFunctionValue(left.value)) hook.cleanup = left.value;
+      }
   }
   private attributesOf(record: ElementRecord) {
     return record.props
@@ -1152,18 +1283,49 @@ export class Interpreter {
       }));
   }
   private listen(dom: DomNode, record: ElementRecord) {
-    const onClick = record.props.find(([name]) => name === "onClick")?.[1];
-    if (isFunctionValue(onClick)) {
+    const handler = (name: string) => {
+      const value = record.props.find(([prop]) => prop === name)?.[1];
+      return isFunctionValue(value) ? value : undefined;
+    };
+    const click = handler("onClick");
+    const change = handler("onChange");
+    dom.listeners = [
+      ...(click ? ["click"] : []),
+      ...(change ? ["change"] : []),
+    ];
+    if (click || change)
       this.listeners.set(dom.id, {
-        fn: onClick,
+        click,
+        change,
         node: record.node,
         tag: dom.tag,
       });
-      dom.listeners = ["click"];
-    } else {
-      this.listeners.delete(dom.id);
-      dom.listeners = [];
-    }
+    else this.listeners.delete(dom.id);
+  }
+  /** A kept node that is not where the new description wants it moves there. */
+  private moveTo(
+    container: DomNode[],
+    dom: DomNode,
+    index: number,
+    node?: t.Node,
+  ) {
+    if (container[index] === dom) return;
+    const from = container.indexOf(dom);
+    if (from < 0) return;
+    container.splice(from, 1);
+    container.splice(index, 0, dom);
+    this.reactCopy = undefined;
+    if (node)
+      this.emit(
+        {
+          type: "dom-move",
+          line: this.line(node),
+          nodeId: dom.id,
+          tag: dom.tag,
+          to: index,
+        },
+        node,
+      );
   }
   /** The commit phase: make the page match, touching only what differs. */
   private patch(
@@ -1182,6 +1344,7 @@ export class Interpreter {
         const dom = item.from?.kind === "text" ? item.from.dom : undefined;
         if (dom) {
           item.dom = dom;
+          this.moveTo(container, dom, index);
           if (dom.text !== item.text) {
             const previous = dom.text ?? "";
             dom.text = item.text;
@@ -1212,6 +1375,7 @@ export class Interpreter {
       const kept = item.from?.kind === "host" ? item.from.dom : undefined;
       if (kept) {
         item.dom = kept;
+        this.moveTo(container, kept, index, item.record.node);
         const next = this.attributesOf(item.record);
         for (const a of next)
           if (
@@ -1277,27 +1441,40 @@ export class Interpreter {
   private countDom(nodes: DomNode[]): number {
     return nodes.reduce((n, node) => n + 1 + this.countDom(node.children), 0);
   }
-  /** The learner's clicks, in order; then the page waits for the next one. */
+  /** What the learner did, in order; then the page waits for the next thing. */
   private *interactions(): Run<boolean> {
     for (const action of this.options.interactions ?? []) {
       const listener = this.listeners.get(action.target);
-      if (!listener) continue;
-      const line = this.line(listener.node);
+      const fn = action.kind === "click" ? listener?.click : listener?.change;
+      if (!listener || !fn) continue;
+      const node = listener.node;
+      const line = this.line(node);
       this.emit(
         {
           type: "interaction",
           line,
-          kind: "click",
+          kind: action.kind,
           target: action.target,
           tag: listener.tag,
+          typed: action.kind === "input" ? action.value : undefined,
         },
-        listener.node,
+        node,
       );
-      yield* this.callFunction(
-        listener.node as unknown as Call,
-        listener.fn,
-        [],
+      // The handler receives an event: e.target.value is what was typed.
+      const target = this.allocate(
+        "object",
+        action.kind === "input" ? [["value", action.value]] : [],
+        node,
       );
+      const event = this.allocate(
+        "object",
+        [
+          ["type", action.kind === "input" ? "change" : "click"],
+          ["target", target.value],
+        ],
+        node,
+      );
+      yield* this.callFunction(node as unknown as Call, fn, [event]);
       yield* this.flushRenders();
       this.runEventLoop();
     }
@@ -3337,13 +3514,21 @@ export class Interpreter {
     for (const value of this.holding)
       this.reachableFrom(value, reachable, objects);
     // The page keeps its handlers, and each component what React holds for it.
-    for (const listener of this.listeners.values())
-      this.reachableFrom(listener.fn, reachable, objects);
+    for (const listener of this.listeners.values()) {
+      this.reachableFrom(listener.click, reachable, objects);
+      this.reachableFrom(listener.change, reachable, objects);
+    }
     for (const instance of this.instances) {
       for (const hook of instance.hooks) {
         this.reachableFrom(hook.value, reachable, objects);
         for (const value of hook.pending)
           this.reachableFrom(value, reachable, objects);
+      }
+      for (const hook of instance.hooks) {
+        this.reachableFrom(hook.fn, reachable, objects);
+        this.reachableFrom(hook.cleanup, reachable, objects);
+        for (const dep of hook.deps ?? [])
+          this.reachableFrom(dep, reachable, objects);
       }
       for (const prop of instance.node.props)
         this.reachableFrom(prop.value, reachable, objects);
@@ -3506,6 +3691,11 @@ export class Interpreter {
         !this.hasBinding("useState")
       )
         return yield* this.useState(node);
+      if (
+        t.isIdentifier(callee, { name: "useEffect" }) &&
+        !this.hasBinding("useEffect")
+      )
+        return yield* this.useEffect(node);
     }
     if (t.isAwaitExpression(node)) {
       const awaited = yield* this.evaluate(node.argument);

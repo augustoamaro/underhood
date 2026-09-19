@@ -418,7 +418,10 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "interaction":
       return {
-        title: `You clicked <${event.tag}>: run its onClick.`,
+        title:
+          event.kind === "input"
+            ? `You typed ${JSON.stringify(event.typed ?? "")}: run its onChange.`
+            : `You clicked <${event.tag}>: run its onClick.`,
         detail:
           "The page called back into the program. The function that runs is the one the last render put there, and it still sees that render's values.",
         label: "Click",
@@ -433,6 +436,33 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         label: "Wait for a click",
         tone: "green",
         route: ["Browser", "You"],
+      };
+    case "effect-run":
+      return {
+        title: `Run effect #${event.index + 1} of ${event.name}, now that the page is up to date.`,
+        detail:
+          "An effect never runs during the render. React waits until the page matches the description, then runs the effects whose dependencies changed (all of them, the first time).",
+        label: "Run effect",
+        tone: "violet",
+        route: ["React", "Effect"],
+      };
+    case "effect-cleanup":
+      return {
+        title: `Clean up effect #${event.index + 1} of ${event.name}.`,
+        detail:
+          "What the effect returned last time runs now: before the effect runs again, or because the component is leaving the page.",
+        label: "Clean up effect",
+        tone: "rose",
+        route: ["React", "Cleanup"],
+      };
+    case "dom-move":
+      return {
+        title: `Commit: move <${event.tag}> to position ${event.to + 1}.`,
+        detail:
+          "Its key says it is the same item as before, so React keeps the node, with everything inside it, and only changes where it sits.",
+        label: "Move node",
+        tone: "green",
+        route: ["Components", "Browser"],
       };
     case "dom-text":
       return {

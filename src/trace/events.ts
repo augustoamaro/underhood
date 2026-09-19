@@ -24,11 +24,13 @@ export type TreeNode = {
   name: string;
   props: { name: string; value: Value }[];
   /** Its hooks, in the order it calls them: that order is their identity. */
-  hooks: { kind: "state"; value: Value }[];
+  hooks: { kind: "state" | "effect"; value: Value }[];
   children: TreeNode[];
 };
 /** Something the learner did on the page; recorded, so a replay repeats it. */
-export type Interaction = { kind: "click"; target: string };
+export type Interaction =
+  | { kind: "click"; target: string }
+  | { kind: "input"; target: string; value: string };
 /** The simulated page. Text is a node of its own, tagged "#text". */
 export type DomNode = {
   id: string;
@@ -261,7 +263,16 @@ type EventPayload =
     }
   | { type: "hook-state"; index: number; value: Value; first: boolean }
   | { type: "state-queue"; name: string; index: number; value: Value }
-  | { type: "interaction"; kind: "click"; target: string; tag: string }
+  | {
+      type: "interaction";
+      kind: "click" | "input";
+      target: string;
+      tag: string;
+      typed?: string;
+    }
+  | { type: "effect-run"; name: string; index: number }
+  | { type: "effect-cleanup"; name: string; index: number }
+  | { type: "dom-move"; nodeId: string; tag: string; to: number }
   | { type: "wait-interaction" }
   | { type: "dom-text"; nodeId: string; text: string; previous: string }
   | { type: "dom-attribute"; nodeId: string; name: string; value: string }

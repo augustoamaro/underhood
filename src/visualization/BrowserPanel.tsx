@@ -35,14 +35,24 @@ function draw(node: DomNode, act: Act): ReactNode {
     "data-clickable":
       act && node.listeners.includes("click") ? true : undefined,
   };
-  if (node.tag === "input")
+  if (node.tag === "input") {
+    // A controlled input: what it shows is the state. Typing only records
+    // what was typed; the program's onChange runs in the interpreter.
+    const typing = act && node.listeners.includes("change");
     return createElement("input", {
       ...props,
+      onClick: undefined,
       type: attribute("type") === "checkbox" ? "checkbox" : "text",
       value: attribute("value") ?? "",
       placeholder: attribute("placeholder"),
-      readOnly: true,
+      readOnly: !typing,
+      "data-clickable": typing ? true : undefined,
+      onChange: typing
+        ? (e: { target: { value: string } }) =>
+            act({ kind: "input", target: node.id, value: e.target.value })
+        : undefined,
     });
+  }
   if (node.tag === "button")
     return createElement(
       "button",

@@ -119,7 +119,7 @@ own `try` can catch it.
 
 `for await` and generators are refused, each by name.
 
-### 5. React mode (R1 and R2 of 4 done)
+### 5. React mode (R1 to R3 of 4 done)
 
 A second mode behind a **JS · TS / React** selector, never mixed with the
 first: its own parser settings (JSX breaks TypeScript's `<T>value`), its own
@@ -142,8 +142,16 @@ R2: `useState` (a slot per call, in order; value and function forms), a real
 click in the Browser card recorded like a `prompt()` answer, batching (several
 sets in a handler are one render), re-render with state kept, pairing with the
 last render by position, and a commit that touches only what differs — a click
-on the counter ends in one step, "the text "2" becomes "4"". Next, R3:
-`useEffect`, keys and moves, unmount, `onChange`.
+on the counter ends in one step, "the text "2" becomes "4"".
+
+R3: `useEffect` (noted during the render, run after the commit, again only
+when a dependency changed, its cleanup first, and at unmount); `key` pairs
+items by who they are, so rotating a list is one "move `<li>`" step and each
+item's state follows its key; custom hooks, which needed nothing; and
+controlled inputs — every key typed in the Browser card is a recorded
+interaction that runs `onChange` with `e.target.value`. Next, R4: more
+examples, the help text, the phone layout, and a side-by-side check against
+real React.
 
 ### Probably never
 

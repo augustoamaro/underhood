@@ -28,9 +28,13 @@ export function ComponentsPanel({ tree }: { tree: TreeNode[] }) {
             <ol className="component-hooks">
               {node.hooks.map((hook, i) => (
                 <li key={i}>
-                  useState #{i + 1}
+                  {hook.kind === "state" ? "useState" : "useEffect"} #{i + 1}
                   <b>
-                    <Arrowed>{formatValue(hook.value)}</Arrowed>
+                    <Arrowed>
+                      {hook.kind === "effect"
+                        ? String(hook.value)
+                        : formatValue(hook.value)}
+                    </Arrowed>
                   </b>
                 </li>
               ))}

@@ -154,7 +154,18 @@ handler runs with the values of the render that created it, `setState` asks
 for another render instead of changing the variable, several sets in one
 handler are one render, the component runs again with its state kept, the new
 description is paired with the last one by position, and the commit touches
-only what differs. Effects, keys and `onChange` are the next phases.
+only what differs.
+
+R3 adds the rest of everyday React. `useEffect` is noted during the render and
+runs only after the commit; it runs again when a dependency changed (compared
+with `Object.is`), its cleanup first, and cleanups run when a component leaves
+the page. A `key` pairs an item with itself across renders, so reordering a
+list moves nodes instead of rebuilding them, and each item's state follows its
+key. A custom hook is just a function that calls hooks. An input with
+`onChange` can be typed into on the Browser card: each key is a recorded
+interaction, and the handler receives an event whose `target.value` is what
+was typed. Six examples: First render, State & a click, Effects, Lists & keys,
+A controlled input, Props & lists.
 
 ## Boundaries
 

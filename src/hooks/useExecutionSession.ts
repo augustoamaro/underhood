@@ -185,7 +185,8 @@ export function useExecutionSession(
   /** A click on the page: it takes the place of the step that was waiting. */
   function interact(action: Interaction) {
     if (!trace.pendingInteraction || !atEnd || editing) return;
-    if (interactions.length >= 30) return;
+    // Every key typed is one interaction, so the room is generous.
+    if (interactions.length >= 60) return;
     setInteractions((previous) => [...previous, action]);
     setRestoring(false);
     setMotionPaused(false);

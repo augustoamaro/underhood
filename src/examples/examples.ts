@@ -179,6 +179,36 @@ export const examples = [
     code: "function Contador({ passo }) {\n  const [n, setN] = useState(0);\n\n  return (\n    <div>\n      <p>Valor: {n}</p>\n      <button onClick={() => setN(n + passo)}>Somar {passo}</button>\n    </div>\n  );\n}\n\nrender(<Contador passo={2} />);",
   },
   {
+    id: "react-effect",
+    mode: "react",
+    name: "Effects",
+    filename: "Titulo.jsx",
+    concept: "After the page, not during the render.",
+    description:
+      "An effect runs once the page is up to date, again when n changes, and cleans up first.",
+    code: 'function App() {\n  const [n, setN] = useState(0);\n\n  useEffect(() => {\n    console.log("a página mostra", n);\n    return () => console.log("limpando", n);\n  }, [n]);\n\n  return <button onClick={() => setN(n + 1)}>Cliques: {n}</button>;\n}\n\nrender(<App />);',
+  },
+  {
+    id: "react-keys",
+    mode: "react",
+    name: "Lists & keys",
+    filename: "Fila.jsx",
+    concept: "A key says who is who.",
+    description:
+      "Click an item, then rotate the list: the nodes move, and each count follows its key.",
+    code: 'function Item({ nome }) {\n  const [vezes, setVezes] = useState(0);\n  return (\n    <li>\n      <button onClick={() => setVezes(vezes + 1)}>\n        {nome}: {vezes}\n      </button>\n    </li>\n  );\n}\n\nfunction App() {\n  const [fila, setFila] = useState(["Ana", "Bia", "Caio"]);\n  return (\n    <div>\n      <button onClick={() => setFila([fila[2], fila[0], fila[1]])}>Girar</button>\n      <ul>\n        {fila.map((nome) => (\n          <Item key={nome} nome={nome} />\n        ))}\n      </ul>\n    </div>\n  );\n}\n\nrender(<App />);',
+  },
+  {
+    id: "react-form",
+    mode: "react",
+    name: "A controlled input",
+    filename: "Saudacao.jsx",
+    concept: "The input shows the state, not the other way round.",
+    description:
+      "Type in the Browser: each key runs onChange, sets state, and the page follows.",
+    code: 'function App() {\n  const [nome, setNome] = useState("");\n\n  return (\n    <div>\n      <input\n        value={nome}\n        onChange={(e) => setNome(e.target.value)}\n        placeholder="seu nome"\n      />\n      <p>Olá, {nome || "?"}</p>\n    </div>\n  );\n}\n\nrender(<App />);',
+  },
+  {
     id: "react-list",
     mode: "react",
     name: "Props & lists",
