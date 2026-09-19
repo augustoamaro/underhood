@@ -1,6 +1,7 @@
 import {
   isFunctionValue,
   type ExecutionEvent,
+  type Operand,
   type Source,
   type TraceStep,
   type Value,
@@ -58,8 +59,7 @@ export function explainValue(
       if (at < 0 || !visit(at)) return;
       const event = steps[at].event;
       if (event.type === "evaluate" || event.type === "interpolate")
-        for (const operand of event.operands)
-          fromSource(operand.source, operand.value, at - 1);
+        fromOperands(event.operands, at);
       return;
     }
     if (source.kind === "return") {
@@ -112,6 +112,49 @@ export function explainValue(
       if (at >= 0) visit(at);
     }
     // "code": a literal. The step that used it already names the line.
+  };
+  /** The step where fromSource would start for this source: -1 for a literal. */
+  const anchor = (source: Source, value: Value, before: number) =>
+    source.kind === "memory"
+      ? findBack(before, (e) => e.type === "read" && e.variableId === source.id)
+      : source.kind === "evaluation"
+        ? findBack(
+            before,
+            (e) =>
+              (e.type === "evaluate" || e.type === "interpolate") &&
+              same(e.value, value),
+          )
+        : source.kind === "return"
+          ? findBack(before, (e) => e.type === "return" && same(e.value, value))
+          : source.kind === "heap" && source.key !== undefined
+            ? findBack(
+                before,
+                (e) =>
+                  e.type === "property-read" &&
+                  e.objectId === source.id &&
+                  e.key === source.key,
+              )
+            : source.kind === "input"
+              ? findBack(
+                  before,
+                  (e) =>
+                    e.type === "input-response" && e.requestId === source.id,
+                )
+              : -1;
+  /**
+   * Operands are evaluated left to right, so each one's steps come before the
+   * next one's. Looking for them from the right, each before the last, keeps
+   * `a > 0 && b > 0` from finding the same `true` twice.
+   */
+  const fromOperands = (operands: Operand[], at: number) => {
+    const bounds: number[] = [];
+    let limit = at - 1;
+    for (let k = operands.length - 1; k >= 0; k--) {
+      bounds[k] = limit;
+      const found = anchor(operands[k].source, operands[k].value, limit);
+      if (found >= 0) limit = found - 1;
+    }
+    operands.forEach((o, k) => fromSource(o.source, o.value, bounds[k]));
   };
   const findBack = (before: number, test: (e: ExecutionEvent) => boolean) => {
     for (let i = before; i >= 0; i--) if (test(steps[i].event)) return i;

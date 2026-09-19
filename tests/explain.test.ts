@@ -70,6 +70,16 @@ describe("why does this variable hold this value?", () => {
       "heap-allocate@1",
     ]);
   });
+  it("tells equal operands apart: each came from its own computation", () => {
+    const steps = chain(
+      "const a = 5;\nconst b = 3;\nconst ok = a > 0 && b > 0;",
+      "ok",
+    );
+    // &&, then a > 0 and b > 0: two answers of true, from two comparisons.
+    expect(steps.filter((s) => s === "evaluate@3")).toHaveLength(3);
+    expect(steps).toContain("declare@1");
+    expect(steps).toContain("declare@2");
+  });
   it("stays finite in a long loop", () => {
     const steps = chain(
       "let t = 0;\nfor (let i = 0; i < 50; i++) {\n  t = t + i;\n}",
