@@ -46,12 +46,15 @@ describe("throw, try, catch, finally", () => {
   });
   it("catches the interpreter's own runtime errors too", () => {
     expect(
-      output('try {\n  missing + 1;\n} catch (e) {\n  console.log("caught");\n}'),
+      output(
+        'try {\n  missing + 1;\n} catch (e) {\n  console.log("caught");\n}',
+      ),
     ).toEqual(['"caught"']);
   });
   it("never lets a catch swallow the execution budget", () => {
     expect(
-      interpret("while (true) {\n  try {\n    throw 1;\n  } catch (e) {}\n}").error?.message,
+      interpret("while (true) {\n  try {\n    throw 1;\n  } catch (e) {}\n}")
+        .error?.message,
     ).toMatch(/more than 5,000 steps/);
   });
 });
@@ -67,11 +70,19 @@ describe("switch", () => {
   });
   it("uses default when nothing matches, and compares strictly", () => {
     expect(output(code(9))).toEqual(['"other"']);
-    expect(output('switch ("1") {\n  case 1:\n    console.log("number");\n    break;\n  default:\n    console.log("text");\n}')).toEqual(['"text"']);
+    expect(
+      output(
+        'switch ("1") {\n  case 1:\n    console.log("number");\n    break;\n  default:\n    console.log("text");\n}',
+      ),
+    ).toEqual(['"text"']);
   });
   it("shows each comparison it makes", () => {
-    const tests = interpret(code(2)).steps.filter((s) => s.event.type === "condition");
-    expect(tests.map((s) => s.event.type === "condition" && s.event.result)).toEqual([false, true]);
+    const tests = interpret(code(2)).steps.filter(
+      (s) => s.event.type === "condition",
+    );
+    expect(
+      tests.map((s) => s.event.type === "condition" && s.event.result),
+    ).toEqual([false, true]);
   });
 });
 
@@ -85,7 +96,9 @@ describe("var", () => {
     expect(output("var x = 1;\nvar x = 2;\nconsole.log(x);")).toEqual(["2"]);
   });
   it("lives in its function's scope", () => {
-    const trace = interpret("function f() {\n  if (true) {\n    var inner = 5;\n  }\n  return inner;\n}\nconsole.log(f());\nconsole.log(inner);");
+    const trace = interpret(
+      "function f() {\n  if (true) {\n    var inner = 5;\n  }\n  return inner;\n}\nconsole.log(f());\nconsole.log(inner);",
+    );
     expect(trace.steps.some((s) => s.event.type === "console")).toBe(true);
     expect(trace.error?.message).toMatch(/'inner' is not defined/);
   });
