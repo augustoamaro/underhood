@@ -604,6 +604,66 @@ export class Interpreter {
           call,
         );
       }
+      case "forEach":
+      case "map":
+      case "filter":
+      case "find":
+      case "some":
+      case "every":
+      case "reduce": {
+        const callback = args[0]?.value;
+        if (!isFunctionValue(callback))
+          throw new InterpreterError(
+            `${formatValue(callback, this.heapSnapshot())} is not a function. ${name}() calls the function you give it once per entry.`,
+            line,
+          );
+        // The callback is an ordinary call: a frame on the stack, per entry.
+        const invoke = (i: number, before: Evaluated[] = []) =>
+          this.callFunction(call, callback, [
+            ...before,
+            read(i),
+            { value: i, source: { kind: "code", line } },
+            target,
+          ]);
+        if (name === "reduce") {
+          let start = 0;
+          let total = args[1];
+          if (!total) {
+            if (!size())
+              throw new InterpreterError(
+                "Reduce of empty array with no initial value.",
+                line,
+              );
+            total = read(0);
+            start = 1;
+          }
+          for (let i = start; i < size(); i++) total = invoke(i, [total]);
+          return total;
+        }
+        // map and filter build their result in a new box, entry by entry.
+        const built =
+          name === "map" || name === "filter"
+            ? this.allocate("array", [], call)
+            : undefined;
+        const result = built && this.heap.get((built.value as Reference).id)!;
+        for (let i = 0; i < size(); i++) {
+          const item = entry(i);
+          const answer = invoke(i);
+          if (name === "map")
+            this.setProperty(result!, String(i), answer, call);
+          else if (name === "filter" && answer.value)
+            this.setProperty(result!, String(result!.entries.size), item, call);
+          else if (name === "find" && answer.value) return item;
+          else if (name === "some" && answer.value)
+            return computed(true, [], `${shown()}.some(…)`);
+          else if (name === "every" && !answer.value)
+            return computed(false, [], `${shown()}.every(…)`);
+        }
+        if (built) return built;
+        if (name === "some") return computed(false, [], `${shown()}.some(…)`);
+        if (name === "every") return computed(true, [], `${shown()}.every(…)`);
+        return nothing;
+      }
       default:
         return unsupported(call, `.${name}() is not available yet`);
     }
@@ -1088,6 +1148,8 @@ export class Interpreter {
   private callFunction(
     call: t.CallExpression,
     target: FunctionValue,
+    // A method calling back passes the arguments itself: entry, index, array.
+    given?: Evaluated[],
   ): Evaluated {
     const line = this.line(call);
     const fn = this.functionTable.get(target.id)!;
@@ -1097,7 +1159,7 @@ export class Interpreter {
         "Call stack limit reached (40 frames). Check the function’s stopping condition.",
         line,
       );
-    const args = call.arguments.map((a) => this.evaluate(a));
+    const args = given ?? call.arguments.map((a) => this.evaluate(a));
     const frameId = `call-${this.serial++}`;
     this.stack.push({
       id: frameId,
