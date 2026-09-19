@@ -1,9 +1,11 @@
 import * as t from "@babel/types";
 import { parseCode, InterpreterError, unsupported } from "../parser/parseCode";
 import { Environment } from "./environment";
-import { binaryOperation } from "./evaluateExpression";
+import { asText, binaryOperation } from "./evaluateExpression";
 import {
   formatValue,
+  isFunctionValue,
+  type FunctionValue,
   type Evaluated,
   type EventInput,
   type Operand,
@@ -50,6 +52,14 @@ export class Interpreter {
   private inputsCopy?: RuntimeState["inputs"];
   private pendingInput?: InputRequest;
   private loops: LoopFrame[] = [];
+  // What a function value stands for: its code and the scope it was born in.
+  private functionTable = new Map<
+    string,
+    { node: t.Function; environment: Environment }
+  >();
+  // Scopes whose code has finished but which a function still remembers.
+  private retained: Environment[] = [];
+  private nameHint?: string;
   private serial = 0;
   private operations = 0;
   constructor(
@@ -87,9 +97,16 @@ export class Interpreter {
   }
   private snapshot(): RuntimeState {
     return {
-      contexts: this.environments
-        .map((e) => e.snapshot())
-        .filter((e) => e.kind !== "block" || e.variables.length > 0),
+      contexts: [
+        ...this.environments
+          .map((e) => e.snapshot())
+          .filter((e) => e.kind !== "block" || e.variables.length > 0),
+        ...this.retained.map((e) => ({
+          ...e.snapshot(),
+          kind: "closure" as const,
+          keptAliveBy: this.keepers(e),
+        })),
+      ],
       stack: this.stack.map((s) => ({ ...s })),
       console: (this.consoleCopy ??= this.console.map((e) => ({
         ...e,
@@ -126,7 +143,7 @@ export class Interpreter {
         const name = statement.id.name;
         const binding = this.environment.registerFunction(
           name,
-          statement,
+          this.makeFunction(statement, name),
           this.line(statement),
         );
         this.emit({
@@ -154,7 +171,6 @@ export class Interpreter {
       };
     }
     const binding = this.environment.resolve(node.name, this.line(node));
-    if (binding.kind === "function") unsupported(node, "functions as values");
     this.emit({
       type: "read",
       line: this.line(node),
@@ -163,6 +179,65 @@ export class Interpreter {
       variableId: binding.id,
     });
     return { value: binding.value, source: { kind: "memory", id: binding.id } };
+  }
+  private makeFunction(node: t.Function, name: string): FunctionValue {
+    const id = `fn-${this.serial++}`;
+    this.functionTable.set(id, { node, environment: this.environment });
+    for (let e: Environment | undefined = this.environment; e; e = e.parent)
+      e.captured = true;
+    return {
+      kind: "function",
+      id,
+      name,
+      params: node.params.map((p) =>
+        t.isAssignmentPattern(p)
+          ? (p.left as t.Identifier).name
+          : (p as t.Identifier).name,
+      ),
+    };
+  }
+  /** Every scope that can still be reached from a value. */
+  private reachableFrom(value: Value, seen = new Set<Environment>()) {
+    if (!isFunctionValue(value)) return seen;
+    let scope = this.functionTable.get(value.id)?.environment;
+    for (; scope && !seen.has(scope); scope = scope.parent) {
+      seen.add(scope);
+      for (const binding of scope.bindings.values())
+        this.reachableFrom(binding.value, seen);
+    }
+    return seen;
+  }
+  private liveBindings() {
+    return this.environments.flatMap((e) => [...e.bindings.values()]);
+  }
+  /** The variables that hold a function born in this scope or inside it. */
+  private keepers(scope: Environment): string[] {
+    const bornWithin = (value: Value) => {
+      if (!isFunctionValue(value)) return false;
+      let e = this.functionTable.get(value.id)?.environment;
+      for (; e; e = e.parent) if (e === scope) return true;
+      return false;
+    };
+    // A scope's own variables do not count: it cannot keep itself alive.
+    const own = new Set(scope.bindings.values());
+    return [...this.liveBindings(), ...this.retainedBindings()]
+      .filter((b) => !own.has(b) && bornWithin(b.value))
+      .map((b) => b.name);
+  }
+  private retainedBindings() {
+    return this.retained.flatMap((e) => [...e.bindings.values()]);
+  }
+  /** Between statements of global code nothing is in flight, so a kept scope
+      that no variable can reach any more is really gone. */
+  private sweep() {
+    const reachable = new Set<Environment>();
+    for (const binding of this.liveBindings())
+      this.reachableFrom(binding.value, reachable);
+    this.retained = this.retained.filter((e) => reachable.has(e));
+  }
+  private leave(scope: Environment) {
+    this.environments = this.environments.filter((e) => e !== scope);
+    if (scope.captured) this.retained.push(scope);
   }
   private hasBinding(name: string) {
     let e: Environment | undefined = this.environment;
@@ -203,7 +278,7 @@ export class Interpreter {
         const expression = node.expressions[i];
         const result = this.evaluate(expression);
         operands.push({ ...result, label: this.text(expression) });
-        value += String(result.value) + segments[i + 1];
+        value += asText(result.value) + segments[i + 1];
         this.checkValue(value, line);
       }
       this.emit({
@@ -215,6 +290,16 @@ export class Interpreter {
         value,
       });
       return { value, source: { kind: "evaluation" } };
+    }
+    if (t.isFunctionExpression(node) || t.isArrowFunctionExpression(node)) {
+      const own = t.isFunctionExpression(node) ? node.id?.name : undefined;
+      // `const double = (n) => …` names the function after its variable.
+      const hint = this.nameHint;
+      this.nameHint = undefined;
+      return {
+        value: this.makeFunction(node, own ?? hint ?? ""),
+        source: { kind: "code", line },
+      };
     }
     if (t.isIdentifier(node)) return this.read(node);
     if (
@@ -281,7 +366,9 @@ export class Interpreter {
             : node.operator === "+"
               ? Number(argument.value)
               : node.operator === "typeof"
-                ? typeof argument.value
+                ? isFunctionValue(argument.value)
+                  ? "function"
+                  : typeof argument.value
                 : undefined;
       const detail = {
         expression: this.text(node),
@@ -316,6 +403,7 @@ export class Interpreter {
     if (t.isAssignmentExpression(node)) {
       if (!t.isIdentifier(node.left)) unsupported(node);
       const old = node.operator === "=" ? undefined : this.read(node.left);
+      this.nameHint = t.isFunction(node.right) ? node.left.name : undefined;
       const result = this.evaluate(node.right);
       const value =
         node.operator === "="
@@ -374,8 +462,21 @@ export class Interpreter {
         if (node.callee.name === "Number" || node.callee.name === "prompt")
           return this.callBuiltin(node, node.callee.name);
       }
-      if (t.isIdentifier(node.callee))
-        return this.callFunction(node, node.callee.name);
+      // A declared function is called by name, as before; anything else is an
+      // expression whose value has to turn out to be a function.
+      const callee = node.callee;
+      const declared =
+        t.isIdentifier(callee) &&
+        this.environment.resolve(callee.name, line).kind === "function";
+      const target = declared
+        ? this.environment.resolve((callee as t.Identifier).name, line).value
+        : this.evaluate(callee).value;
+      if (!isFunctionValue(target))
+        throw new InterpreterError(
+          `'${this.text(callee)}' is not a function.`,
+          line,
+        );
+      return this.callFunction(node, target);
     }
     return unsupported(node);
   }
@@ -431,9 +532,13 @@ export class Interpreter {
     this.emit({ type: "input-response", line, requestId: request.id, value });
     return { value, source: { kind: "input", id: request.id } };
   }
-  private callFunction(call: t.CallExpression, name: string): Evaluated {
+  private callFunction(
+    call: t.CallExpression,
+    target: FunctionValue,
+  ): Evaluated {
     const line = this.line(call);
-    const fn = this.environment.getFunction(name, line);
+    const fn = this.functionTable.get(target.id)!;
+    const name = target.name || "anonymous";
     if (this.stack.length >= 40)
       throw new InterpreterError(
         "Call stack limit reached (40 frames). Check the function’s stopping condition.",
@@ -465,14 +570,20 @@ export class Interpreter {
     this.environment = scope;
     this.environments.push(scope);
     const params = fn.node.params.map((p, i) => {
-      if (!t.isIdentifier(p)) return unsupported(p);
-      const arg = args[i] ?? {
-        value: undefined,
-        source: { kind: "code" as const, line },
-      };
-      const binding = scope.initialize(p.name, arg.value, "parameter", line);
+      const id = t.isAssignmentPattern(p) ? p.left : p;
+      if (!t.isIdentifier(id)) return unsupported(p);
+      // A default fills in only for undefined, and is evaluated inside the
+      // new scope, where earlier parameters are already visible.
+      const arg =
+        args[i]?.value === undefined && t.isAssignmentPattern(p)
+          ? this.evaluate(p.right)
+          : (args[i] ?? {
+              value: undefined,
+              source: { kind: "code" as const, line },
+            });
+      const binding = scope.initialize(id.name, arg.value, "parameter", line);
       return {
-        name: p.name,
+        name: id.name,
         value: arg.value,
         source: arg.source,
         variableId: binding.id,
@@ -485,18 +596,26 @@ export class Interpreter {
       params,
       frameId,
     });
+    const body = fn.node.body;
     let result: Evaluated = {
       value: undefined,
-      source: { kind: "code", line: fn.node.body.loc?.end.line ?? line },
+      source: { kind: "code", line: body.loc?.end.line ?? line },
     };
     try {
-      this.prepare(fn.node.body.body);
-      for (const statement of fn.node.body.body) this.statement(statement);
+      if (t.isBlockStatement(body)) {
+        this.prepare(body.body);
+        for (const statement of body.body) this.statement(statement);
+      } else {
+        // An arrow with an expression body returns that expression.
+        result = this.evaluate(body);
+      }
       this.emit({
         type: "return",
-        line: fn.node.body.loc?.end.line ?? line,
+        line: t.isBlockStatement(body)
+          ? (body.loc?.end.line ?? line)
+          : this.line(body),
         functionName: name,
-        value: undefined,
+        value: result.value,
         source: result.source,
         callerLine: line,
       });
@@ -504,7 +623,7 @@ export class Interpreter {
       if (signal instanceof ReturnSignal) result = signal.result;
       else throw signal;
     } finally {
-      this.environments = this.environments.filter((e) => e !== scope);
+      this.leave(scope);
       this.environment = previous;
       this.stack.pop();
     }
@@ -555,7 +674,7 @@ export class Interpreter {
       );
       throw signal;
     } finally {
-      this.environments = this.environments.filter((e) => e !== block);
+      this.leave(block);
       this.environment = previous;
       if (block.bindings.size && !stopped)
         this.emit({
@@ -594,6 +713,10 @@ export class Interpreter {
     });
   }
   private statement(node: t.Statement): void {
+    this.execute(node);
+    if (this.stack.length === 1 && this.retained.length) this.sweep();
+  }
+  private execute(node: t.Statement): void {
     this.tick(node);
     const line = this.line(node);
     if (t.isEmptyStatement(node)) return;
@@ -695,7 +818,7 @@ export class Interpreter {
     }
     if (t.isForStatement(node)) {
       const previous = this.environment;
-      const scope = new Environment(
+      let scope = new Environment(
         `for-${this.serial++}`,
         `For loop · line ${line}`,
         "block",
@@ -736,6 +859,14 @@ export class Interpreter {
             iteration: ++loop.iteration,
           });
           if ((broke = this.loopBody(node.body))) break;
+          if (scope.captured) {
+            const next = scope.nextIteration(loop.iteration);
+            this.environments = this.environments.map((e) =>
+              e === scope ? next : e,
+            );
+            this.retained.push(scope);
+            this.environment = scope = next;
+          }
           this.emit({
             type: "loop-update",
             line: node.update ? this.line(node.update) : line,
@@ -750,7 +881,7 @@ export class Interpreter {
         }
       } finally {
         this.loops.pop();
-        this.environments = this.environments.filter((e) => e !== scope);
+        this.leave(scope);
         this.environment = previous;
       }
       this.exitLoop(loop, node, broke);
@@ -759,6 +890,9 @@ export class Interpreter {
     if (t.isVariableDeclaration(node)) {
       for (const declaration of node.declarations) {
         if (!t.isIdentifier(declaration.id)) unsupported(declaration);
+        this.nameHint = t.isFunction(declaration.init)
+          ? declaration.id.name
+          : undefined;
         const result: Evaluated = declaration.init
           ? this.evaluate(declaration.init)
           : { value: undefined, source: { kind: "code", line } };

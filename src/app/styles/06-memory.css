@@ -226,3 +226,16 @@
   /* The card's own limit decides when scrolling starts. */
   max-height: none;
 }
+
+/* A scope whose function already returned, still held by a closure: present,
+   but visibly no longer running. */
+.closure-context {
+  border-style: dashed;
+  border-color: #6b5f9c;
+}
+.closure-context .context-title {
+  color: #b7a9f5;
+}
+.closure-context .context-kind {
+  color: #a79fcf;
+}

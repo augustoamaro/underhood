@@ -1,6 +1,6 @@
-import type * as t from "@babel/types";
 import type {
   BindingKind,
+  FunctionValue,
   ContextSnapshot,
   Value,
   VariableSnapshot,
@@ -8,13 +8,10 @@ import type {
 import { InterpreterError } from "../parser/parseCode";
 
 export type Binding = VariableSnapshot & { initialized: boolean };
-export type FunctionBinding = {
-  node: t.FunctionDeclaration;
-  environment: Environment;
-};
 export class Environment {
   readonly bindings = new Map<string, Binding>();
-  readonly functions = new Map<string, FunctionBinding>();
+  /** A function was created here or further in: it may outlive this scope. */
+  captured = false;
   constructor(
     public id: string,
     public name: string,
@@ -68,24 +65,33 @@ export class Environment {
       line,
     );
   }
-  registerFunction(
-    name: string,
-    node: t.FunctionDeclaration,
-    line: number,
-  ): Binding {
-    let binding = this.bindings.get(name);
+  registerFunction(name: string, value: FunctionValue, line: number): Binding {
+    const binding = this.bindings.get(name);
     if (
       binding &&
       (binding.kind === "function" || binding.kind === "parameter")
     ) {
       binding.kind = "function";
-      binding.value = `${name}()`;
+      binding.value = value;
       binding.initialized = true;
-    } else {
-      binding = this.initialize(name, `${name}()`, "function", line);
+      return binding;
     }
-    this.functions.set(name, { node, environment: this });
-    return binding;
+    return this.initialize(name, value, "function", line);
+  }
+  /**
+   * JavaScript gives each iteration of `for (let …)` its own bindings. When a
+   * function captured this iteration's scope, the scope steps aside under a
+   * new identity and a copy carries the loop on.
+   */
+  nextIteration(iteration: number): Environment {
+    const next = new Environment(this.id, this.name, this.kind, this.parent);
+    for (const binding of this.bindings.values())
+      next.bindings.set(binding.name, { ...binding });
+    this.id = `${this.id}#${iteration}`;
+    this.name = `${this.name} · iteration ${iteration}`;
+    for (const binding of this.bindings.values())
+      binding.id = `${this.id}:${binding.name}`;
+    return next;
   }
   assign(name: string, value: Value, line: number): Binding {
     const binding = this.resolve(name, line);
@@ -98,16 +104,6 @@ export class Environment {
       );
     binding.value = value;
     return binding;
-  }
-  getFunction(name: string, line: number): FunctionBinding {
-    if (this.bindings.has(name)) {
-      const binding = this.resolve(name, line);
-      const fn = this.functions.get(name);
-      if (binding.kind === "function" && fn) return fn;
-      throw new InterpreterError(`'${name}' is not a function.`, line);
-    }
-    if (this.parent) return this.parent.getFunction(name, line);
-    throw new InterpreterError(`Function '${name}' is not defined.`, line);
   }
   snapshot(): ContextSnapshot {
     return {

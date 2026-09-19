@@ -1,4 +1,16 @@
-export type Value = string | number | boolean | null | undefined;
+/** A function is a value like any other. It is plain data, so snapshots stay
+    independent; two copies are the same function when their ids match. */
+export type FunctionValue = {
+  kind: "function";
+  id: string;
+  name: string;
+  params: string[];
+};
+export type Primitive = string | number | boolean | null | undefined;
+export type Value = Primitive | FunctionValue;
+export function isFunctionValue(value: Value): value is FunctionValue {
+  return typeof value === "object" && value !== null;
+}
 export type BindingKind = "let" | "const" | "parameter" | "function";
 export type Source =
   | { kind: "code"; line: number }
@@ -127,8 +139,12 @@ export type VariableSnapshot = {
 export type ContextSnapshot = {
   id: string;
   name: string;
-  kind: "global" | "function" | "block";
+  /** "closure": a scope whose code has finished but which a function still
+      remembers. */
+  kind: "global" | "function" | "block" | "closure";
   variables: VariableSnapshot[];
+  /** Only for closures: the variables through which it can still be reached. */
+  keptAliveBy?: string[];
 };
 export type StackFrame = {
   id: string;
@@ -165,10 +181,16 @@ export const initialState: RuntimeState = {
   inputs: [],
 };
 export function formatValue(value: Value): string {
+  if (isFunctionValue(value))
+    return `ƒ ${value.name || "anonymous"}(${value.params.join(", ")})`;
   if (typeof value === "string") return JSON.stringify(value);
   if (Object.is(value, -0)) return "-0";
   return String(value);
 }
 export function valueType(value: Value): string {
-  return value === null ? "null" : typeof value;
+  return value === null
+    ? "null"
+    : isFunctionValue(value)
+      ? "function"
+      : typeof value;
 }

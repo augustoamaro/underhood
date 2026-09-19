@@ -44,6 +44,9 @@ const allowed = new Set([
   "ContinueStatement",
   "ConditionalExpression",
   "FunctionDeclaration",
+  "FunctionExpression",
+  "ArrowFunctionExpression",
+  "AssignmentPattern",
   "CallExpression",
   "MemberExpression",
   "ReturnStatement",
@@ -94,20 +97,6 @@ export function parseCode(code: string): t.File {
     throw new InterpreterError(e.message, e.loc?.line);
   }
   let count = 0;
-  const names = new Set<string>();
-  const collect = (node: t.Node) => {
-    if (t.isFunctionDeclaration(node) && node.id) names.add(node.id.name);
-    for (const key of t.VISITOR_KEYS[node.type] ?? []) {
-      const child = (node as unknown as Record<string, unknown>)[key];
-      if (Array.isArray(child))
-        child.forEach((n) => {
-          if (n && typeof n === "object" && "type" in n) collect(n as t.Node);
-        });
-      else if (child && typeof child === "object" && "type" in child)
-        collect(child as t.Node);
-    }
-  };
-  // Validate depth before collecting names; do not recurse into arbitrary metadata.
   const validate = (node: t.Node, parent?: t.Node, depth = 0) => {
     if (++count > 4_000 || depth > 80)
       throw new InterpreterError(
@@ -123,17 +112,22 @@ export function parseCode(code: string): t.File {
       unsupported(node, "ambient declarations do not create runtime variables");
     if (t.isVariableDeclarator(node) && !t.isIdentifier(node.id))
       unsupported(node, "destructuring");
-    if (
-      t.isFunctionDeclaration(node) &&
-      (node.async ||
-        node.generator ||
-        !node.id ||
-        node.params.some((p) => !t.isIdentifier(p)))
-    )
-      unsupported(
-        node,
-        "only named, synchronous functions with simple parameters are supported",
-      );
+    if (t.isFunction(node)) {
+      const simple = (p: t.Node) =>
+        t.isIdentifier(p) ||
+        (t.isAssignmentPattern(p) && t.isIdentifier(p.left));
+      if (node.async || node.generator)
+        unsupported(node, "async functions and generators");
+      if (t.isFunctionDeclaration(node) && !node.id)
+        unsupported(node, "a function declaration needs a name");
+      if (!node.params.every(simple))
+        unsupported(
+          node,
+          "parameters must be plain names, optionally with a default value",
+        );
+    }
+    if (t.isAssignmentPattern(node) && !t.isFunction(parent))
+      unsupported(node, "destructuring");
     if (t.isBinaryExpression(node) && !binary.has(node.operator))
       unsupported(node, node.operator);
     if (
@@ -163,12 +157,6 @@ export function parseCode(code: string): t.File {
         );
     }
     if (
-      t.isCallExpression(node) &&
-      !t.isIdentifier(node.callee) &&
-      !t.isMemberExpression(node.callee)
-    )
-      unsupported(node, "only calls to named functions are supported");
-    if (
       t.isIdentifier(node) &&
       node.name === "console" &&
       !(t.isMemberExpression(parent) && parent.object === node)
@@ -186,29 +174,47 @@ export function parseCode(code: string): t.File {
     }
   };
   validate(ast);
-  collect(ast);
-  const checkCalls = (node: t.Node) => {
-    if (
-      t.isCallExpression(node) &&
-      t.isIdentifier(node.callee) &&
-      !["Number", "prompt"].includes(node.callee.name) &&
-      !names.has(node.callee.name)
-    )
-      unsupported(
-        node,
-        `call to ${node.callee.name} — define a function first`,
-      );
+  // A call must name something the program itself declares. Nothing from the
+  // host is reachable anyway, but a typo or a browser API deserves a clear
+  // message up front, even inside a branch that never runs.
+  const declared = new Set<string>(["Number", "prompt"]);
+  const callable = new Set([
+    "Identifier",
+    "CallExpression",
+    "FunctionExpression",
+    "ArrowFunctionExpression",
+    "MemberExpression",
+    "TSAsExpression",
+    "TSNonNullExpression",
+  ]);
+  const each = (node: t.Node, visit: (node: t.Node) => void) => {
+    visit(node);
     for (const key of t.VISITOR_KEYS[node.type] ?? []) {
       const child = (node as unknown as Record<string, unknown>)[key];
-      if (Array.isArray(child))
-        child.forEach((n) => {
-          if (n && typeof n === "object" && "type" in n)
-            checkCalls(n as t.Node);
-        });
-      else if (child && typeof child === "object" && "type" in child)
-        checkCalls(child as t.Node);
+      for (const n of Array.isArray(child) ? child : [child])
+        if (n && typeof n === "object" && "type" in n) each(n as t.Node, visit);
     }
   };
-  checkCalls(ast);
+  each(ast, (node) => {
+    if (t.isVariableDeclarator(node) && t.isIdentifier(node.id))
+      declared.add(node.id.name);
+    if (t.isFunction(node)) {
+      if ("id" in node && node.id) declared.add(node.id.name);
+      for (const param of node.params) {
+        const id = t.isAssignmentPattern(param) ? param.left : param;
+        if (t.isIdentifier(id)) declared.add(id.name);
+      }
+    }
+  });
+  each(ast, (node) => {
+    if (!t.isCallExpression(node)) return;
+    if (!callable.has(node.callee.type))
+      unsupported(node, "only names and function expressions can be called");
+    if (t.isIdentifier(node.callee) && !declared.has(node.callee.name))
+      unsupported(
+        node,
+        `call to ${node.callee.name}: nothing with that name is defined in this program`,
+      );
+  });
   return ast;
 }

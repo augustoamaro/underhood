@@ -1,4 +1,8 @@
-import { formatValue as f, type ExecutionEvent } from "./events";
+import {
+  isFunctionValue,
+  formatValue as f,
+  type ExecutionEvent,
+} from "./events";
 export type EventDescription = {
   title: string;
   detail: string;
@@ -51,7 +55,9 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
     case "declare":
       return {
         title: `Give ${event.name} a place in memory.`,
-        detail: `${event.kind === "const" ? "Create a constant" : "Create a variable"} named ${event.name} and store ${f(event.value)} in it.`,
+        detail: isFunctionValue(event.value)
+          ? `A function is a value too. ${event.name} now holds ${f(event.value)}, and the function remembers the scope it was created in.`
+          : `${event.kind === "const" ? "Create a constant" : "Create a variable"} named ${event.name} and store ${f(event.value)} in it.`,
         label: "Declare variable",
         tone: "violet",
         route: [

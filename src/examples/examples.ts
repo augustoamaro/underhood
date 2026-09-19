@@ -52,6 +52,15 @@ export const examples = [
     code: "function sum(a, b) {\n  const total = a + b;\n  return total;\n}\n\nconst result = sum(2, 3);\n\nconsole.log(result);",
   },
   {
+    id: "closure",
+    name: "Closures",
+    filename: "counter.js",
+    concept: "A function remembers where it was born.",
+    description:
+      "make() finishes, yet its variable lives on: the returned function still holds it.",
+    code: "function makeCounter() {\n  let count = 0;\n\n  return () => {\n    count++;\n    return count;\n  };\n}\n\nconst next = makeCounter();\n\nconsole.log(next());\nconsole.log(next());",
+  },
+  {
     id: "input",
     name: "Input & conversion",
     filename: "input-loop.ts",

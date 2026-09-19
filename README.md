@@ -25,7 +25,7 @@ npm start          # Serve the production build
 
 ## Try it
 
-1. Select Variables, If / else, While loop, For loop, Break & continue, Functions, Input & conversion, or Template strings from the topbar.
+1. Select Variables, If / else, While loop, For loop, Break & continue, Functions, Closures, Input & conversion, or Template strings from the topbar.
 2. Press **Step** to advance exactly one semantic event. A line can produce several events: read, evaluate, assign, or output.
 3. Follow the **From → To** strip. The source lights up, a value cartridge travels along an orthogonal rail, then the destination reveals the received value. The connection stays visible afterward.
 4. Use **Previous** to restore an earlier state, including memory, scopes, stack, output, and input history. **Reset** starts a fresh run and clears recorded responses.
@@ -71,11 +71,13 @@ Source code
 - `src/components/ShortcutsDialog.tsx`: the keyboard shortcuts list, opened from the header or with **?**.
 - `src/components/PromptDialog.tsx`: the modal that collects a `prompt()` answer. Escape cancels, which returns `null`, as `window.prompt` does.
 - `src/visualization/TemplateAssembly.tsx`: inserts evaluated operands between literal string segments.
-- `src/examples/examples.ts`: eight editable sample programs, including the input loop and accumulator.
+- `src/examples/examples.ts`: nine editable sample programs, including the input loop and accumulator.
 - `src/App.tsx`: composes the fixed HUD rows and the canvas between them.
 - `src/app/styles/`: one stylesheet per area of the interface, imported in order by `globals.css`. A rule lives in the file of the element it styles; scoped overrides of shared pieces (panels, headings, buttons) stay in `00-base.css` so rules competing for one element keep their order.
 
 Each event has a source line and execution context. Values carry their origin (code, memory, expression, or returned value). Each trace step holds its own state snapshot; going backward selects an earlier snapshot instead of attempting to reverse arbitrary mutations. Playback only selects snapshots. When a prompt needs a new response, interpretation suspends. Submitting it regenerates the bounded trace using recorded answers; its existing prefix stays identical, and the cursor advances to the response event. No host JavaScript is executed.
+
+A function is a value: plain data (`id`, name, parameter names) that points, through the interpreter's own table, to its code and to the scope it was created in. Snapshots therefore stay independent, and two function values are equal when their ids match. When a scope's code finishes but a function born in it is still held somewhere, the scope stays in memory as a dashed "finished, kept alive by …" context; between statements of global code, scopes that no variable can reach any more are dropped. Calls to a name must refer to something the program declares, which keeps the promise of a clear error up front even in branches that never run.
 
 Functions are registered during context creation (hoisting), then their bodies execute only on calls. Calls push a frame; a separate entry event creates parameters. Returns move the value to the call site before the exit event pops the frame. The caller then consumes the result.
 
@@ -94,7 +96,9 @@ The expression lab retains intermediate results and captured values in labeled s
 - Assignment `= += -= *= /= %=` and prefix/postfix `++ --`
 - Blocks, `if / else`, `while`, `do…while`, and `for`
 - `break` and `continue` (without labels), and the conditional operator `test ? a : b`
-- Named synchronous function declarations, simple parameters, calls, and returns
+- Function declarations, function expressions and arrow functions (expression or block body), parameters with default values, calls, and returns
+- Functions as values: stored in variables, passed as arguments, returned, called at once (`add(2)(5)`, IIFEs), compared by identity, and `typeof`
+- Closures: a scope outlives its call while a function created in it can still be reached, and `for (let …)` gives each iteration its own binding
 - `console.log`, including multiple arguments
 - Basic TypeScript primitive annotations, unions, type assertions, and non-null assertions
 
@@ -106,13 +110,13 @@ Block scoping, lexical function lookup, function hoisting, constant enforcement,
 
 The interpreter never uses `eval`, `new Function`, or native execution of the input. It cannot reach DOM, network, storage, imports, or host objects. `prompt()` is modeled inside the interpreter and input panel; it never calls `window.prompt`. `Number()` only converts supported primitive values. `console.log` writes only to the visualizer's modeled console. Validation checks unsupported constructs even inside unvisited branches.
 
-Arrays, objects, classes, `var`, `switch`, labels, destructuring, arrow functions, function values, callbacks, promises, asynchronous code, Web APIs, imports, and the event loop are deliberately outside the MVP. Unsupported syntax receives a clear error instead of falling back to native execution.
+Arrays, objects, classes, `this`, `new`, `var`, `switch`, labels, destructuring, rest and spread, promises, asynchronous code, Web APIs, imports, and the event loop are deliberately outside the MVP. Unsupported syntax receives a clear error instead of falling back to native execution.
 
 Budgets keep examples bounded: 20,000 source characters, 4,000 AST nodes, AST depth 80, 50,000 interpreter operations, 5,000 events, 40 call frames, and 4,096 characters per string value. A run that exceeds the event budget is reported as too long to show, not as an infinite loop, because the interpreter cannot tell the two apart. Output and input history are shared between consecutive snapshots until they change, which keeps long traces small. Failed programs record nothing after the failing step, show an error, and disable playback until edited. No partially successful trace is presented as a complete program.
 
 ## Validation
 
-The automated suite checks values, independent snapshots, both branches, block lifetime and shadowing, constant reassignment, short circuiting, loops and iteration counts, `break` / `continue` / `do…while`, conditional expressions, bounded execution with room to edit the samples, traces that record nothing after a failure, canvas arrangements, function arguments/returns, nested early returns, hoisting, lexical lookup, TypeScript input, unsupported syntax, expression provenance, recorded input suspension/resumption, conversion, interpolation, and both reported sample programs.
+The automated suite checks values, independent snapshots, both branches, block lifetime and shadowing, constant reassignment, short circuiting, loops and iteration counts, `break` / `continue` / `do…while`, conditional expressions, bounded execution with room to edit the samples, traces that record nothing after a failure, canvas arrangements, function arguments/returns, nested early returns, hoisting, lexical lookup, TypeScript input, unsupported syntax, function values, closures and the scopes they keep alive, per-iteration loop bindings, expression provenance, recorded input suspension/resumption, conversion, interpolation, and both reported sample programs.
 
 Browser verification uses the project's [browser-harness instructions](AGENTS.md). It covers real controls, value transfers, console restoration, function frames, edited programs, error states, playback speeds, help, and responsive layout.
 

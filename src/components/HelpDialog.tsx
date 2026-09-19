@@ -94,7 +94,8 @@ export function HelpDialog({
           <p>
             let, const, primitive values, arithmetic, comparisons, assignments,
             if / else, the ? : operator, while, do…while, for, break, continue,
-            named functions, parameters, returns, console.log, Number(),
+            functions (declarations, expressions and arrows), default
+            parameters, functions as values, closures, console.log, Number(),
             prompt(), and template strings with ${"{"}…{"}"}.
           </p>
           <p>

@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { useJourney } from "../animation/useJourney";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Box, Braces, Database, LockKeyhole } from "lucide-react";
+import { Box, Braces, Database, Link2, LockKeyhole } from "lucide-react";
 import {
   formatValue,
   valueType,
@@ -70,11 +70,13 @@ export function MemoryPanel({
               animate={{ opacity: 1 }}
               exit={{ x: 50, opacity: 0 }}
               transition={{ duration: reduced ? 0 : 0.3 / speed }}
-              className={`context-card ${context.kind === "function" ? "function-context" : ""}`}
+              className={`context-card ${context.kind === "function" ? "function-context" : ""} ${context.kind === "closure" ? "closure-context" : ""}`}
             >
               <div className="context-title">
                 <span>
-                  {context.kind === "function" ? (
+                  {context.kind === "closure" ? (
+                    <Link2 size={13} />
+                  ) : context.kind === "function" ? (
                     <Braces size={13} />
                   ) : (
                     <Box size={13} />
@@ -86,7 +88,11 @@ export function MemoryPanel({
                     ? "Global scope"
                     : context.kind === "function"
                       ? "Function scope"
-                      : "Block scope"}
+                      : context.kind === "closure"
+                        ? context.keptAliveBy?.length
+                          ? `Finished, kept alive by ${context.keptAliveBy.join(", ")}`
+                          : "Finished, still remembered"
+                        : "Block scope"}
                 </span>
               </div>
               {context.variables.length === 0 ? (
@@ -159,8 +165,6 @@ export function MemoryPanel({
                             <span>
                               {!arrived && !updating ? (
                                 <span className="empty-slot">···</span>
-                              ) : variable.kind === "function" ? (
-                                shownValue
                               ) : (
                                 formatValue(shownValue)
                               )}
