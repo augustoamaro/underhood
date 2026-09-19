@@ -1,0 +1,437 @@
+/* Expression lab card, loop diagram and template assembly. */
+
+.empty-value {
+  padding: 7px 19px;
+  border: 1px dashed #44404e;
+  border-radius: 4px;
+  color: #716b82;
+}
+.previous-value {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: #8f8274;
+  font: 10px var(--mono);
+}
+.previous-value > span {
+  color: #c9a775;
+}
+.evaluation-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 279px;
+  flex: 1;
+  background-color: #16181f;
+  background-image: radial-gradient(#848bba19 0.7px, transparent 0.7px);
+  background-size: 16px 16px;
+}
+.evaluation-stage {
+  min-height: 186px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 12px;
+}
+.evaluation-content {
+  width: 100%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.evaluation-content > p {
+  font-size: 12px;
+  margin: 9px 0 0;
+  color: #a9aabc;
+}
+.evaluation-hint {
+  color: #757c91;
+  font-size: 9px;
+  line-height: 1.5;
+  max-width: 90%;
+}
+.waiting-expression {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  color: #555b70;
+  font: 19px var(--mono);
+  padding: 8px 0;
+}
+.operand-placeholder {
+  display: grid;
+  place-items: center;
+  height: 41px;
+  width: 41px;
+  border: 1px solid #41475e;
+  border-radius: 6px;
+  background: #262c3d7a;
+  color: #a4aecd;
+  font-size: 16px;
+}
+.result-placeholder {
+  height: 41px;
+  width: 41px;
+  border: 1px dashed #625874;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: #ac9fcb;
+  background: #2f263e50;
+  font-size: 18px;
+}
+.operator-placeholder {
+  font-size: 17px;
+}
+.expression-source {
+  font: 10px var(--mono);
+  color: #a9a6bb;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.operands {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  justify-content: center;
+}
+.operand-group {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 5px;
+}
+.operand-label {
+  color: #737f9a;
+  font: 9px var(--mono);
+  max-width: 100px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.operand-token {
+  font: 16px var(--mono);
+  padding: 7px 14px;
+  border: 1px solid #81b3f652;
+  background: #81b3f60b;
+  color: #acd1ff;
+  border-radius: 5px;
+  min-width: 40px;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.resolved-expression {
+  font: 12px var(--mono);
+  color: #cacddd;
+  margin-top: 3px;
+}
+.evaluation-arrow {
+  color: #667087;
+  margin: -2px 0;
+}
+.evaluation-result {
+  font: 600 17px var(--mono);
+  border-radius: 5px;
+  padding: 6px 17px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+.read-expression,
+.update-expression,
+.return-expression,
+.declaration-expression {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 7px 0 12px;
+  color: #838aa1;
+  font: 20px var(--mono);
+}
+.read-name {
+  color: #bac7de;
+}
+.big-value {
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  border-radius: 7px;
+  padding: 11px 17px;
+  min-width: 53px;
+  text-align: center;
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.old-big-value {
+  color: #736d6c;
+}
+.equals {
+  color: #65697b;
+  font-size: 17px;
+}
+.call-expression {
+  font: 20px var(--mono);
+  color: var(--violet);
+  margin: 16px 0;
+}
+.call-expression > span {
+  color: var(--amber);
+}
+.output-expression {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  font: 22px var(--mono);
+  color: var(--green);
+  margin: 15px 0;
+  max-width: 100%;
+  overflow: auto;
+}
+.semantic-icon {
+  width: 55px;
+  height: 55px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  font-size: 26px;
+  margin: 6px 0;
+}
+.semantic-label {
+  font-size: 14px;
+  color: #c6c7d7;
+  margin: 5px 0;
+}
+.loop-flow {
+  border-top: 1px solid #292d3b;
+  background: #181a22dc;
+  padding: 12px 12px 9px;
+}
+.loop-stages {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+.loop-stage-pair {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #4f566e;
+}
+.loop-stage {
+  font-size: 9px;
+  color: #838b9f;
+  white-space: nowrap;
+  padding: 4px 5px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+}
+.loop-stage.stage-active {
+  color: #c2b3ff;
+  background: #a596fa14;
+  border-color: #a596fa33;
+}
+.loop-return {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 77%;
+  margin: 5px auto 0;
+  color: #5b627a;
+  font-size: 8px;
+}
+.loop-return > div {
+  height: 6px;
+  flex: 1;
+  border-bottom: 1px solid #383d4f;
+  border-right: 1px solid #383d4f;
+  border-radius: 0 0 5px 0;
+  margin-bottom: 4px;
+}
+.loop-return.return-active {
+  color: var(--violet);
+}
+.loop-return.return-active > div {
+  border-color: #a596fa;
+}
+.loop-finished .loop-return {
+  color: var(--rose);
+}
+@media (min-width: 1450px) {
+  .evaluation-panel {
+    min-height: 292px;
+  }
+  .evaluation-hint {
+    font-size: 10px;
+  }
+}
+@media (max-width: 1100px) {
+  .evaluation-content > p {
+    font-size: 13px;
+  }
+  .loop-stage {
+    font-size: 10px;
+  }
+}
+@media (max-width: 720px) {
+  .evaluation-panel {
+    grid-row: 3;
+    min-height: 258px;
+  }
+  .loop-stage {
+    font-size: 10px;
+  }
+  .evaluation-hint {
+    font-size: 10px;
+  }
+}
+.evaluation-hint {
+  font-size: 10px;
+  color: #9299ad;
+}
+.loop-stage {
+  font-size: 10px;
+}
+.loop-return {
+  font-size: 9px;
+}
+.evaluation-stage {
+  position: relative;
+}
+/* Loop labels must retain their height when the evaluator shares a column. */
+.loop-flow,
+.panel-note {
+  flex-shrink: 0;
+}
+.evaluation-panel:has(.loop-flow) {
+  min-height: 308px;
+}
+.empty-slot {
+  letter-spacing: 4px;
+  color: #778ba9;
+}
+.pending-result {
+  font-size: 10px;
+  color: #8391a8;
+  font-weight: 400;
+}
+.old-big-value {
+  border: 1px solid #535267;
+  padding: 11px 17px;
+  border-radius: 5px;
+  min-width: 50px;
+  text-align: center;
+}
+
+.value-registers {
+  margin: 16px 18px 0;
+  padding: 11px 13px;
+  border: 1px solid #334155;
+  border-left: 2px solid #688dab;
+  border-radius: 5px;
+  background: #111c27;
+}
+.register-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #c5d2df;
+  font-size: 10px;
+  font-weight: 600;
+}
+.register-heading > span {
+  color: #8091a4;
+  font-weight: 400;
+}
+.register-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+.register-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.register-cell > span {
+  color: #9eafc1;
+  font: 10px var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.register-cell > code {
+  display: inline-block;
+  min-width: 36px;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 9px;
+  border: 1px solid #50677e;
+  border-radius: 4px;
+  color: #c6e2f7;
+  background: #1b2d3c;
+  font: 13px var(--font-mono);
+}
+.template-assembly {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 7px;
+  padding: 12px 6px;
+  max-width: 100%;
+}
+.template-fixed {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #a1d3ad;
+  font: 14px/36px var(--mono);
+}
+.template-insertion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+}
+.template-insertion .operand-label {
+  font-size: 9px;
+  overflow-wrap: anywhere;
+}
+.template-insertion .operand-token {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.template-result {
+  font-size: 13px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.expression-source {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.evaluation-content .big-value {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.execution-canvas .evaluation-panel {
+  height: 400px;
+  min-height: 0;
+}
+.execution-canvas .evaluation-stage {
+  min-height: 0;
+  overflow: auto;
+}

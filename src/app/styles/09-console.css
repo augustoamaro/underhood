@@ -1,0 +1,117 @@
+/* Console card. */
+
+.console-panel {
+  flex: 1.18;
+  min-height: 287px;
+  display: flex;
+  flex-direction: column;
+  background: #14171b;
+}
+.console-content {
+  flex: 1;
+  overflow: auto;
+  max-height: 355px;
+  scrollbar-width: thin;
+  scrollbar-color: #393d42 transparent;
+  min-height: 201px;
+}
+.console-empty {
+  min-height: 194px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #485854;
+}
+.console-empty p {
+  font-size: 12px;
+  color: #8a9895;
+  margin: 14px 0 5px;
+}
+.console-empty > span {
+  font-size: 10px;
+  color: #65716e;
+}
+.console-entry {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 9px 12px;
+  gap: 7px;
+  border-bottom: 1px solid #24282c;
+  font-size: 12px;
+  color: #839e90;
+}
+.console-index {
+  font: 9px var(--mono);
+  color: #4e625b;
+  min-width: 12px;
+}
+.console-entry code {
+  font-size: 12px;
+  color: #a9d6bc;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.console-line {
+  margin-left: auto;
+  font: 8px var(--mono);
+  color: #55645d;
+  flex-shrink: 0;
+}
+.console-prompt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #657a6d;
+  padding: 12px 15px;
+}
+.console-prompt > span {
+  width: 5px;
+  height: 13px;
+  background: #58796766;
+}
+@media (min-width: 1450px) {
+  .console-panel {
+    min-height: 319px;
+  }
+}
+@media (max-width: 1100px) {
+  .console-content {
+    min-height: 132px;
+  }
+  .console-empty {
+    min-height: 143px;
+  }
+}
+@media (max-width: 720px) {
+  .console-panel {
+    min-height: 225px;
+  }
+  .console-content {
+    min-height: 149px;
+  }
+  .console-empty {
+    min-height: 149px;
+  }
+}
+.console-entry code {
+  font-size: 13px;
+}
+.console-empty > span {
+  color: #83928b;
+}
+.console-output-value {
+  display: inline-block;
+  min-width: 25px;
+  min-height: 20px;
+  padding: 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+}
+.execution-canvas .console-content {
+  min-height: 0;
+}
+.execution-canvas .console-empty {
+  min-height: 140px;
+}

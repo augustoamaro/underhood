@@ -1,0 +1,94 @@
+/* How it works dialog. */
+
+.help-dialog {
+  background: #1b1d25;
+  color: var(--text);
+  border: 1px solid #444054;
+  border-radius: 14px;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 60px);
+  padding: 0;
+  box-shadow: 0 25px 90px #0008;
+}
+.help-dialog::backdrop {
+  background: #08090bbb;
+  backdrop-filter: blur(5px);
+}
+.help-content {
+  padding: 27px;
+}
+.help-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--violet);
+}
+.help-content h2 {
+  font-size: 25px;
+  letter-spacing: -0.7px;
+  margin: 15px 0;
+}
+.help-content > p {
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+.help-content ol {
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  margin: 23px 0;
+}
+.help-content li {
+  color: var(--violet);
+  font-size: 12px;
+  padding-left: 4px;
+}
+.help-content li b {
+  color: #dedbea;
+  font-size: 13px;
+  font-weight: 550;
+  display: block;
+  margin-bottom: 5px;
+}
+.help-content li span {
+  color: #9495aa;
+  line-height: 1.7;
+}
+.keyboard-guide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  border-block: 1px solid #323441;
+  padding: 17px 0;
+  margin: 20px 0;
+  color: #9a9baf;
+  font-size: 11px;
+}
+.keyboard-guide span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.supported-note b {
+  font-size: 12px;
+  color: #c5bfda;
+  font-weight: 550;
+}
+.supported-note p {
+  font-size: 11px;
+  color: #8b8fa4;
+  line-height: 1.8;
+  margin: 8px 0;
+}
+.help-done {
+  width: 100%;
+  margin-top: 16px;
+  justify-content: center;
+}
+@media (max-width: 720px) {
+  .help-content {
+    padding: 21px;
+  }
+}

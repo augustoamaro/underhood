@@ -1,0 +1,206 @@
+/* Transport controls and execution status. */
+
+.playground-toolbar {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  gap: 15px;
+  background: #191a21;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.play-button {
+  background: #aa99fa;
+  color: #201937;
+  border-color: #aa99fa;
+  padding: 9px 17px;
+  min-width: 88px;
+}
+.step-controls {
+  display: flex;
+  gap: 5px;
+}
+.step-button {
+  background: #252631;
+  padding-right: 11px;
+  padding-left: 13px;
+}
+.reset-button {
+  margin-left: 3px;
+}
+.control-divider {
+  height: 22px;
+  width: 1px;
+  background: #343640;
+  margin: 0 4px;
+}
+.speed-control {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 11px;
+}
+.speed-control select {
+  appearance: auto;
+  padding: 5px 2px 5px 4px;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  font: 12px var(--mono);
+  color: #c9cad5;
+  width: 57px;
+}
+.speed-control option {
+  background: var(--surface);
+}
+.execution-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  background: #9395a7;
+  border-radius: 50%;
+}
+.status-dot.is-playing,
+.status-dot.is-complete {
+  background: var(--green);
+}
+.status-dot.is-playing {
+  box-shadow: 0 0 0 4px #78d4b013;
+}
+.step-counter {
+  font: 11px var(--mono);
+  margin-left: 16px;
+  border-left: 1px solid #373841;
+  padding-left: 17px;
+}
+.step-counter b {
+  color: #dadce8;
+  font-weight: 500;
+}
+@media (max-width: 720px) {
+  .playground-toolbar {
+    padding: 12px;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .controls {
+    gap: 7px;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .play-button {
+    min-width: 78px;
+    padding-inline: 12px;
+  }
+  .speed-control {
+    gap: 5px;
+  }
+  .speed-control > span {
+    display: none;
+  }
+  .control-divider {
+    margin-inline: 0;
+  }
+  .execution-status {
+    width: 100%;
+    padding: 0 2px;
+    font-size: 10px;
+  }
+  .step-counter {
+    margin-left: auto;
+    border: 0;
+  }
+}
+@media (min-width: 1101px) {
+  .playground-toolbar {
+    min-height: 62px;
+  }
+}
+.speed-control {
+  font-size: 12px;
+}
+.execution-status {
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .controls {
+    gap: 5px;
+  }
+  .execution-status {
+    font-size: 11px;
+  }
+}
+
+/* Mechanical transfer surface: two visible stations and one shared clock. */
+.transport-controls {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #181b23;
+}
+.runtime-workspace .transport-controls {
+  border-radius: 9px 9px 0 0;
+  overflow: clip;
+}
+.runtime-workspace .playground-toolbar {
+  padding: 12px 16px;
+  gap: 12px;
+}
+.runtime-workspace .controls {
+  gap: 8px;
+}
+.runtime-workspace .execution-status {
+  font-size: 10px;
+  gap: 7px;
+}
+.runtime-workspace .step-counter {
+  margin-left: 6px;
+  padding-left: 12px;
+  font-size: 10px;
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+  .runtime-workspace .playground-toolbar {
+    flex-wrap: wrap;
+  }
+  .runtime-workspace .execution-status {
+    width: 100%;
+  }
+  .runtime-workspace .execution-status .step-counter {
+    margin-left: auto;
+  }
+}
+@media (max-width: 600px) {
+  .runtime-workspace .step-counter {
+    margin-left: auto;
+  }
+}
+.hud-top .transport-controls {
+  position: static;
+  border-radius: 0;
+  overflow: visible;
+}
+@media (min-width: 1300px) {
+  .hud-top .transport-controls {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .hud-top .playground-toolbar {
+    border-bottom: 0;
+    border-right: 1px solid #2e3540;
+    align-self: stretch;
+  }
+}

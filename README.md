@@ -71,6 +71,7 @@ Source code
 - `src/visualization/TemplateAssembly.tsx`: inserts evaluated operands between literal string segments.
 - `src/examples/examples.ts`: eight editable sample programs, including the input loop and accumulator.
 - `src/App.tsx`: composes the fixed HUD rows and the canvas between them.
+- `src/app/styles/`: one stylesheet per area of the interface, imported in order by `globals.css`. A rule lives in the file of the element it styles; scoped overrides of shared pieces (panels, headings, buttons) stay in `00-base.css` so rules competing for one element keep their order.
 
 Each event has a source line and execution context. Values carry their origin (code, memory, expression, or returned value). Each trace step holds its own state snapshot; going backward selects an earlier snapshot instead of attempting to reverse arbitrary mutations. Playback only selects snapshots. When a prompt needs a new response, interpretation suspends. Submitting it regenerates the bounded trace using recorded answers; its existing prefix stays identical, and the cursor advances to the response event. No host JavaScript is executed.
 

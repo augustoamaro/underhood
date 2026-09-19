@@ -1,0 +1,210 @@
+/* React Flow canvas, its toolbar and the cards' frame. */
+
+.value-legend {
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  font-size: 9px;
+  color: #8d91a4;
+}
+.value-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.value-legend > span:first-child {
+  color: #5f6477;
+  margin-right: 4px;
+}
+.legend-swatch {
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+}
+.violet-swatch {
+  background: #a596fa;
+}
+.blue-swatch {
+  background: #81b3f6;
+}
+.amber-swatch {
+  background: #edbd7a;
+}
+.green-swatch {
+  background: #78d4b0;
+}
+@media (min-width: 1450px) {
+  .value-legend {
+    font-size: 10px;
+  }
+}
+@media (max-width: 1100px) {
+  .value-legend {
+    gap: 13px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 720px) {
+  .value-legend {
+    gap: 12px;
+    font-size: 9px;
+  }
+  .value-legend > span:first-child {
+    width: 100%;
+  }
+}
+.value-legend {
+  font-size: 10px;
+}
+@media (max-width: 720px) {
+  .value-legend {
+    font-size: 9px;
+  }
+}
+.canvas-tools {
+  height: 41px;
+  border-bottom: 1px solid #2e3540;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 14px;
+  background: #151b23;
+}
+.canvas-instructions {
+  color: #8494a8;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.canvas-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.canvas-actions button {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: #c7d2e4;
+}
+.canvas-actions button:hover {
+  background: #2c3749;
+  border-color: #455571;
+}
+.canvas-tools-divider {
+  height: 16px;
+  width: 1px;
+  background: #384253;
+  margin: 0 5px;
+}
+.canvas-zoom {
+  font: 10px var(--mono);
+  color: #9eadc2;
+  min-width: 37px;
+  text-align: center;
+}
+.execution-canvas {
+  height: clamp(540px, calc(100dvh - 350px), 800px);
+  width: 100%;
+  background: #10151c;
+  position: relative;
+}
+.execution-canvas .react-flow {
+  --xy-background-color: #10151c;
+  --xy-node-border-radius: 8px;
+}
+.execution-canvas .react-flow__node {
+  border-radius: 8px;
+}
+.execution-canvas .react-flow__node:focus-visible {
+  outline: 2px solid #a596fa;
+  outline-offset: 8px;
+}
+.execution-canvas .react-flow__attribution {
+  font-size: 8px;
+  background: #17202b;
+  color: #758da6;
+}
+.runtime-card {
+  position: relative;
+  border-radius: 8px;
+  transition:
+    opacity 0.22s,
+    filter 0.22s,
+    box-shadow 0.22s;
+}
+.runtime-card.card-dimmed {
+  opacity: 0.16;
+  filter: saturate(0.15);
+}
+.runtime-card.card-engaged {
+  box-shadow:
+    0 0 0 2px currentColor,
+    0 0 28px color-mix(in srgb, currentColor 16%, transparent);
+}
+.card-role {
+  position: absolute;
+  top: -25px;
+  left: 1px;
+  font: 10px var(--mono);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: #1c2634;
+}
+.card-role:before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (max-width: 1200px) {
+  .canvas-instructions span {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .execution-canvas {
+    height: 620px;
+  }
+}
+@media (max-width: 600px) {
+  .canvas-tools {
+    padding-inline: 10px;
+  }
+  .execution-canvas {
+    height: 560px;
+  }
+}
+.workspace .canvas-tools {
+  flex-shrink: 0;
+}
+.workspace .canvas-tools .value-legend {
+  margin: 0;
+  gap: 14px;
+  font-size: 10px;
+}
+.workspace .execution-canvas {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.runtime-card[data-card="code"],
+.runtime-card[data-card="input"] {
+  height: 100%;
+}
+@media (max-width: 1100px) {
+  .workspace .canvas-tools .value-legend {
+    display: none;
+  }
+}

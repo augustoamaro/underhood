@@ -1,0 +1,156 @@
+/* Program input card. */
+
+.value-awaiting {
+  border-style: dashed !important;
+  background: #1b212c !important;
+  color: #7c91b3 !important;
+}
+.input-panel {
+  margin: 18px 18px 0;
+  border-color: #37596c;
+  background: #14212a;
+}
+.input-clear {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  background: none;
+  border: 0;
+  color: #a1b5c5;
+  font-size: 10px;
+}
+.input-history {
+  padding: 6px 13px;
+  max-height: 136px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.input-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  min-width: 0;
+  border-bottom: 1px solid #30415180;
+}
+.input-entry:last-child {
+  border: 0;
+}
+.input-index {
+  color: #617c90;
+  font: 9px var(--mono);
+}
+.input-question {
+  color: #cad7df;
+  font-size: 11px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.input-answer {
+  padding: 4px 9px;
+  color: #b2e0ee;
+  border: 1px solid #4b697d;
+  border-radius: 4px;
+  min-width: 40px;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.input-empty {
+  color: #8da9bb;
+  font-size: 11px;
+  padding: 8px 0;
+}
+.program-input-form {
+  padding: 10px 14px 15px;
+  border-top: 1px solid #304453;
+}
+.program-input-form label {
+  display: flex;
+  justify-content: space-between;
+  color: #d5e6ee;
+  font-size: 11px;
+  margin-bottom: 8px;
+}
+.program-input-form label span {
+  color: #7996a9;
+  font-size: 10px;
+}
+.input-form-controls {
+  display: flex;
+  gap: 8px;
+}
+.input-form-controls input {
+  flex: 1;
+  min-width: 0;
+  background: #101922;
+  border: 1px solid #54768c;
+  border-radius: 5px;
+  padding: 9px 12px;
+  font: 12px var(--mono);
+  color: #e1eff9;
+}
+.input-form-controls input:focus-visible {
+  outline: 2px solid #8ccae1;
+  outline-offset: 2px;
+}
+.input-send {
+  background: #83bfd1;
+  color: #0d222b;
+  border-color: #98d1e2;
+  font-size: 11px;
+}
+.input-cancel {
+  background: transparent;
+  color: #a4b7c5;
+  font-size: 11px;
+}
+.input-footnote {
+  margin: 0;
+  padding: 2px 14px 10px;
+  color: #7893a6;
+  font-size: 10px;
+}
+@media (max-width: 600px) {
+  .input-panel {
+    margin-inline: 12px;
+  }
+  .input-answer {
+    max-width: 75px;
+  }
+  .program-input-form label span {
+    display: none;
+  }
+  .input-cancel {
+    padding-inline: 8px;
+  }
+  .input-history {
+    max-height: 155px;
+  }
+}
+[data-focus-path="true"]
+  .input-panel:not(.journey-source-panel):not(.journey-target-panel) {
+  opacity: 0.25;
+}
+.input-panel {
+  transition: opacity 0.22s;
+}
+.execution-canvas .input-panel {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.execution-canvas .input-history {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+/* The card already dims with the rest of the canvas. */
+[data-focus-path="true"]
+  .execution-canvas
+  .input-panel:not(.journey-source-panel):not(.journey-target-panel) {
+  opacity: 1;
+}
