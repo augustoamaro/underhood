@@ -1,0 +1,110 @@
+import {
+  isFunctionValue,
+  type ExecutionEvent,
+  type Source,
+  type TraceStep,
+  type Value,
+} from "./events";
+
+/** Enough to tell a story; a loop's full history would tell none. */
+const MAX_STEPS = 24;
+
+const same = (a: Value, b: Value) =>
+  isFunctionValue(a) && isFunctionValue(b) ? a.id === b.id : Object.is(a, b);
+
+const writes = (event: ExecutionEvent, variableId: string) =>
+  ((event.type === "declare" || event.type === "assign") &&
+    event.variableId === variableId) ||
+  (event.type === "function-enter" &&
+    event.params.some((p) => p.variableId === variableId));
+
+/**
+ * The steps that produced a variable's current value, latest first: the write,
+ * the computation behind it, the values that computation read, and so on back
+ * to a literal in the code or an answer typed by the learner. Every value in a
+ * trace already records where it came from; this only follows those records.
+ */
+export function explainValue(
+  steps: TraceStep[],
+  index: number,
+  variableId: string,
+): number[] {
+  const chain: number[] = [];
+  const visit = (at: number) => {
+    if (chain.length >= MAX_STEPS || chain.includes(at)) return false;
+    chain.push(at);
+    return true;
+  };
+  const lastWrite = (before: number, id: string) => {
+    for (let i = before; i >= 0; i--) if (writes(steps[i].event, id)) return i;
+    return -1;
+  };
+  const fromSource = (source: Source, value: Value, before: number): void => {
+    if (source.kind === "memory") {
+      const read = findBack(
+        before,
+        (e) => e.type === "read" && e.variableId === source.id,
+      );
+      if (read >= 0) visit(read);
+      return fromVariable(source.id, read >= 0 ? read : before);
+    }
+    if (source.kind === "evaluation") {
+      const at = findBack(
+        before,
+        (e) =>
+          (e.type === "evaluate" || e.type === "interpolate") &&
+          same(e.value, value),
+      );
+      if (at < 0 || !visit(at)) return;
+      const event = steps[at].event;
+      if (event.type === "evaluate" || event.type === "interpolate")
+        for (const operand of event.operands)
+          fromSource(operand.source, operand.value, at - 1);
+      return;
+    }
+    if (source.kind === "return") {
+      const at = findBack(
+        before,
+        (e) => e.type === "return" && same(e.value, value),
+      );
+      if (at < 0 || !visit(at)) return;
+      const event = steps[at].event;
+      if (event.type === "return")
+        fromSource(event.source, event.value, at - 1);
+      return;
+    }
+    if (source.kind === "input") {
+      const at = findBack(
+        before,
+        (e) => e.type === "input-response" && e.requestId === source.id,
+      );
+      if (at >= 0) visit(at);
+    }
+    // "code": a literal. The step that used it already names the line.
+  };
+  const findBack = (before: number, test: (e: ExecutionEvent) => boolean) => {
+    for (let i = before; i >= 0; i--) if (test(steps[i].event)) return i;
+    return -1;
+  };
+  const fromVariable = (id: string, before: number): void => {
+    const at = lastWrite(before, id);
+    if (at < 0 || !visit(at)) return;
+    const event = steps[at].event;
+    if (event.type === "declare") fromSource(event.source, event.value, at - 1);
+    else if (event.type === "assign") {
+      // ++ and -- read the old value themselves; their source is that read.
+      fromSource(
+        event.source,
+        event.operator.length === 2 && "+-".includes(event.operator[0])
+          ? event.previousValue
+          : event.value,
+        at - 1,
+      );
+    } else if (event.type === "function-enter") {
+      const param = event.params.find((p) => p.variableId === id)!;
+      fromSource(param.source, param.value, at - 1);
+    }
+  };
+  fromVariable(variableId, index);
+  return chain;
+}

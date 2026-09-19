@@ -264,3 +264,13 @@
 .closure-context[data-linked="true"] {
   border-style: solid;
 }
+
+/* A stored value answers "where did you come from?" when asked. */
+.execution-canvas .value-chip[role="button"] {
+  cursor: help;
+}
+.execution-canvas .value-chip[role="button"]:hover,
+.execution-canvas .value-chip[role="button"]:focus-visible {
+  outline: 1px solid var(--blue);
+  outline-offset: 2px;
+}

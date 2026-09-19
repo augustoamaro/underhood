@@ -14,10 +14,12 @@ export function MemoryPanel({
   state,
   event,
   speed,
+  onExplain,
 }: {
   state: RuntimeState;
   event?: ExecutionEvent;
   speed: number;
+  onExplain: (variableId: string) => void;
 }) {
   const [linked, setLinked] = useState<string>();
   const reduced = useReducedMotion();
@@ -168,6 +170,13 @@ export function MemoryPanel({
                           <motion.div
                             className={`value-chip value-${variable.kind === "function" ? "function" : valueType(variable.value)} ${!arrived ? "value-awaiting" : ""}`}
                             data-anchor={`memory-${variable.id}`}
+                            role="button"
+                            tabIndex={0}
+                            title="Where did this value come from?"
+                            onClick={() => onExplain(variable.id)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") onExplain(variable.id);
+                            }}
                             animate={
                               changed && arrived && !reduced
                                 ? { scale: [1, 1, 1.12, 1] }

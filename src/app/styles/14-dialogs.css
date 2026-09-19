@@ -226,3 +226,51 @@
   background: #07080b33;
   backdrop-filter: none;
 }
+
+/* Why this value: the chain of steps behind it. */
+.explain-dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+}
+.explain-dialog h2 code {
+  font: 14px var(--mono);
+  color: #cfe0fb;
+}
+.explain-lead {
+  margin: 6px 0 12px;
+}
+.explain-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.explain-steps button {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  border-top: 1px solid #262a35;
+  border-left: 2px solid currentColor;
+  text-align: left;
+  cursor: pointer;
+}
+.explain-steps button:hover {
+  background: #232631;
+}
+.explain-step,
+.explain-line {
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+.explain-what {
+  font-size: 12px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

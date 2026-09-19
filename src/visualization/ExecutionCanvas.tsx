@@ -46,6 +46,8 @@ type Props = {
   focus: boolean;
   /** Source editor, rendered as a canvas card so it pans and zooms too. */
   codePanel: ReactNode;
+  /** Ask where a variable's value came from. */
+  onExplain: (variableId: string) => void;
   /** Present only for programs that call prompt(). */
   inputPanel?: ReactNode;
   awaitingInput: boolean;
@@ -132,7 +134,12 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
       ) : data.area === "input" ? (
         p.inputPanel
       ) : data.area === "memory" ? (
-        <MemoryPanel state={p.state} event={p.event} speed={p.speed} />
+        <MemoryPanel
+          state={p.state}
+          event={p.event}
+          speed={p.speed}
+          onExplain={p.onExplain}
+        />
       ) : data.area === "evaluation" ? (
         <ExecutionFlow
           event={p.event}

@@ -23,6 +23,8 @@ import { CurrentStep } from "./components/CurrentStep";
 import { HelpDialog } from "./components/HelpDialog";
 import { PromptDialog } from "./components/PromptDialog";
 import { PredictDialog } from "./components/PredictDialog";
+import { ExplainDialog } from "./components/ExplainDialog";
+import { explainValue } from "./trace/explain";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { CodePanel } from "./visualization/CodePanel";
 import { MovingValue } from "./visualization/MovingValue";
@@ -44,6 +46,7 @@ export default function App() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [predicting, setPredicting] = useState(false);
+  const [explaining, setExplaining] = useState<string>();
   const [shared, setShared] = useState<"copied" | "in-address-bar">();
   const [breakpoints, setBreakpoints] = useState<ReadonlySet<number>>(
     new Set(),
@@ -332,6 +335,10 @@ export default function App() {
               speed={speed}
               focus={focusPath && !editing}
               editing={editing}
+              onExplain={(id) => {
+                setPlaying(false);
+                setExplaining(id);
+              }}
               awaitingInput={!!pendingInput}
               inputPanel={
                 hasInput ? (
@@ -408,6 +415,17 @@ export default function App() {
           <ShortcutsDialog
             open={shortcutsOpen}
             onClose={() => setShortcutsOpen(false)}
+          />
+          <ExplainDialog
+            subject={state.contexts
+              .flatMap((c) => c.variables)
+              .find((v) => v.id === explaining)}
+            steps={trace.steps}
+            chain={
+              explaining ? explainValue(trace.steps, index, explaining) : []
+            }
+            onSeek={seek}
+            onClose={() => setExplaining(undefined)}
           />
           <PredictDialog
             prediction={
