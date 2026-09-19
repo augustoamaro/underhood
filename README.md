@@ -109,12 +109,12 @@ The expression lab retains intermediate results and captured values in labeled s
 - Text and numbers, as computations in the Expression lab: `s.length`, `s[i]`; `toUpperCase`, `toLowerCase`, `trim`, `includes`, `startsWith`, `endsWith`, `indexOf`, `charAt`, `slice`, `replace` (text for text, no patterns), `repeat`, `padStart`, `padEnd`, and `split`, whose result is an array in the heap; `toFixed` and `toString` on numbers; `lastIndexOf`, `at` and `localeCompare` on text. Every name is listed by hand in `src/interpreter/primitives.ts`; anything else is refused by name
 - `Math.floor`, `ceil`, `round`, `trunc`, `abs`, `sqrt`, `pow`, `max`, `min`, and `Math.PI` / `Math.E`; `Number.isInteger`, `isNaN`, `isFinite`, `parseInt`, `parseFloat`, `MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`, `EPSILON`; `Math.random()` is seeded by the program's text, so the same code always draws the same numbers and a regenerated trace keeps its prefix
 - Objects with behaviour: methods, `this` (bound by how the function is called; an arrow function uses the `this` of the place it was created), shorthand properties and computed keys
-- Destructuring of objects and arrays (defaults, renames, holes, rest) in declarations, parameters and assignments, so `[xs[0], xs[1]] = [xs[1], xs[0]]` swaps; spread into arrays, objects and calls; rest parameters
+- Destructuring of objects and arrays (defaults, renames, holes, rest) in declarations, parameters and assignments, so `[xs[0], xs[1]] = [xs[1], xs[0]]` swaps; spread into arrays, objects and calls, text included (`[..."abc"]`); rest parameters
 - Template strings, escaped text and ordered `${…}` interpolation
 - Whitelisted `Number()`, `String()`, `Boolean()`, `parseInt()`, `parseFloat()` and `isNaN()` conversions, and modeled `prompt(message, defaultValue)` input (string response or `null` cancellation)
 - Arithmetic `+ - * / % **`, comparisons `< <= > >=`, equality `=== !== == !=`
 - Logical short-circuit operators `&& || ??`; unary `! + - typeof void`
-- Assignment `= += -= *= /= %=` and prefix/postfix `++ --`
+- Assignment `= += -= *= /= %= **=`, and `??= ||= &&=`, which store only when the value already there asks for it and do not even work out the right side otherwise; prefix/postfix `++ --`
 - Blocks, `if / else`, `while`, `do…while`, and `for`
 - `break` and `continue` (without labels), and the conditional operator `test ? a : b`
 - `switch` with strict comparison of each `case`, fall-through, `default`, and `break`

@@ -74,6 +74,10 @@ function jsOrder(entries: [string, Value][]): [string, Value][] {
   numbered.sort((a, b) => Number(a[0]) - Number(b[0]));
   return [...numbered, ...entries.filter(([key]) => !isIndex(key))];
 }
+/** `+=` computes with `+`; `??=` decides with `??`. */
+const operatorOf = (assignment: string) => assignment.slice(0, -1);
+const logical = (assignment: string) =>
+  ["??=", "||=", "&&="].includes(assignment);
 /** The same value, as a box sees it: references and functions by identity. */
 const sameValue = (a: Value, b: Value) =>
   (isReference(a) && isReference(b)) ||
@@ -769,6 +773,17 @@ export class Interpreter {
     return box?.className && box.entries.has("message")
       ? `${box.className}: ${this.toText(box.entries.get("message"))}`
       : formatValue(value, this.heapSnapshot());
+  }
+  /**
+   * Does `x ??= …` have to work out its right side at all? `??=` stores only
+   * over null or undefined, `||=` only over a false-ish value, `&&=` only
+   * over a true-ish one; the others always do.
+   */
+  private needsRight(assignment: string, current: Value) {
+    if (assignment === "??=") return current === null || current === undefined;
+    if (assignment === "||=") return !current;
+    if (assignment === "&&=") return !!current;
+    return true;
   }
   /** The `this` of the function running now, looked up like a name. */
   private currentThis(): Value {
@@ -2192,6 +2207,13 @@ export class Interpreter {
   /** `...xs` stands for every entry of xs, each still knowing where it lives. */
   private spread(node: t.SpreadElement, into: "array" | "object") {
     const from = this.evaluate(node.argument);
+    // Text spreads into its characters, as in JavaScript.
+    if (typeof from.value === "string")
+      return [...from.value].map((character, i) => ({
+        key: String(i),
+        value: character as Value,
+        source: from.source,
+      }));
     const object = isReference(from.value)
       ? this.heap.get(from.value.id)
       : undefined;
@@ -2840,10 +2862,24 @@ export class Interpreter {
       const old =
         node.operator === "=" ? undefined : this.getProperty(node.left);
       const { object, key } = this.place(node.left, "setting");
+      // `o.v ||= x` only stores when the value it has asks for it, and only
+      // then does it work out the right side at all.
+      if (old && !this.needsRight(node.operator, old.value))
+        return {
+          value: old.value,
+          source: { kind: "heap", id: object.id, key },
+        };
       let result = this.evaluate(node.right);
+      if (old && logical(node.operator)) {
+        this.setProperty(object, key, result, node);
+        return {
+          value: result.value,
+          source: { kind: "heap", id: object.id, key },
+        };
+      }
       if (old) {
         const value = binaryOperation(
-          node.operator[0],
+          operatorOf(node.operator),
           old.value,
           result.value,
         );
@@ -2852,7 +2888,7 @@ export class Interpreter {
             type: "evaluate",
             line,
             expression: this.text(node),
-            resolved: `${formatValue(old.value)} ${node.operator[0]} ${formatValue(result.value)}`,
+            resolved: `${formatValue(old.value)} ${operatorOf(node.operator)} ${formatValue(result.value)}`,
             value,
             operands: [
               { ...old, label: this.text(node.left) },
@@ -2872,19 +2908,31 @@ export class Interpreter {
     if (t.isAssignmentExpression(node)) {
       if (!t.isIdentifier(node.left)) unsupported(node);
       const old = node.operator === "=" ? undefined : this.read(node.left);
+      if (old && !this.needsRight(node.operator, old.value))
+        return {
+          value: old.value,
+          source: {
+            kind: "memory",
+            id: this.environment.resolve(node.left.name, line).id,
+          },
+        };
       this.nameHint = t.isFunction(node.right) ? node.left.name : undefined;
       const result = this.evaluate(node.right);
       const value =
-        node.operator === "="
+        node.operator === "=" || logical(node.operator)
           ? result.value
-          : binaryOperation(node.operator[0], old?.value, result.value);
-      if (old) {
+          : binaryOperation(
+              operatorOf(node.operator),
+              old?.value,
+              result.value,
+            );
+      if (old && !logical(node.operator)) {
         this.emit(
           {
             type: "evaluate",
             line,
             expression: this.text(node),
-            resolved: `${formatValue(old.value)} ${node.operator[0]} ${formatValue(result.value)}`,
+            resolved: `${formatValue(old.value)} ${operatorOf(node.operator)} ${formatValue(result.value)}`,
             value,
             operands: [
               { ...old, label: this.text(node.left) },

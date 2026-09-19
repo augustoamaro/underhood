@@ -207,9 +207,20 @@ export function parseCode(code: string): t.File {
     if (
       t.isAssignmentExpression(node) &&
       (!place(node.left) ||
-        !["=", "+=", "-=", "*=", "/=", "%="].includes(node.operator))
+        ![
+          "=",
+          "+=",
+          "-=",
+          "*=",
+          "/=",
+          "%=",
+          "**=",
+          "??=",
+          "||=",
+          "&&=",
+        ].includes(node.operator))
     )
-      unsupported(node);
+      unsupported(node, node.operator);
     if (t.isUpdateExpression(node) && !place(node.argument)) unsupported(node);
     if (t.isArrayExpression(node) && node.elements.some((e) => !e))
       unsupported(node, "arrays with holes");
