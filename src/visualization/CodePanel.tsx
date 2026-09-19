@@ -11,7 +11,9 @@ import {
 import type { TraceStep } from "../trace/events";
 import { useJourney } from "../animation/useJourney";
 
-function highlight(line: string): ReactNode[] {
+// `from` is where this piece starts in its line: a line rewritten with values
+// is highlighted piece by piece, and the keys must stay unique across pieces.
+function highlight(line: string, from = 0): ReactNode[] {
   const pattern =
     /(\/\/.*$|`(?:[^`\\]|\\.)*`|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:let|const|var|function|return|if|else|while|for|do|break|continue|switch|case|default|try|catch|finally|throw|true|false|null|undefined|number|string|boolean)\b|\b\d+(?:\.\d+)?\b|\bconsole\b|\b[a-zA-Z_$][\w$]*(?=\s*\()|[+\-*/<>=!]+)/g;
   const parts: ReactNode[] = [];
@@ -38,7 +40,7 @@ function highlight(line: string): ReactNode[] {
                   ? "syntax-function"
                   : "syntax-operator";
     parts.push(
-      <span key={index} className={className}>
+      <span key={from + index} className={className}>
         {value}
       </span>,
     );
@@ -68,7 +70,7 @@ function FocusedLine({
     let at = from;
     for (const s of substitutions) {
       if (s.start < from || s.end > to) continue;
-      parts.push(...highlight(line.slice(at, s.start)));
+      parts.push(...highlight(line.slice(at, s.start), at));
       parts.push(
         <mark
           key={`s${s.start}`}
@@ -80,7 +82,7 @@ function FocusedLine({
       );
       at = s.end;
     }
-    return [...parts, ...highlight(line.slice(at, to))];
+    return [...parts, ...highlight(line.slice(at, to), at)];
   };
   if (!focus) return <>{range(0, line.length)}</>;
   return (
