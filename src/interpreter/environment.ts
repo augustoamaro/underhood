@@ -6,6 +6,7 @@ import type {
   VariableSnapshot,
 } from "../trace/events";
 import { InterpreterError } from "../parser/parseCode";
+import { knownGlobals } from "./primitives";
 
 export type Binding = VariableSnapshot & { initialized: boolean };
 export class Environment {
@@ -60,8 +61,11 @@ export class Environment {
       return own;
     }
     if (this.parent) return this.parent.resolve(name, line);
+    // Telling a learner to declare Math or JSON would be wrong advice.
     throw new InterpreterError(
-      `'${name}' is not defined. Declare it before using it.`,
+      knownGlobals.has(name)
+        ? `${name} is not available in the visualizer yet.`
+        : `'${name}' is not defined. Declare it before using it.`,
       line,
     );
   }

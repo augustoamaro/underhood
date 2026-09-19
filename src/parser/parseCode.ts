@@ -227,7 +227,13 @@ export function parseCode(code: string): t.File {
   // A call must name something the program itself declares. Nothing from the
   // host is reachable anyway, but a typo or a browser API deserves a clear
   // message up front, even inside a branch that never runs.
-  const declared = new Set<string>(["Number", "prompt"]);
+  const declared = new Set<string>([
+    "Number",
+    "String",
+    "parseInt",
+    "parseFloat",
+    "prompt",
+  ]);
   const callable = new Set([
     "Identifier",
     "CallExpression",

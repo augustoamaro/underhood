@@ -143,7 +143,7 @@ describe("the heap: values that live outside their variable", () => {
   it("has no host to reach: a name resolves in the program's own scopes or not at all", () => {
     for (const name of ["window", "document", "globalThis", "process"]) {
       expect(interpret(`${name}.secret;`).error?.message).toMatch(
-        /is not defined/,
+        /is not defined|is not available in the visualizer/,
       );
       // As in JavaScript, mentioning it in code that never runs is no error.
       expect(interpret(`if (false) { ${name}.secret; }`).error).toBeUndefined();

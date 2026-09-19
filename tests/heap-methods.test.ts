@@ -71,7 +71,7 @@ describe("array methods that need no callback", () => {
       /\.flatMap\(\) is not available/,
     );
     expect(
-      interpret('const s = "abc";\ns.toUpperCase();').error?.message,
+      interpret("const b = true;\nb.toUpperCase();").error?.message,
     ).toMatch(/only arrays/i);
     expect(
       interpret('const xs = [1];\nxs["push"](2);').error?.message,

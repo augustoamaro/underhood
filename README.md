@@ -98,11 +98,13 @@ The expression lab retains intermediate results and captured values in labeled s
 - `let` / `const` declarations and reassignment of mutable bindings; `var`, hoisted to its function as `undefined` and announced there
 - Numbers, strings, booleans, `null`, `undefined`, `NaN`, and `Infinity`
 - Arrays and objects, in the **Heap**: literals, `xs[i]`, `o.key`, `o["key"]`, writes to them (including `+=` and `++`), `length`, identity with `===`, and `typeof`. A variable holds a reference (`→ #1`), drawn as a permanent arrow to the object's box; copying a variable copies the arrow, not the box. Objects that nothing references any more leave the heap.
-- Array methods, none of them native: `push`, `pop`, `shift`, `unshift`, `includes`, `indexOf`, `join`, `slice`, `concat`, and with a function `forEach`, `map`, `filter`, `reduce`, `find`, `some`, `every`. Each is modelled against the heap and leaves the reads and writes it costs; each callback is an ordinary call, a frame on the stack per entry. Also `Object.keys`, `Object.values`, `Array.isArray`, and `for…of` over arrays
+- Array methods, none of them native: `push`, `pop`, `shift`, `unshift`, `includes`, `indexOf`, `join`, `slice`, `concat`, and with a function `forEach`, `map`, `filter`, `reduce`, `find`, `some`, `every`. Each is modelled against the heap and leaves the reads and writes it costs; each callback is an ordinary call, a frame on the stack per entry. Also `Object.keys`, `Object.values`, `Array.isArray`, and `for…of` over arrays and text
+- Text and numbers, as computations in the Expression lab: `s.length`, `s[i]`; `toUpperCase`, `toLowerCase`, `trim`, `includes`, `startsWith`, `endsWith`, `indexOf`, `charAt`, `slice`, `replace` (text for text, no patterns), `repeat`, `padStart`, `padEnd`, and `split`, whose result is an array in the heap; `toFixed` and `toString` on numbers. Every name is listed by hand in `src/interpreter/primitives.ts`; anything else is refused by name
+- `Math.floor`, `ceil`, `round`, `trunc`, `abs`, `sqrt`, `pow`, `max`, `min`, and `Math.PI` / `Math.E`; `Math.random()` is seeded by the program's text, so the same code always draws the same numbers and a regenerated trace keeps its prefix
 - Objects with behaviour: methods, `this` (bound by how the function is called; an arrow function uses the `this` of the place it was created), shorthand properties and computed keys
 - Destructuring of objects and arrays (defaults, renames, holes, rest) in declarations, parameters and assignments, so `[xs[0], xs[1]] = [xs[1], xs[0]]` swaps; spread into arrays, objects and calls; rest parameters
 - Template strings, escaped text and ordered `${…}` interpolation
-- Whitelisted `Number()` conversion and modeled `prompt(message, defaultValue)` input (string response or `null` cancellation)
+- Whitelisted `Number()`, `String()`, `parseInt()` and `parseFloat()` conversions, and modeled `prompt(message, defaultValue)` input (string response or `null` cancellation)
 - Arithmetic `+ - * / % **`, comparisons `< <= > >=`, equality `=== !== == !=`
 - Logical short-circuit operators `&& || ??`; unary `! + - typeof void`
 - Assignment `= += -= *= /= %=` and prefix/postfix `++ --`
@@ -122,9 +124,9 @@ Block scoping, lexical function lookup, function hoisting, constant enforcement,
 
 ## Boundaries
 
-The interpreter never uses `eval`, `new Function`, or native execution of the input. It cannot reach DOM, network, storage, imports, or host objects. `prompt()` is modeled inside the interpreter and input panel; it never calls `window.prompt`. `Number()` only converts supported primitive values. `console.log` writes only to the visualizer's modeled console. Validation checks unsupported constructs even inside unvisited branches.
+The interpreter never uses `eval`, `new Function`, or native execution of the input. It cannot reach DOM, network, storage, imports, or host objects. `prompt()` is modeled inside the interpreter and input panel; it never calls `window.prompt`. `Number()`, `String()`, `parseInt()`, `parseFloat()`, `Math` and the methods of text and numbers are tables of named operations on primitive values; a program cannot reach anything that is not in them, and may declare those names for itself. `console.log` writes only to the visualizer's modeled console. Validation checks unsupported constructs even inside unvisited branches.
 
-Classes, `new`, getters and setters, string methods, labels, `Error` objects, destructuring, rest and spread, promises, asynchronous code, Web APIs, imports, and the event loop are deliberately outside the MVP. Unsupported syntax receives a clear error instead of falling back to native execution.
+Classes, `new`, getters and setters, regular expressions, `JSON`, `Date`, labels, `Error` objects, promises, asynchronous code, Web APIs, imports, and the event loop are deliberately outside the MVP. Unsupported syntax receives a clear error instead of falling back to native execution.
 
 Budgets keep examples bounded: 20,000 source characters, 4,000 AST nodes, AST depth 80, 50,000 interpreter operations, 5,000 events, 40 call frames, and 4,096 characters per string value. A run that exceeds the event budget is reported as too long to show, not as an infinite loop, because the interpreter cannot tell the two apart. Output and input history are shared between consecutive snapshots until they change, which keeps long traces small. Failed programs record nothing after the failing step, show an error, and disable playback until edited. No partially successful trace is presented as a complete program.
 

@@ -1,6 +1,7 @@
 # Heap: arrays and objects
 
-Design for review. Nothing here is built yet.
+The design H1 to H4 were built from. H5 (classes) is the only step not built;
+what is still missing around it is listed in `ROADMAP.md`.
 
 ## Why
 

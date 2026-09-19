@@ -8,6 +8,15 @@ import {
 import { Environment } from "./environment";
 import { asText, binaryOperation } from "./evaluateExpression";
 import {
+  conversions,
+  drawsFor,
+  mathConstants,
+  mathFunctions,
+  models,
+  numberMethods,
+  stringMethods,
+} from "./primitives";
+import {
   formatValue,
   isFunctionValue,
   isReference,
@@ -17,6 +26,7 @@ import {
   type Evaluated,
   type EventInput,
   type Operand,
+  type Primitive,
   type RuntimeState,
   type Trace,
   type TraceStep,
@@ -98,7 +108,9 @@ export class Interpreter {
     private code: string,
     private options: InterpreterOptions = {},
   ) {}
+  private random = drawsFor("");
   run(): Trace {
+    this.random = drawsFor(this.code);
     try {
       const ast = parseCode(this.code);
       this.hoistVars(ast.program.body);
@@ -331,8 +343,11 @@ export class Interpreter {
     return { value, source: { kind: "heap", id } };
   }
   /** The object and key a member expression names, e.g. `o.inner["n"]`. */
-  private place(node: t.MemberExpression, doing: "reading" | "setting") {
-    const target = this.evaluate(node.object);
+  private place(
+    node: t.MemberExpression,
+    doing: "reading" | "setting",
+    target = this.evaluate(node.object),
+  ) {
     const key = node.computed
       ? this.toText(this.evaluate(node.property).value)
       : (node.property as t.Identifier).name;
@@ -354,8 +369,76 @@ export class Interpreter {
       );
     return { object: this.heap.get(target.value.id)!, key };
   }
+  /**
+   * `s.length`, `s[0]`, `Math.PI`: nothing in the heap is read, so these are
+   * computations, shown in the Expression lab with the text in place of `s`.
+   */
+  private primitiveProperty(
+    node: t.MemberExpression,
+  ): Evaluated | { receiver: Evaluated } {
+    const line = this.line(node);
+    const computed = (value: Value, resolved: string, operands: Operand[]) => {
+      this.emit(
+        {
+          type: "evaluate",
+          line,
+          expression: this.text(node),
+          resolved,
+          value,
+          operands,
+        },
+        node,
+      );
+      return { value, source: { kind: "evaluation" as const } };
+    };
+    if (
+      !node.computed &&
+      t.isIdentifier(node.object, { name: "Math" }) &&
+      !this.hasBinding("Math")
+    ) {
+      const name = (node.property as t.Identifier).name;
+      const constant = models(mathConstants, name);
+      if (constant === undefined)
+        return unsupported(node, `Math.${name} is not available yet`);
+      return computed(constant, `Math.${name}`, []);
+    }
+    const target = this.evaluate(node.object);
+    if (typeof target.value !== "string") return { receiver: target };
+    const key = node.computed
+      ? this.evaluate(node.property)
+      : { value: (node.property as t.Identifier).name, source: undefined };
+    const name = this.toText(key.value);
+    const index = Number(name);
+    const value =
+      name === "length"
+        ? target.value.length
+        : Number.isInteger(index) && index >= 0
+          ? target.value[index]
+          : undefined;
+    return computed(
+      value,
+      node.computed
+        ? `${formatValue(target.value)}[${formatValue(key.value)}]`
+        : `${formatValue(target.value)}.${name}`,
+      [
+        { ...target, label: this.text(node.object) },
+        ...(key.source
+          ? [
+              {
+                value: key.value,
+                source: key.source,
+                label: this.text(node.property),
+              },
+            ]
+          : []),
+      ],
+    );
+  }
   private getProperty(node: t.MemberExpression): Evaluated {
-    const { object, key } = this.place(node, "reading");
+    const primitive = this.primitiveProperty(node);
+    if (!("receiver" in primitive)) return primitive;
+    // The receiver is already evaluated; it must not run twice.
+    const { object, key } = this.place(node, "reading", primitive.receiver);
     const value =
       object.type === "array" && key === "length"
         ? object.entries.size
@@ -449,6 +532,18 @@ export class Interpreter {
       );
       return { value, source: { kind: "evaluation" } };
     };
+    if (namespace === "Math") {
+      const model =
+        name === "random" ? this.random : models(mathFunctions, name);
+      if (!model)
+        return unsupported(call, `Math.${name}() is not available yet`);
+      const args = this.evaluateArguments(call.arguments);
+      return computed(
+        model(...args.map((a) => Number(this.primitive(a.value)))),
+        args,
+        `Math.${name}(${args.map((a) => formatValue(a.value, this.heapSnapshot())).join(", ")})`,
+      );
+    }
     if (namespace === "Object" || namespace === "Array") {
       const args = this.evaluateArguments(call.arguments);
       const subject = args[0]?.value;
@@ -486,9 +581,60 @@ export class Interpreter {
     const own = object?.entries.get(name);
     if (isFunctionValue(own))
       return this.callFunction(call, own, undefined, target.value);
+    if (typeof target.value === "string" || typeof target.value === "number") {
+      const self = target.value;
+      const model =
+        typeof self === "string"
+          ? models(stringMethods, name)
+          : models(numberMethods, name);
+      if (!model)
+        return unsupported(
+          call,
+          `.${name}() is not available yet for ${typeof self === "string" ? "text" : "numbers"}`,
+        );
+      const args = this.evaluateArguments(call.arguments);
+      let result;
+      try {
+        result = (
+          model as (self: Primitive, args: Primitive[]) => Primitive | string[]
+        )(
+          self,
+          args.map((a) => this.primitive(a.value)),
+        );
+      } catch (error) {
+        // toFixed(200), repeat(-1): JavaScript's own complaint, on this line.
+        throw new InterpreterError((error as Error).message, line);
+      }
+      const shown = `${formatValue(self)}.${name}(${args.map((a) => formatValue(a.value, this.heapSnapshot())).join(", ")})`;
+      const operands = [
+        { ...target, label: this.text(callee.object) },
+        ...args.map((a, i) => ({ ...a, label: this.text(call.arguments[i]) })),
+      ];
+      if (Array.isArray(result)) {
+        result.forEach((part) => this.checkValue(part, line));
+        return this.allocate(
+          "array",
+          result.map((v, i): [string, Value] => [String(i), v]),
+          call,
+        );
+      }
+      this.checkValue(result, line);
+      this.emit(
+        {
+          type: "evaluate",
+          line,
+          expression: this.text(call),
+          resolved: shown,
+          value: result,
+          operands,
+        },
+        call,
+      );
+      return { value: result, source: { kind: "evaluation" } };
+    }
     if (!object || object.type !== "array")
       throw new InterpreterError(
-        `Only arrays have methods in the visualizer, so far; ${this.text(callee.object)} is ${formatValue(target.value, this.heapSnapshot())}.`,
+        `Only arrays, text and numbers have methods in the visualizer, so far; ${this.text(callee.object)} is ${formatValue(target.value, this.heapSnapshot())}.`,
         line,
       );
     const args = this.evaluateArguments(call.arguments);
@@ -808,6 +954,12 @@ export class Interpreter {
     return uses;
   }
   /** String conversion, which for objects needs the heap. */
+  /** What a native operation sees: an array or a function arrives as text. */
+  private primitive(value: Value): Primitive {
+    return isReference(value) || isFunctionValue(value)
+      ? this.toText(value)
+      : value;
+  }
   private toText(value: Value): string {
     if (!isReference(value)) return asText(value);
     const object = this.heap.get(value.id)!;
@@ -1266,7 +1418,10 @@ export class Interpreter {
         return { value: undefined, source: { kind: "code", line } };
       }
       if (t.isIdentifier(node.callee) && !this.hasBinding(node.callee.name)) {
-        if (node.callee.name === "Number" || node.callee.name === "prompt")
+        if (
+          node.callee.name === "prompt" ||
+          models(conversions, node.callee.name)
+        )
           return this.callBuiltin(node, node.callee.name);
       }
       // A declared function is called by name, as before; anything else is an
@@ -1292,24 +1447,23 @@ export class Interpreter {
     resolved: string;
     operands: Operand[];
   };
-  private callBuiltin(
-    call: t.CallExpression,
-    name: "Number" | "prompt",
-  ): Evaluated {
+  private callBuiltin(call: t.CallExpression, name: string): Evaluated {
     const line = this.line(call);
     const args = this.evaluateArguments(call.arguments);
-    if (name === "Number") {
-      const value = args.length ? Number(args[0].value) : 0;
+    const convert = models(conversions, name);
+    if (convert) {
+      const value = convert(args.map((a) => this.primitive(a.value)));
       this.emit(
         {
           type: "evaluate",
           line,
           expression: this.text(call),
-          resolved: `Number(${args.length ? formatValue(args[0].value) : ""})`,
+          resolved: `${name}(${args.map((a) => formatValue(a.value, this.heapSnapshot())).join(", ")})`,
           value,
-          operands: args.length
-            ? [{ ...args[0], label: this.text(call.arguments[0]) }]
-            : [],
+          operands: args.map((a, i) => ({
+            ...a,
+            label: this.text(call.arguments[i]),
+          })),
         },
         call,
       );
@@ -1775,9 +1929,13 @@ export class Interpreter {
       const object = isReference(iterable.value)
         ? this.heap.get(iterable.value.id)
         : undefined;
-      if (!object || object.type !== "array")
+      // Text is walked character by character; there is no box to read from,
+      // so each one arrives as a value of its own.
+      const characters =
+        typeof iterable.value === "string" ? [...iterable.value] : undefined;
+      if (!characters && (!object || object.type !== "array"))
         throw new InterpreterError(
-          "for…of can only go through arrays in the visualizer, so far.",
+          "for…of can only go through arrays and text in the visualizer, so far.",
           line,
         );
       const declaration = node.left as t.VariableDeclaration;
@@ -1789,7 +1947,11 @@ export class Interpreter {
       try {
         // The length is looked at again every time: entries added on the way
         // are visited too, as in JavaScript.
-        for (let i = 0; i < object.entries.size && !broke; i++) {
+        for (
+          let i = 0;
+          i < (characters?.length ?? object!.entries.size) && !broke;
+          i++
+        ) {
           this.tick(node);
           const previous = this.environment;
           const scope = new Environment(
@@ -1802,11 +1964,18 @@ export class Interpreter {
           this.environments.push(scope);
           try {
             const key = String(i);
-            const value = object.entries.get(key);
-            this.emit(
-              { type: "property-read", line, objectId: object.id, key, value },
-              node.right,
-            );
+            const value = characters ? characters[i] : object!.entries.get(key);
+            if (object)
+              this.emit(
+                {
+                  type: "property-read",
+                  line,
+                  objectId: object.id,
+                  key,
+                  value,
+                },
+                node.right,
+              );
             const binding = scope.initialize(name, value, kind, line);
             this.emit(
               {
@@ -1816,7 +1985,9 @@ export class Interpreter {
                 value,
                 kind,
                 variableId: binding.id,
-                source: { kind: "heap", id: object.id, key },
+                source: object
+                  ? { kind: "heap", id: object.id, key }
+                  : iterable.source,
               },
               target,
             );

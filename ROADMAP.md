@@ -1,14 +1,16 @@
 # Roadmap
 
 What the visualizer teaches today, and the steps that would raise the ceiling.
-Decided together on 2026-09-19; nothing below is started.
+Decided together on 2026-09-19. Step 1 is done up to H4 and step 2 is done; the
+rest is not started.
 
 ## Today
 
 The imperative core, functions as values, and the heap (arrays and objects,
 their methods, `this`, destructuring, spread): variables and scope (`var`
 included), decisions and `switch`, loops, recursion, closures, callbacks,
-`throw` / `try` / `catch` / `finally`. No data structures, no asynchrony.
+`throw` / `try` / `catch` / `finally`, the everyday methods of text and numbers,
+`Math`, and conversions. No classes, no asynchrony.
 
 ## Next steps, in the order that makes sense
 
@@ -33,7 +35,38 @@ Heap card and its arrows, array methods with and without callbacks, `for…of`,
 methods and `this`, destructuring, spread and rest. **Classes (H5: `class`, `constructor`, `new`, methods, `extends`)
 were left out on purpose**, to be decided once H4 is in use.
 
-### 2. Asynchrony (large, independent of the heap)
+### 2. Text and numbers that answer questions (done)
+
+Found by running forty everyday beginner snippets through the interpreter on
+2026-09-19: twenty-three were refused, and most of those were not about the
+heap at all: a string or a number had no properties and no methods.
+
+Built the same day: `s.length`, `s[0]`, `for…of` over text, fourteen string
+methods, `toFixed` / `toString`, ten `Math` functions with `PI` and `E`,
+`parseInt`, `parseFloat`, `String()`. None of it needed a card: each is a
+computation, shown in the Expression lab like `Number(x)`. A name the
+visualizer lacks (`JSON`, `Date`, `document`) now answers "not available in
+the visualizer yet" instead of "declare it before using it".
+
+Left for later: `split` shows only the array being created, not the
+`"a,b".split(",")` computation that led to it (the same is true of `slice` and
+`concat` on arrays); regular expressions.
+
+`Math.random()` is seeded by the program's text: the same code always draws the
+same numbers, so answering a `prompt()` or opening a shared link never rewrites
+what already happened. Editing the code draws new ones.
+
+### 3. The rest of the heap's vocabulary (small pieces, any order)
+
+- Arrays: `sort`, `reverse`, `splice`, `findIndex`, `at`; writing `xs.length`.
+- Objects: `Object.entries`, `for…in`, `delete`, the `in` operator, optional
+  chaining (`o?.a`).
+- Calling a function kept in an array, `fs[0]()`. `o.f()` already works.
+- `JSON.stringify` / `JSON.parse`.
+- `new Error("x")` and `e.message`: only primitives can be thrown today. This
+  one waits for `new`, which arrives with classes (H5).
+
+### 4. Asynchrony (large, independent of the heap)
 
 `setTimeout`, promises, `async` / `await`, the event loop. Needs a task queue,
 a microtask queue, a notion of time, and cards for them. The linear trace still
@@ -49,3 +82,5 @@ Modules, the DOM, `fetch`, generators, real TypeScript type checking.
   a pinch. Idea: follow the active cards automatically.
 - An anonymous function returned from a call shows as `ƒ anonymous()`, as in
   JavaScript, where it has no name either.
+- Hovering a heap box lights the arrows that arrive at it, not the ones that
+  leave it for another box. The design says "the arrows that touch it".
