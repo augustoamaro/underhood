@@ -395,9 +395,80 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           "Call stack",
         ],
       };
+    case "hook-state":
+      return {
+        title: event.first
+          ? `useState #${event.index + 1}: first render, so it starts at ${f(event.value)}.`
+          : `useState #${event.index + 1}: this render, it is ${f(event.value)}.`,
+        detail: event.first
+          ? "React keeps this value for the component, outside the function. The argument is only used this first time."
+          : "The function ran again from the top, but the state did not start over: React hands back what it kept, by the order of the useState calls.",
+        label: "Read state",
+        tone: "blue",
+        route: ["React", "Component"],
+      };
+    case "state-queue":
+      return {
+        title: `Ask React for a new render of ${event.name}, with ${f(event.value)}.`,
+        detail:
+          "Setting state does not change the variable: this render's value stays what it is. React notes the request, and renders the component again once this handler is done.",
+        label: "Queue state",
+        tone: "amber",
+        route: ["Handler", "React"],
+      };
+    case "interaction":
+      return {
+        title: `You clicked <${event.tag}>: run its onClick.`,
+        detail:
+          "The page called back into the program. The function that runs is the one the last render put there, and it still sees that render's values.",
+        label: "Click",
+        tone: "rose",
+        route: ["Browser", "Code"],
+      };
+    case "wait-interaction":
+      return {
+        title: "Nothing left to do. The page waits for you.",
+        detail:
+          "Click something in the Browser card. Your click is recorded, so Previous and Replay will repeat it.",
+        label: "Wait for a click",
+        tone: "green",
+        route: ["Browser", "You"],
+      };
+    case "dom-text":
+      return {
+        title: `Commit: the text ${JSON.stringify(event.previous)} becomes ${JSON.stringify(event.text)}.`,
+        detail:
+          "React compared the new description with the last one. Everything else matched, so this text is the only thing it touches on the page.",
+        label: "Update text",
+        tone: "green",
+        route: ["Components", "Browser"],
+      };
+    case "dom-attribute":
+      return {
+        title: `Commit: set ${event.name} to ${JSON.stringify(event.value)}.`,
+        detail:
+          "The node stays; only this attribute differs from the last render.",
+        label: "Update attribute",
+        tone: "green",
+        route: ["Components", "Browser"],
+      };
+    case "dom-remove":
+      return {
+        title: `Commit: remove <${event.tag}> from the browser.`,
+        detail:
+          "The new description has nothing in this place, so the node leaves the page.",
+        label: "Remove node",
+        tone: "rose",
+        route: ["Browser", "Gone"],
+      };
     case "render":
       return {
-        title: `Render ${event.name}: call it like any function.`,
+        title:
+          event.reason === "mount"
+            ? `Render ${event.name}: call it like any function.`
+            : event.reason === "state"
+              ? `Render ${event.name} again: its state changed.`
+              : `Render ${event.name} again: its parent rendered.`,
         detail:
           "A component is a function. React calls it with its props and keeps what it returns: a description of what should be on the page. Nothing is on the page yet.",
         label: "Render component",

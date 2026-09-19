@@ -323,7 +323,7 @@ export function parseCode(code: string, mode: "js" | "react" = "js"): t.File {
     "prompt",
     "setTimeout",
     "clearTimeout",
-    ...(mode === "react" ? ["render", "createRoot"] : []),
+    ...(mode === "react" ? ["render", "createRoot", "useState"] : []),
   ]);
   const callable = new Set([
     "Super",

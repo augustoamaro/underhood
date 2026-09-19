@@ -64,11 +64,28 @@ type ElementRecord = {
   children: (ElementValue | string | number)[];
   node: t.Node;
 };
-/** The description once every component in it has run. */
+/** The description once every component in it has run. `from` is what stood
+    in the same place last render, when it can be kept. */
 type Rendered =
-  | { kind: "text"; text: string }
-  | { kind: "host"; record: ElementRecord; children: Rendered[] }
-  | { kind: "component"; children: Rendered[] };
+  | { kind: "text"; text: string; dom?: DomNode; from?: Rendered }
+  | {
+      kind: "host";
+      record: ElementRecord;
+      children: Rendered[];
+      dom?: DomNode;
+      from?: Rendered;
+    }
+  | { kind: "component"; instance: Instance; children: Rendered[] };
+/** A mounted component: what React keeps for it between renders. */
+type Instance = {
+  node: TreeNode;
+  record: ElementRecord;
+  fn: FunctionValue;
+  hooks: { value: Value; pending: Value[] }[];
+  cursor: number;
+  dirty: boolean;
+  rendered: Rendered[];
+};
 /** What may appear on the simulated page; everything else is refused by name. */
 const TAGS = new Set(
   "div span p h1 h2 h3 ul ol li button input label strong em section".split(
@@ -264,6 +281,15 @@ export class Interpreter {
   private reactTree: TreeNode[] = [];
   private reactDom: DomNode[] = [];
   private reactCopy?: RuntimeState["react"];
+  private rootRendered: Rendered[] = [];
+  private instances: Instance[] = [];
+  private rendering?: Instance;
+  // What last render's description no longer has: it leaves the page first.
+  private removals: Rendered[] = [];
+  private listeners = new Map<
+    string,
+    { fn: FunctionValue; node: t.Node; tag: string }
+  >();
   // What each promise box knows: its state, its value, and who is waiting.
   private promises = new Map<
     string,
@@ -316,6 +342,10 @@ export class Interpreter {
       for (const statement of ast.program.body)
         this.drain(this.statement(statement));
       this.runEventLoop();
+      if (this.options.mode === "react" && this.drain(this.interactions())) {
+        this.unhandledRejection();
+        return { steps: this.steps, pendingInteraction: true };
+      }
       this.unhandledRejection();
       this.emit({ type: "complete", line: this.steps.at(-1)?.event.line ?? 1 });
       return { steps: this.steps };
@@ -791,33 +821,99 @@ export class Interpreter {
         `render() needs an element, like render(<App />); it got ${formatValue(given, this.heapSnapshot())}.`,
         line,
       );
-    const rendered = yield* this.renderChild(given, this.reactTree);
-    this.commit(rendered, this.reactDom, 0);
+    this.reactTree = [];
+    this.rootRendered = yield* this.renderList(
+      [given],
+      this.reactTree,
+      this.rootRendered,
+      "mount",
+    );
+    this.applyRemovals();
+    this.patch(this.rootRendered, this.reactDom, 0);
     return { value: undefined, source: { kind: "code", line } };
   }
-  /** The render phase: call each component and keep what it describes. */
-  private *renderChild(
-    child: ElementValue | string | number,
+  /**
+   * The render phase. Each child is paired with what stood in its place last
+   * time: the same component keeps its instance (and so its state), the same
+   * tag keeps its node. What cannot be paired is on its way out.
+   */
+  private *renderList(
+    children: readonly (ElementValue | string | number)[],
     tree: TreeNode[],
+    old: Rendered[],
+    reason: "mount" | "state" | "parent",
+    cursor = { at: 0 },
   ): Run<Rendered[]> {
-    if (!isElementValue(child)) return [{ kind: "text", text: String(child) }];
-    const record = this.elements.get(child.id)!;
-    const below: Rendered[] = [];
-    if (typeof record.type === "string") {
-      for (const c of record.children)
-        below.push(...(yield* this.renderChild(c, tree)));
-      if (record.type === "fragment") return below;
-      if (!TAGS.has(record.type))
-        return unsupported(
-          record.node,
-          `<${record.type}> on the page; the tags here are ${[...TAGS].join(", ")}`,
+    const top = cursor.at === 0;
+    const out: Rendered[] = [];
+    for (const child of children) {
+      if (!isElementValue(child)) {
+        const before = old[cursor.at++];
+        const from = before?.kind === "text" ? before : undefined;
+        if (before && !from) this.removals.push(before);
+        out.push({ kind: "text", text: String(child), from });
+        continue;
+      }
+      const record = this.elements.get(child.id)!;
+      if (record.type === "fragment") {
+        out.push(
+          ...(yield* this.renderList(
+            record.children,
+            tree,
+            old,
+            reason,
+            cursor,
+          )),
         );
-      for (const [name] of record.props)
-        if (!ATTRIBUTES.has(name) && !LISTENERS.has(name))
-          return unsupported(record.node, `the ${name} attribute`);
-      return [{ kind: "host", record, children: below }];
+        continue;
+      }
+      const before = old[cursor.at++];
+      if (typeof record.type === "string") {
+        if (!TAGS.has(record.type))
+          return unsupported(
+            record.node,
+            `<${record.type}> on the page; the tags here are ${[...TAGS].join(", ")}`,
+          );
+        for (const [name] of record.props)
+          if (!ATTRIBUTES.has(name) && !LISTENERS.has(name))
+            return unsupported(record.node, `the ${name} attribute`);
+        const from =
+          before?.kind === "host" && before.record.tag === record.tag
+            ? before
+            : undefined;
+        if (before && !from) this.removals.push(before);
+        out.push({
+          kind: "host",
+          record,
+          from,
+          children: yield* this.renderList(
+            record.children,
+            tree,
+            from?.children ?? [],
+            reason,
+          ),
+        });
+        continue;
+      }
+      const kept =
+        before?.kind === "component" && before.instance.fn.id === record.type.id
+          ? before.instance
+          : undefined;
+      if (before && !kept) this.removals.push(before);
+      out.push(
+        yield* this.renderInstance(kept, record, tree, kept ? reason : "mount"),
+      );
     }
-    // A component: its props are one object, children among them.
+    if (top) this.removals.push(...old.slice(cursor.at));
+    return out;
+  }
+  /** One component runs: the first time, or again with what React kept. */
+  private *renderInstance(
+    kept: Instance | undefined,
+    record: ElementRecord,
+    tree: TreeNode[],
+    reason: "mount" | "state" | "parent",
+  ): Run<Rendered> {
     const props = [...record.props];
     if (record.children.length === 1)
       props.push(["children", record.children[0]]);
@@ -830,21 +926,43 @@ export class Interpreter {
           record.node,
         ).value,
       ]);
-    const instance: TreeNode = {
-      id: `instance-${this.serial++}`,
-      name: record.tag,
-      props: props.map(([name, value]) => ({ name, value })),
-      children: [],
+    const instance: Instance = kept ?? {
+      node: {
+        id: `instance-${this.serial++}`,
+        name: record.tag,
+        props: [],
+        hooks: [],
+        children: [],
+      },
+      record,
+      fn: record.type as FunctionValue,
+      hooks: [],
+      cursor: 0,
+      dirty: false,
+      rendered: [],
     };
-    tree.push(instance);
+    if (!kept) {
+      if (this.instances.length >= 25)
+        throw new ToolLimitError(
+          "This page has more than 25 components, which is more than the visualizer can show.",
+          this.line(record.node),
+        );
+      this.instances.push(instance);
+    }
+    instance.record = record;
+    instance.node.props = props.map(([name, value]) => ({ name, value }));
+    instance.node.children = [];
+    instance.cursor = 0;
+    instance.dirty = false;
+    tree.push(instance.node);
     this.reactCopy = undefined;
     this.emit(
       {
         type: "render",
         line: this.line(record.node),
-        instanceId: instance.id,
+        instanceId: instance.node.id,
         name: record.tag,
-        reason: "mount",
+        reason,
       },
       record.node,
     );
@@ -855,24 +973,200 @@ export class Interpreter {
       methods: new Map(),
       fields: [],
     });
-    const answer = yield* this.callFunction(
-      record.node as unknown as Call,
-      record.type,
-      [bag],
-    );
-    const out: Rendered[] = [];
-    const show = (value: Value): (ElementValue | string | number)[] =>
-      typeof value === "string" ||
-      typeof value === "number" ||
-      isElementValue(value)
-        ? [value]
+    const outer = this.rendering;
+    this.rendering = instance;
+    let answer: Evaluated;
+    try {
+      answer = yield* this.callFunction(
+        record.node as unknown as Call,
+        instance.fn,
+        [bag],
+      );
+    } finally {
+      this.rendering = outer;
+    }
+    instance.node.hooks = instance.hooks.map((h) => ({
+      kind: "state",
+      value: h.value,
+    }));
+    this.reactCopy = undefined;
+    const shown = answer.value;
+    const children =
+      typeof shown === "string" ||
+      typeof shown === "number" ||
+      isElementValue(shown)
+        ? [shown]
         : [];
-    for (const c of show(answer.value))
-      out.push(...(yield* this.renderChild(c, instance.children)));
-    return [{ kind: "component", children: out }];
+    instance.rendered = yield* this.renderList(
+      children,
+      instance.node.children,
+      instance.rendered,
+      kept ? "parent" : "mount",
+    );
+    return { kind: "component", instance, children: instance.rendered };
   }
-  /** The commit phase: make the page match, one node per step. */
-  private commit(
+  /** useState: a slot per call, in order; the argument counts only once. */
+  private *useState(call: t.CallExpression): Run<Evaluated> {
+    const line = this.line(call);
+    const instance = this.rendering;
+    if (!instance)
+      throw new InterpreterError(
+        "useState only works inside a component, while it renders.",
+        line,
+      );
+    const index = instance.cursor++;
+    const first = index >= instance.hooks.length;
+    if (first) {
+      const initial = call.arguments[0]
+        ? (yield* this.evaluate(call.arguments[0])).value
+        : undefined;
+      instance.hooks.push({ value: initial, pending: [] });
+    }
+    const slot = instance.hooks[index];
+    // What was asked for since the last render, one after the other.
+    for (const next of slot.pending.splice(0))
+      slot.value = isFunctionValue(next)
+        ? (yield* this.callFunction(call, next, [
+            { value: slot.value, source: { kind: "code", line } },
+          ])).value
+        : next;
+    this.emit(
+      { type: "hook-state", line, index, value: slot.value, first },
+      call,
+    );
+    const setter = this.makeNative("setState", ["valor"], (args, node) => {
+      if (this.rendering)
+        throw new InterpreterError(
+          `${instance.node.name} sets its state while it renders, which asks for another render, and another. Set state in a handler instead.`,
+          this.line(node),
+        );
+      slot.pending.push(args[0]?.value);
+      instance.dirty = true;
+      this.emit(
+        {
+          type: "state-queue",
+          line: this.line(node),
+          name: instance.node.name,
+          index,
+          value: args[0]?.value,
+        },
+        node,
+      );
+      return {
+        value: undefined,
+        source: { kind: "code", line: this.line(node) },
+      };
+    });
+    return this.allocate(
+      "array",
+      [
+        ["0", slot.value],
+        ["1", setter],
+      ],
+      call,
+    );
+  }
+  /** Every component whose state was set renders again, once, then the page. */
+  private *flushRenders(): Run<void> {
+    for (let round = 0; this.instances.some((i) => i.dirty); round++) {
+      if (round >= 25)
+        throw new ToolLimitError(
+          "Too many re-renders. A render keeps asking for another one.",
+        );
+      const instance = this.instances.find((i) => i.dirty)!;
+      const where = this.locate(instance.rendered);
+      const parent =
+        this.parentOf(instance.node, this.reactTree) ?? this.reactTree;
+      const at = parent.indexOf(instance.node);
+      const holder: TreeNode[] = [];
+      yield* this.renderInstance(instance, instance.record, holder, "state");
+      if (at >= 0) parent[at] = instance.node;
+      this.applyRemovals();
+      this.patch(instance.rendered, where.container, where.index);
+    }
+  }
+  private parentOf(node: TreeNode, tree: TreeNode[]): TreeNode[] | undefined {
+    for (const n of tree) {
+      if (n === node) return tree;
+      const inner = this.parentOf(node, n.children);
+      if (inner) return inner;
+    }
+  }
+  /** Where a component's output sits on the page. */
+  private locate(rendered: Rendered[]): {
+    container: DomNode[];
+    index: number;
+  } {
+    const first = (list: Rendered[]): DomNode | undefined => {
+      for (const r of list) {
+        const dom = r.kind === "component" ? first(r.children) : r.dom;
+        if (dom) return dom;
+      }
+    };
+    const dom = first(rendered);
+    const search = (
+      container: DomNode[],
+    ): { container: DomNode[]; index: number } | undefined => {
+      const index = dom ? container.indexOf(dom) : -1;
+      if (index >= 0) return { container, index };
+      for (const n of container) {
+        const inner = search(n.children);
+        if (inner) return inner;
+      }
+    };
+    return search(this.reactDom) ?? { container: this.reactDom, index: 0 };
+  }
+  /** What the new description no longer has leaves the page first. */
+  private applyRemovals() {
+    const drop = (item: Rendered): void => {
+      if (item.kind === "component") {
+        this.instances = this.instances.filter((i) => i !== item.instance);
+        return item.children.forEach(drop);
+      }
+      const dom = item.dom;
+      if (!dom) return;
+      const forget = (n: DomNode): void => {
+        this.listeners.delete(n.id);
+        n.children.forEach(forget);
+      };
+      forget(dom);
+      const { container, index } = this.locate([item]);
+      if (container[index] === dom) container.splice(index, 1);
+      this.reactCopy = undefined;
+      if (item.kind === "host")
+        this.emit({
+          type: "dom-remove",
+          line: this.line(item.record.node),
+          nodeId: dom.id,
+          tag: dom.tag,
+        });
+    };
+    for (const item of this.removals.splice(0)) drop(item);
+  }
+  private attributesOf(record: ElementRecord) {
+    return record.props
+      .filter(([name]) => ATTRIBUTES.has(name))
+      .map(([name, value]) => ({
+        name: name === "className" ? "class" : name,
+        value: this.toText(value),
+      }));
+  }
+  private listen(dom: DomNode, record: ElementRecord) {
+    const onClick = record.props.find(([name]) => name === "onClick")?.[1];
+    if (isFunctionValue(onClick)) {
+      this.listeners.set(dom.id, {
+        fn: onClick,
+        node: record.node,
+        tag: dom.tag,
+      });
+      dom.listeners = ["click"];
+    } else {
+      this.listeners.delete(dom.id);
+      dom.listeners = [];
+    }
+  }
+  /** The commit phase: make the page match, touching only what differs. */
+  private patch(
     rendered: Rendered[],
     container: DomNode[],
     at: number,
@@ -880,52 +1174,139 @@ export class Interpreter {
     let index = at;
     for (const item of rendered) {
       if (item.kind === "component") {
-        index = this.commit(item.children, container, index);
+        index = this.patch(item.children, container, index);
         continue;
       }
+      const line = item.kind === "host" ? this.line(item.record.node) : 1;
       if (item.kind === "text") {
-        container.splice(index++, 0, {
-          id: `dom-${this.serial++}`,
-          tag: "#text",
-          attributes: [],
-          text: item.text,
-          children: [],
-        });
+        const dom = item.from?.kind === "text" ? item.from.dom : undefined;
+        if (dom) {
+          item.dom = dom;
+          if (dom.text !== item.text) {
+            const previous = dom.text ?? "";
+            dom.text = item.text;
+            this.reactCopy = undefined;
+            this.emit({
+              type: "dom-text",
+              line: this.steps.at(-1)?.event.line ?? 1,
+              nodeId: dom.id,
+              text: item.text,
+              previous,
+            });
+          }
+        } else {
+          item.dom = {
+            id: `dom-${this.serial++}`,
+            tag: "#text",
+            attributes: [],
+            text: item.text,
+            listeners: [],
+            children: [],
+          };
+          container.splice(index, 0, item.dom);
+        }
+        item.from = undefined;
+        index++;
         continue;
       }
-      const node: DomNode = {
-        id: `dom-${this.serial++}`,
-        tag: item.record.tag,
-        attributes: item.record.props
-          .filter(([name]) => ATTRIBUTES.has(name))
-          .map(([name, value]) => ({
-            name: name === "className" ? "class" : name,
-            value: this.toText(value),
-          })),
-        children: [],
-      };
-      container.splice(index++, 0, node);
-      // Its own text arrives with it; the elements inside come one by one.
-      const texts = item.children.filter((c) => c.kind === "text");
-      this.commit(texts, node.children, 0);
-      this.reactCopy = undefined;
-      this.emit(
-        {
-          type: "dom-create",
-          line: this.line(item.record.node),
-          nodeId: node.id,
-          tag: node.tag,
-          text: texts.map((c) => (c.kind === "text" ? c.text : "")).join(""),
-        },
-        item.record.node,
-      );
-      let inner = 0;
-      for (const c of item.children) {
-        if (c.kind === "text") inner++;
-        else inner = this.commit([c], node.children, inner);
+      const kept = item.from?.kind === "host" ? item.from.dom : undefined;
+      if (kept) {
+        item.dom = kept;
+        const next = this.attributesOf(item.record);
+        for (const a of next)
+          if (
+            kept.attributes.find((b) => b.name === a.name)?.value !== a.value
+          ) {
+            kept.attributes = next;
+            this.reactCopy = undefined;
+            this.emit(
+              {
+                type: "dom-attribute",
+                line,
+                nodeId: kept.id,
+                name: a.name,
+                value: a.value,
+              },
+              item.record.node,
+            );
+          }
+        kept.attributes = next;
+        this.listen(kept, item.record);
+        this.patch(item.children, kept.children, 0);
+      } else {
+        if (this.countDom(this.reactDom) >= 60)
+          throw new ToolLimitError(
+            "This page has more than 60 nodes, which is more than the visualizer can show.",
+            line,
+          );
+        const node: DomNode = {
+          id: `dom-${this.serial++}`,
+          tag: item.record.tag,
+          attributes: this.attributesOf(item.record),
+          listeners: [],
+          children: [],
+        };
+        item.dom = node;
+        container.splice(index, 0, node);
+        this.listen(node, item.record);
+        // Its own text arrives with it; the elements inside come one by one.
+        const texts = item.children.filter((c) => c.kind === "text");
+        this.patch(texts, node.children, 0);
+        this.reactCopy = undefined;
+        this.emit(
+          {
+            type: "dom-create",
+            line,
+            nodeId: node.id,
+            tag: node.tag,
+            text: texts.map((c) => (c.kind === "text" ? c.text : "")).join(""),
+          },
+          item.record.node,
+        );
+        let inner = 0;
+        for (const c of item.children) {
+          if (c.kind === "text") inner++;
+          else inner = this.patch([c], node.children, inner);
+        }
       }
+      item.from = undefined;
+      index++;
     }
     return index;
+  }
+  private countDom(nodes: DomNode[]): number {
+    return nodes.reduce((n, node) => n + 1 + this.countDom(node.children), 0);
+  }
+  /** The learner's clicks, in order; then the page waits for the next one. */
+  private *interactions(): Run<boolean> {
+    for (const action of this.options.interactions ?? []) {
+      const listener = this.listeners.get(action.target);
+      if (!listener) continue;
+      const line = this.line(listener.node);
+      this.emit(
+        {
+          type: "interaction",
+          line,
+          kind: "click",
+          target: action.target,
+          tag: listener.tag,
+        },
+        listener.node,
+      );
+      yield* this.callFunction(
+        listener.node as unknown as Call,
+        listener.fn,
+        [],
+      );
+      yield* this.flushRenders();
+      this.runEventLoop();
+    }
+    if (!this.listeners.size) return false;
+    this.emit({
+      type: "wait-interaction",
+      line: this.steps.at(-1)?.event.line ?? 1,
+    });
+    return true;
   }
   // ---- the event loop -------------------------------------------------
   private touchedClock() {
@@ -2955,6 +3336,18 @@ export class Interpreter {
       this.reachableFrom(binding.value, reachable, objects);
     for (const value of this.holding)
       this.reachableFrom(value, reachable, objects);
+    // The page keeps its handlers, and each component what React holds for it.
+    for (const listener of this.listeners.values())
+      this.reachableFrom(listener.fn, reachable, objects);
+    for (const instance of this.instances) {
+      for (const hook of instance.hooks) {
+        this.reachableFrom(hook.value, reachable, objects);
+        for (const value of hook.pending)
+          this.reachableFrom(value, reachable, objects);
+      }
+      for (const prop of instance.node.props)
+        this.reachableFrom(prop.value, reachable, objects);
+    }
     // Work that is waiting keeps what it needs: the function in a timer, the
     // value a promise carries, the boxes a reaction will settle.
     for (const timer of this.timers) {
@@ -3108,6 +3501,11 @@ export class Interpreter {
         t.isCallExpression(callee.object) &&
         t.isIdentifier(callee.object.callee, { name: "createRoot" });
       if (direct || viaRoot) return yield* this.reactRender(node);
+      if (
+        t.isIdentifier(callee, { name: "useState" }) &&
+        !this.hasBinding("useState")
+      )
+        return yield* this.useState(node);
     }
     if (t.isAwaitExpression(node)) {
       const awaited = yield* this.evaluate(node.argument);

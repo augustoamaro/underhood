@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { interpret } from "../interpreter/interpreter";
-import { initialState } from "../trace/events";
+import { initialState, type Interaction } from "../trace/events";
 import { entersBreakpoint, nextBreakpoint } from "../trace/breakpoints";
 import { predictionFor } from "../trace/prediction";
 import { activeLoop } from "../trace/loops";
@@ -17,6 +17,8 @@ export function useExecutionSession(
   mode: "js" | "react" = "js",
 ) {
   const [inputs, setInputs] = useState<(string | null)[]>([]);
+  // React mode: the learner's clicks, recorded so a replay repeats them.
+  const [interactions, setInteractions] = useState<Interaction[]>([]);
   const [index, setIndex] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -29,8 +31,8 @@ export function useExecutionSession(
   const [asked, setAsked] = useState<ReadonlySet<number>>(new Set());
   const [score, setScore] = useState({ right: 0, total: 0 });
   const trace = useMemo(
-    () => interpret(code, { inputs, mode }),
-    [code, inputs, mode],
+    () => interpret(code, { inputs, mode, interactions }),
+    [code, inputs, mode, interactions],
   );
   const step = trace.steps[index];
   const event = step?.event;
@@ -92,6 +94,7 @@ export function useExecutionSession(
     setPlaying(false);
     setIndex(-1);
     setInputs([]);
+    setInteractions([]);
     setAsking(undefined);
     setAsked(new Set());
     setScore({ right: 0, total: 0 });
@@ -178,6 +181,16 @@ export function useExecutionSession(
     setMotionPaused(false);
     setRestoring(false);
     setRevision((r) => r + 1);
+  }
+  /** A click on the page: it takes the place of the step that was waiting. */
+  function interact(action: Interaction) {
+    if (!trace.pendingInteraction || !atEnd || editing) return;
+    if (interactions.length >= 30) return;
+    setInteractions((previous) => [...previous, action]);
+    setRestoring(false);
+    setMotionPaused(false);
+    setRevision((r) => r + 1);
+    setPlaying(true);
   }
   function answerInput(value: string | null) {
     if (!pendingInput || editing) return;
@@ -274,6 +287,8 @@ export function useExecutionSession(
     answerPrediction,
     score,
     answerInput,
+    interact,
+    waitingForClick: !!trace.pendingInteraction && atEnd,
     seek,
   };
 }

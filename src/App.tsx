@@ -100,6 +100,8 @@ export default function App() {
     score,
     answerInput,
     seek,
+    interact,
+    waitingForClick,
   } = useExecutionSession(
     code,
     editing,
@@ -335,15 +337,17 @@ export default function App() {
                           ? "Check your code"
                           : event?.type === "error"
                             ? "Stopped with an error"
-                            : pendingInput
-                              ? "Waiting for input"
-                              : playing
-                                ? "Running"
-                                : event?.type === "complete"
-                                  ? "Complete"
-                                  : index >= 0
-                                    ? "Paused"
-                                    : "Ready when you are"}
+                            : event?.type === "wait-interaction"
+                              ? "Waiting for your click"
+                              : pendingInput
+                                ? "Waiting for input"
+                                : playing
+                                  ? "Running"
+                                  : event?.type === "complete"
+                                    ? "Complete"
+                                    : index >= 0
+                                      ? "Paused"
+                                      : "Ready when you are"}
                     </span>
                     <span className="step-counter">
                       <b>{String(index + 1).padStart(2, "0")}</b> /{" "}
@@ -414,7 +418,11 @@ export default function App() {
               }
               browserPanel={
                 mode === "react" ? (
-                  <BrowserPanel dom={state.react?.dom ?? []} />
+                  <BrowserPanel
+                    dom={state.react?.dom ?? []}
+                    waiting={waitingForClick && journey.settled}
+                    onInteract={interact}
+                  />
                 ) : undefined
               }
               loopPanel={

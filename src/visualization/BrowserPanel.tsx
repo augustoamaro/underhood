@@ -1,7 +1,7 @@
 "use client";
 import { createElement, type ReactNode } from "react";
 import { Globe } from "lucide-react";
-import type { DomNode } from "../trace/events";
+import type { DomNode, Interaction } from "../trace/events";
 
 // The page is drawn from the simulated DOM, node by node, by this app: only
 // these tags and attributes, never markup the program wrote, and no handler
@@ -11,7 +11,8 @@ const TAGS = new Set(
     " ",
   ),
 );
-function draw(node: DomNode): ReactNode {
+type Act = ((action: Interaction) => void) | undefined;
+function draw(node: DomNode, act: Act): ReactNode {
   if (node.tag === "#text") return node.text;
   if (!TAGS.has(node.tag)) return null;
   const attribute = (name: string) =>
@@ -22,6 +23,17 @@ function draw(node: DomNode): ReactNode {
     id: undefined,
     "data-anchor": `dom-${node.id}`,
     "data-dom-node": node.id,
+    // A click only records that it happened; the program's handler runs in
+    // the interpreter, never here.
+    onClick:
+      act && node.listeners.includes("click")
+        ? (e: { stopPropagation: () => void }) => {
+            e.stopPropagation();
+            act({ kind: "click", target: node.id });
+          }
+        : undefined,
+    "data-clickable":
+      act && node.listeners.includes("click") ? true : undefined,
   };
   if (node.tag === "input")
     return createElement("input", {
@@ -35,27 +47,43 @@ function draw(node: DomNode): ReactNode {
     return createElement(
       "button",
       { ...props, type: "button", disabled: attribute("disabled") === "true" },
-      node.children.map(draw),
+      node.children.map((child) => draw(child, act)),
     );
-  return createElement(node.tag, props, node.children.map(draw));
+  return createElement(
+    node.tag,
+    props,
+    node.children.map((child) => draw(child, act)),
+  );
 }
 /** The page React is building: the simulated DOM, drawn for real. */
-export function BrowserPanel({ dom }: { dom: DomNode[] }) {
+export function BrowserPanel({
+  dom,
+  waiting,
+  onInteract,
+}: {
+  dom: DomNode[];
+  /** The program is done for now: a click on the page is the next step. */
+  waiting: boolean;
+  onInteract: (action: Interaction) => void;
+}) {
+  const act = waiting ? onInteract : undefined;
   return (
     <section className="panel browser-panel" aria-label="Browser">
       <div className="panel-heading">
         <h2>
           <Globe size={15} /> Browser
         </h2>
-        <span className="browser-address">localhost</span>
+        <span className="browser-address">
+          {waiting ? "waiting for a click" : "localhost"}
+        </span>
       </div>
-      <div className="browser-page">
+      <div className="browser-page nodrag nopan" data-waiting={waiting}>
         {dom.length === 0 ? (
           <p className="browser-blank">
             A blank page. Nothing is here until React commits.
           </p>
         ) : (
-          dom.map(draw)
+          dom.map((node) => draw(node, act))
         )}
       </div>
     </section>

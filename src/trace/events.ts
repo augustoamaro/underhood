@@ -23,14 +23,20 @@ export type TreeNode = {
   id: string;
   name: string;
   props: { name: string; value: Value }[];
+  /** Its hooks, in the order it calls them: that order is their identity. */
+  hooks: { kind: "state"; value: Value }[];
   children: TreeNode[];
 };
+/** Something the learner did on the page; recorded, so a replay repeats it. */
+export type Interaction = { kind: "click"; target: string };
 /** The simulated page. Text is a node of its own, tagged "#text". */
 export type DomNode = {
   id: string;
   tag: string;
   attributes: { name: string; value: string }[];
   text?: string;
+  /** What it listens to ("click"): names only, never the program's handler. */
+  listeners: string[];
   children: DomNode[];
 };
 export type Primitive = string | number | boolean | null | undefined;
@@ -251,8 +257,15 @@ type EventPayload =
       type: "render";
       instanceId: string;
       name: string;
-      reason: "mount";
+      reason: "mount" | "state" | "parent";
     }
+  | { type: "hook-state"; index: number; value: Value; first: boolean }
+  | { type: "state-queue"; name: string; index: number; value: Value }
+  | { type: "interaction"; kind: "click"; target: string; tag: string }
+  | { type: "wait-interaction" }
+  | { type: "dom-text"; nodeId: string; text: string; previous: string }
+  | { type: "dom-attribute"; nodeId: string; name: string; value: string }
+  | { type: "dom-remove"; nodeId: string; tag: string }
   | {
       /** JSX became an element: a description, not yet a thing on the page. */
       type: "element";
@@ -327,6 +340,8 @@ export type InputEntry = InputRequest & { value?: string | null };
 export type InterpreterOptions = {
   inputs?: readonly (string | null)[];
   mode?: Mode;
+  /** React mode: the clicks so far, in order. */
+  interactions?: readonly Interaction[];
 };
 export type RuntimeState = {
   contexts: ContextSnapshot[];
@@ -355,6 +370,8 @@ export type Trace = {
     kind: "runtime" | "syntax" | "limit";
   };
   pendingInput?: InputRequest;
+  /** React mode: the page is up and waiting for the learner to do something. */
+  pendingInteraction?: boolean;
 };
 export const initialState: RuntimeState = {
   contexts: [{ id: "global", name: "Global", kind: "global", variables: [] }],

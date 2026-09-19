@@ -24,6 +24,18 @@ export function ComponentsPanel({ tree }: { tree: TreeNode[] }) {
                 </span>
               ))}
           </div>
+          {node.hooks.length > 0 && (
+            <ol className="component-hooks">
+              {node.hooks.map((hook, i) => (
+                <li key={i}>
+                  useState #{i + 1}
+                  <b>
+                    <Arrowed>{formatValue(hook.value)}</Arrowed>
+                  </b>
+                </li>
+              ))}
+            </ol>
+          )}
           {node.children.length > 0 && branch(node.children)}
         </li>
       ))}

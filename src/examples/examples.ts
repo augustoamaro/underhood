@@ -169,6 +169,16 @@ export const examples = [
     code: 'function Titulo({ texto }) {\n  return <h1 className="titulo">{texto}</h1>;\n}\n\nfunction App() {\n  const nome = "Ana";\n  return (\n    <div>\n      <Titulo texto={"Olá, " + nome} />\n      <p>Você tem {2 + 1} recados.</p>\n    </div>\n  );\n}\n\nrender(<App />);',
   },
   {
+    id: "react-counter",
+    mode: "react",
+    name: "State & a click",
+    filename: "Contador.jsx",
+    concept: "Setting state asks for another render.",
+    description:
+      "Click the button in the Browser: the handler runs, the component renders again, one text changes.",
+    code: "function Contador({ passo }) {\n  const [n, setN] = useState(0);\n\n  return (\n    <div>\n      <p>Valor: {n}</p>\n      <button onClick={() => setN(n + passo)}>Somar {passo}</button>\n    </div>\n  );\n}\n\nrender(<Contador passo={2} />);",
+  },
+  {
     id: "react-list",
     mode: "react",
     name: "Props & lists",

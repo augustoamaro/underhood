@@ -143,8 +143,18 @@ only then the **commit phase**, which creates the page one node per step in a
 rendered whom and with which props. Children, fragments, `&&` / `? :` and
 lists from `map` work; a tutorial's `import … from "react"`, `export default`
 and `createRoot(…).render(…)` are accepted. Tags and attributes outside a
-short list (`style`, `href`, `iframe`…) are refused by name. State, events
-and effects are the next phases.
+short list (`style`, `href`, `iframe`…) are refused by name.
+
+R2 adds state and events. `useState` keeps a slot per call, in call order,
+shown on the component in the Components card. When the program has nothing
+left to do and something on the page listens, it **waits for the learner**: a
+real click on the Browser card is recorded (like a `prompt()` answer, so
+Previous, Replay and share links repeat it) and becomes the next steps — the
+handler runs with the values of the render that created it, `setState` asks
+for another render instead of changing the variable, several sets in one
+handler are one render, the component runs again with its state kept, the new
+description is paired with the last one by position, and the commit touches
+only what differs. Effects, keys and `onChange` are the next phases.
 
 ## Boundaries
 
