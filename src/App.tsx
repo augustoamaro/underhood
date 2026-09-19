@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { MotionConfig } from "framer-motion";
 import Link from "next/link";
 import {
@@ -9,9 +9,11 @@ import {
   Code2,
   Command,
   Keyboard,
+  Link as LinkIcon,
 } from "lucide-react";
 import { version } from "../package.json";
 import { describeChanges } from "./trace/changes";
+import { encodeProgram, programFromHash } from "./share";
 import { initialState } from "./trace/events";
 import { examples } from "./examples/examples";
 import { JourneyContext } from "./animation/useJourney";
@@ -29,6 +31,10 @@ import { ExecutionCanvas } from "./visualization/ExecutionCanvas";
 import { ExecutionTimeline } from "./components/ExecutionTimeline";
 
 const startingExample = examples[2];
+function subscribeToHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
 export default function App() {
   const [exampleId, setExampleId] = useState<string>(startingExample.id);
   const [code, setCode] = useState<string>(startingExample.code);
@@ -36,6 +42,7 @@ export default function App() {
   const [editing, setEditing] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [shared, setShared] = useState<"copied" | "in-address-bar">();
   const [breakpoints, setBreakpoints] = useState<ReadonlySet<number>>(
     new Set(),
   );
@@ -76,6 +83,37 @@ export default function App() {
     helpOpen || shortcutsOpen,
     breakpoints,
   );
+  // A shared link carries its program in the fragment, which never leaves the
+  // browser. The server renders without it; the client then sees the real one.
+  const hash = useSyncExternalStore(
+    subscribeToHash,
+    () => window.location.hash,
+    () => "",
+  );
+  const [appliedHash, setAppliedHash] = useState("");
+  if (hash !== appliedHash) {
+    setAppliedHash(hash);
+    const program = programFromHash(hash);
+    if (program !== undefined && program !== code) {
+      setCode(program);
+      setDraft(program);
+      setExampleId(examples.find((e) => e.code === program)?.id ?? "custom");
+      setBreakpoints(new Set());
+      reset();
+    }
+  }
+  async function shareProgram() {
+    const url = `${window.location.origin}${window.location.pathname}#code=${encodeProgram(code)}`;
+    window.history.replaceState(null, "", url);
+    try {
+      await navigator.clipboard.writeText(url);
+      setShared("copied");
+    } catch {
+      // No clipboard permission: the link is in the address bar all the same.
+      setShared("in-address-bar");
+    }
+    window.setTimeout(() => setShared(undefined), 2400);
+  }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -165,6 +203,20 @@ export default function App() {
               <span className="active-nav">
                 <Code2 size={15} /> Playground
               </span>
+              <button
+                className="nav-button"
+                onClick={shareProgram}
+                title="Copy a link that opens this exact program"
+              >
+                <LinkIcon size={15} />{" "}
+                <span aria-live="polite">
+                  {shared === "copied"
+                    ? "Link copied"
+                    : shared === "in-address-bar"
+                      ? "Link is in the address bar"
+                      : "Share"}
+                </span>
+              </button>
               <button className="nav-button" onClick={openGuide}>
                 <BookOpen size={15} /> How it works
               </button>
