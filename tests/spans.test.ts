@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { interpret } from "../src/interpreter/interpreter";
-import { substitution } from "../src/trace/substitution";
+import {
+  applySubstitutions,
+  lineSubstitutions,
+  substitution,
+} from "../src/trace/substitution";
 
 const code = "let i = 0;\nwhile (i < 3) {\n  console.log(i + 1);\n  i++;\n}";
 const slice = (
@@ -62,5 +66,50 @@ describe("substitution: what the marked code becomes", () => {
     expect(substitution(find(code, "declare"))).toBeUndefined();
     expect(substitution(find(code, "loop-body-enter"))).toBeUndefined();
     expect(substitution(undefined)).toBeUndefined();
+  });
+});
+
+describe("a line rewrites itself as its statement runs", () => {
+  const rewritten = (
+    source: string,
+    type: string,
+    nth: number,
+    settled: boolean,
+  ) => {
+    const steps = interpret(source).steps;
+    const index = steps.findIndex(
+      (s, i) =>
+        s.event.type === type &&
+        steps.slice(0, i + 1).filter((x) => x.event.type === type).length ===
+          nth + 1,
+    );
+    const line = source.split("\n")[steps[index].event.line - 1];
+    return applySubstitutions(line, lineSubstitutions(steps, index, settled));
+  };
+  const sum = "let a = 2;\nlet b = 3;\nconst c = a + b * 2;";
+  it("keeps what earlier steps of the statement already worked out", () => {
+    expect(rewritten(sum, "read", 0, true)).toBe("const c = 2 + b * 2;");
+    expect(rewritten(sum, "read", 1, true)).toBe("const c = 2 + 3 * 2;");
+    expect(rewritten(sum, "evaluate", 0, false)).toBe("const c = 2 + 3 * 2;");
+    expect(rewritten(sum, "evaluate", 0, true)).toBe("const c = 2 + 6;");
+    expect(rewritten(sum, "evaluate", 1, true)).toBe("const c = 8;");
+    expect(rewritten(sum, "declare", 2, true)).toBe("const c = 8;");
+  });
+  it("starts over on every visit to a loop condition", () => {
+    const loop = "let i = 0;\nwhile (i < 2) {\n  i++;\n}";
+    expect(rewritten(loop, "condition", 0, true)).toBe("while (true) {");
+    expect(rewritten(loop, "read", 2, false)).toBe("while (i < 2) {");
+    expect(rewritten(loop, "condition", 2, true)).toBe("while (false) {");
+  });
+  it("never turns the target of an assignment into its old value", () => {
+    const code = "let i = 4;\ni++;\ni += 2;\ni = i * 2;";
+    expect(rewritten(code, "assign", 0, true)).toBe("i++;");
+    expect(rewritten(code, "assign", 1, true)).toBe("i += 2;");
+    expect(rewritten(code, "assign", 2, true)).toBe("i = 14;");
+  });
+  it("puts the returned value where the call was, once the call is over", () => {
+    const code = "function two() {\n  return 2;\n}\nconst n = two() + 1;";
+    expect(rewritten(code, "function-exit", 0, true)).toBe("const n = 2 + 1;");
+    expect(rewritten(code, "evaluate", 0, true)).toBe("const n = 3;");
   });
 });

@@ -279,36 +279,16 @@
   border-radius: 3px;
   padding-block: 2px;
 }
-.code-focus[data-became="true"] {
+/* Code that has already been worked out, showing its value. */
+.code-became {
   color: var(--amber);
   background: #edbd7a1f;
-  box-shadow: 0 0 0 1px #edbd7a66;
+  box-shadow: 0 0 0 1px #edbd7a4d;
+  border-radius: 3px;
+  padding-block: 2px;
   cursor: help;
 }
-
-/* Line numbers are the breakpoint toggles. */
-button.line-number {
-  height: 100%;
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-  position: relative;
-}
-button.line-number:hover {
-  color: var(--text);
-}
-button.line-number[aria-pressed="true"] {
-  color: var(--rose);
-}
-button.line-number[aria-pressed="true"]::after {
-  content: "";
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  margin-top: -3px;
-  border-radius: 50%;
-  background: var(--rose);
+.code-focus .code-became {
+  box-shadow: none;
+  background: #edbd7a2e;
 }

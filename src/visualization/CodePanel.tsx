@@ -3,7 +3,11 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, Code2, Pencil, X } from "lucide-react";
 import type { ExecutionEvent } from "../trace/events";
-import { substitution } from "../trace/substitution";
+import {
+  lineSubstitutions,
+  type LineSubstitution,
+} from "../trace/substitution";
+import type { TraceStep } from "../trace/events";
 import { useJourney } from "../animation/useJourney";
 
 function highlight(line: string): ReactNode[] {
@@ -43,37 +47,46 @@ function highlight(line: string): ReactNode[] {
   return parts;
 }
 /**
- * The active line, with the code this step is about marked. Once the step has
- * settled the marked code is replaced by what it became: `i` turns into `0`,
- * `i < 3` into `true`, `sum(2, 3)` into `5`.
+ * The active line as its statement has rewritten it so far: every part already
+ * worked out shows its value (`2 + 3 * 2`, then `2 + 6`, then `8`), and the
+ * code the current step is about is marked.
  */
 function FocusedLine({
   line,
-  event,
-  settled,
+  focus,
+  substitutions,
 }: {
   line: string;
-  event: ExecutionEvent;
-  settled: boolean;
+  focus?: { start: number; end: number };
+  substitutions: LineSubstitution[];
 }) {
-  const span = event.span;
   // Columns only line up with characters when the line has no tabs.
-  if (!span || line.includes("\t")) return <>{highlight(line) || " "}</>;
-  const original = line.slice(span.start, span.end);
-  const became = settled ? substitution(event) : undefined;
+  if (line.includes("\t")) return <>{highlight(line) || " "}</>;
+  const range = (from: number, to: number) => {
+    const parts: ReactNode[] = [];
+    let at = from;
+    for (const s of substitutions) {
+      if (s.start < from || s.end > to) continue;
+      parts.push(...highlight(line.slice(at, s.start)));
+      parts.push(
+        <mark
+          key={`s${s.start}`}
+          className="code-became"
+          title={`${line.slice(s.start, s.end)} became ${s.text}`}
+        >
+          {s.text}
+        </mark>,
+      );
+      at = s.end;
+    }
+    return [...parts, ...highlight(line.slice(at, to))];
+  };
+  if (!focus) return <>{range(0, line.length)}</>;
   return (
     <>
-      {highlight(line.slice(0, span.start))}
-      <mark
-        className="code-focus"
-        data-became={became !== undefined}
-        title={
-          became !== undefined ? `${original} became ${became}` : undefined
-        }
-      >
-        {became ?? highlight(original)}
-      </mark>
-      {highlight(line.slice(span.end))}
+      {range(0, focus.start)}
+      <mark className="code-focus">{range(focus.start, focus.end)}</mark>
+      {range(focus.end, line.length)}
     </>
   );
 }
@@ -86,6 +99,9 @@ type Props = {
   speed: number;
   errorLine?: number;
   breakpoints: ReadonlySet<number>;
+  /** The trace and the cursor: the active line shows what it has become. */
+  steps: TraceStep[];
+  index: number;
   onToggleBreakpoint: (line: number) => void;
   onEdit: () => void;
   onDraft: (code: string) => void;
@@ -229,8 +245,12 @@ export function CodePanel(p: Props) {
                   {p.event && p.event.line === index + 1 ? (
                     <FocusedLine
                       line={line}
-                      event={p.event}
-                      settled={journey.settled}
+                      focus={p.event.span}
+                      substitutions={lineSubstitutions(
+                        p.steps,
+                        p.index,
+                        journey.settled,
+                      )}
                     />
                   ) : (
                     highlight(line) || " "

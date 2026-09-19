@@ -367,6 +367,8 @@ export default function App() {
                   speed={speed}
                   errorLine={trace.error?.line}
                   breakpoints={breakpoints}
+                  steps={trace.steps}
+                  index={index}
                   onToggleBreakpoint={toggleBreakpoint}
                   onEdit={startEditing}
                   onDraft={setDraft}
