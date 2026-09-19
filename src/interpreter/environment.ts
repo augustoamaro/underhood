@@ -5,7 +5,7 @@ import type {
   Value,
   VariableSnapshot,
 } from "../trace/events";
-import { InterpreterError } from "../parser/parseCode";
+import { InterpreterError, ToolLimitError } from "../parser/parseCode";
 import { knownGlobals } from "./primitives";
 
 export type Binding = VariableSnapshot & { initialized: boolean };
@@ -61,11 +61,15 @@ export class Environment {
       return own;
     }
     if (this.parent) return this.parent.resolve(name, line);
-    // Telling a learner to declare Math or JSON would be wrong advice.
+    // Telling a learner to declare Math or JSON would be wrong advice. And a
+    // gap in the visualizer is not a fault of the program: no catch hides it.
+    if (knownGlobals.has(name))
+      throw new ToolLimitError(
+        `${name} is not available in the visualizer yet.`,
+        line,
+      );
     throw new InterpreterError(
-      knownGlobals.has(name)
-        ? `${name} is not available in the visualizer yet.`
-        : `'${name}' is not defined. Declare it before using it.`,
+      `'${name}' is not defined. Declare it before using it.`,
       line,
     );
   }

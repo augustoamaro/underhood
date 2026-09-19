@@ -20,7 +20,10 @@ export const stringMethods: Record<
   startsWith: (s, [part, from]) => s.startsWith(text(part), optional(from)),
   endsWith: (s, [part, end]) => s.endsWith(text(part), optional(end)),
   indexOf: (s, [part, from]) => s.indexOf(text(part), optional(from)),
+  lastIndexOf: (s, [part, from]) => s.lastIndexOf(text(part), optional(from)),
   charAt: (s, [i]) => s.charAt(Number(i ?? 0)),
+  at: (s, [i]) => s.at(Number(i ?? 0)),
+  localeCompare: (s, [other]) => s.localeCompare(text(other)),
   slice: (s, [start, end]) => s.slice(optional(start), optional(end)),
   // Text only: a pattern would be a regular expression, which do not exist here.
   replace: (s, [part, by]) => s.replace(text(part), () => text(by)),
@@ -40,16 +43,52 @@ export const numberMethods: Record<
   toString: (n: number, [radix]: Primitive[]) => n.toString(optional(radix)),
 };
 
-export const mathFunctions: Record<string, (...args: number[]) => number> = {
-  floor: Math.floor,
-  ceil: Math.ceil,
-  round: Math.round,
-  trunc: Math.trunc,
-  abs: Math.abs,
-  sqrt: Math.sqrt,
-  pow: Math.pow,
-  max: Math.max,
-  min: Math.min,
+const numeric =
+  (f: (...n: number[]) => number) =>
+  (args: Primitive[]): number =>
+    f(...args.map(Number));
+
+/**
+ * `Math.floor(x)`, `Number.isInteger(x)`, `Number.MAX_SAFE_INTEGER`: functions
+ * of plain values, and a few constants. Math.random() is not here: the
+ * interpreter draws it, from drawsFor().
+ */
+export const namespaces: Record<
+  string,
+  {
+    functions: Record<string, (args: Primitive[]) => Primitive>;
+    constants: Record<string, number>;
+  }
+> = {
+  Math: {
+    functions: {
+      floor: numeric(Math.floor),
+      ceil: numeric(Math.ceil),
+      round: numeric(Math.round),
+      trunc: numeric(Math.trunc),
+      abs: numeric(Math.abs),
+      sqrt: numeric(Math.sqrt),
+      pow: numeric(Math.pow),
+      max: numeric(Math.max),
+      min: numeric(Math.min),
+    },
+    constants: { PI: Math.PI, E: Math.E },
+  },
+  // Unlike the global isNaN(), these never convert: "5" is not an integer.
+  Number: {
+    functions: {
+      isInteger: ([v]) => Number.isInteger(v),
+      isNaN: ([v]) => Number.isNaN(v),
+      isFinite: ([v]) => Number.isFinite(v),
+      parseInt: ([value, radix]) => parseInt(text(value), optional(radix)),
+      parseFloat: ([value]) => parseFloat(text(value)),
+    },
+    constants: {
+      MAX_SAFE_INTEGER: Number.MAX_SAFE_INTEGER,
+      MIN_SAFE_INTEGER: Number.MIN_SAFE_INTEGER,
+      EPSILON: Number.EPSILON,
+    },
+  },
 };
 
 /**
@@ -69,16 +108,18 @@ export function drawsFor(code: string): () => number {
     return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
   };
 }
-export const mathConstants: Record<string, number> = {
-  PI: Math.PI,
-  E: Math.E,
-};
 
+/**
+ * Boolean() receives each value already reduced to true or false, because an
+ * array or an object is always true and must not be turned into text first.
+ */
 export const conversions: Record<string, (args: Primitive[]) => Primitive> = {
   Number: (args) => (args.length ? Number(args[0]) : 0),
   String: (args) => (args.length ? text(args[0]) : ""),
   parseInt: ([value, radix]) => parseInt(text(value), optional(radix)),
   parseFloat: ([value]) => parseFloat(text(value)),
+  isNaN: ([value]) => Number.isNaN(Number(value)),
+  Boolean: (args) => (args.length ? Boolean(args[0]) : false),
 };
 
 /** Only the names listed above: never `constructor` or `toString` by accident. */
@@ -87,10 +128,20 @@ export const models = <T>(
   name: string,
 ): T | undefined => (Object.hasOwn(table, name) ? table[name] : undefined);
 
-/** Names every learner meets sooner or later, and the visualizer lacks. */
+/**
+ * Names every learner meets sooner or later, and the visualizer lacks, or has
+ * only as a call (`Number(x)` works; `const f = Number` does not).
+ */
 export const knownGlobals = new Set([
   "Math",
   "JSON",
+  "Number",
+  "String",
+  "Object",
+  "Array",
+  "parseInt",
+  "parseFloat",
+  "prompt",
   "Date",
   "Promise",
   "Map",

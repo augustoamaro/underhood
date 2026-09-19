@@ -165,4 +165,16 @@ describe("Math and conversions", () => {
     expect(failure("console.log(JSON);")).not.toMatch(/Declare it/);
     expect(failure("console.log(nope);")).toMatch(/'nope' is not defined/);
   });
+  it("never lets a catch hide what the visualizer lacks", () => {
+    expect(
+      failure('try {\n  JSON.foo("x");\n} catch (e) {\n  console.log(e);\n}'),
+    ).toMatch(/JSON\.foo\(\) is not available yet/);
+    expect(
+      failure("try {\n  Date;\n} catch (e) {\n  console.log(e);\n}"),
+    ).toMatch(/Date is not available in the visualizer yet/);
+    // A name the program never declared is its own fault, and can be caught.
+    expect(
+      interpret("try {\n  nope;\n} catch (e) {\n  console.log(1);\n}").error,
+    ).toBeUndefined();
+  });
 });

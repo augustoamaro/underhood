@@ -10,9 +10,8 @@ import { asText, binaryOperation } from "./evaluateExpression";
 import {
   conversions,
   drawsFor,
-  mathConstants,
-  mathFunctions,
   models,
+  namespaces,
   numberMethods,
   stringMethods,
 } from "./primitives";
@@ -28,6 +27,7 @@ import {
   type Operand,
   type Primitive,
   type RuntimeState,
+  type Source,
   type Trace,
   type TraceStep,
   type Value,
@@ -36,11 +36,58 @@ import {
   type LoopKind,
 } from "../trace/events";
 
+/** A heap object while the program runs; snapshots hold frozen copies. */
+type HeapBox = {
+  id: string;
+  type: HeapObject["type"];
+  entries: Map<string, Value>;
+};
+type Call = t.CallExpression | t.OptionalCallExpression;
+type Member = t.MemberExpression | t.OptionalMemberExpression;
+/** Where an optional chain stopped: the null or undefined a `?.` met. */
+type Stop = { stopped: Evaluated; link: t.Node };
+
+/** A key JavaScript treats as a whole number: an array index. */
+const isIndex = (key: string) =>
+  /^(0|[1-9]\d*)$/.test(key) && Number(key) < 4294967295;
+/** An object lists whole-number keys first, smallest first, then the rest in
+    the order they arrived. That is the order for…in and Object.keys see. */
+function jsOrder(entries: [string, Value][]): [string, Value][] {
+  const numbered = entries.filter(([key]) => isIndex(key));
+  if (!numbered.length) return entries;
+  numbered.sort((a, b) => Number(a[0]) - Number(b[0]));
+  return [...numbered, ...entries.filter(([key]) => !isIndex(key))];
+}
+/** The same value, as a box sees it: references and functions by identity. */
+const sameValue = (a: Value, b: Value) =>
+  (isReference(a) && isReference(b)) ||
+  (isFunctionValue(a) && isFunctionValue(b))
+    ? a.id === b.id
+    : Object.is(a, b);
+/**
+ * Merge sort: stable, like JavaScript's own, and it asks few questions, which
+ * matters when every question is a call the learner watches. `after(a, b)`
+ * says whether a belongs after b.
+ */
+function mergeSort<T>(list: T[], after: (a: T, b: T) => boolean): T[] {
+  if (list.length < 2) return list;
+  const middle = list.length >> 1;
+  const left = mergeSort(list.slice(0, middle), after);
+  const right = mergeSort(list.slice(middle), after);
+  const out: T[] = [];
+  while (left.length && right.length)
+    out.push(after(left[0], right[0]) ? right.shift()! : left.shift()!);
+  return [...out, ...left, ...right];
+}
+
 /** A trace longer than this is more than anyone will step through. */
 export const MAX_EVENTS = 5_000;
 const MAX_OPERATIONS = 50_000;
 const MAX_OBJECTS = 200;
 const MAX_ENTRIES = 100;
+const MAX_TEXT = 4096;
+const tooBig =
+  "Value size limit reached (4,096 characters). Use a smaller string.";
 const tooLong = `This program runs for more than ${MAX_EVENTS.toLocaleString("en-US")} steps, which is more than the visualizer can show. Try smaller numbers, or check the loop’s stopping condition if you expected it to end sooner.`;
 
 class ReturnSignal {
@@ -94,11 +141,11 @@ export class Interpreter {
   private nameHint?: string;
   private thisUsers = new WeakMap<t.Function, boolean>();
   // Arrays and objects. Variables and entries hold references into here.
-  private heap = new Map<
-    string,
-    { id: string; type: HeapObject["type"]; entries: Map<string, Value> }
-  >();
+  private heap = new Map<string, HeapBox>();
   private heapSerial = 0;
+  // Values the interpreter itself holds while a loop runs: `for (x of [1, 2])`
+  // walks an array no variable points to, and it must outlive its turns.
+  private holding: Value[] = [];
   // Snapshots share an object's copy until that object changes.
   private heapCopies = new Map<string, HeapObject>();
   private heapList?: HeapObject[];
@@ -332,8 +379,17 @@ export class Interpreter {
         `This program keeps more than ${MAX_OBJECTS} objects alive, which is more than the visualizer can show.`,
         line,
       );
+    if (entries.length > MAX_ENTRIES)
+      throw new ToolLimitError(
+        `This object has more than ${MAX_ENTRIES} entries, which is more than the visualizer can show.`,
+        line,
+      );
     const id = `#${++this.heapSerial}`;
-    this.heap.set(id, { id, type, entries: new Map(entries) });
+    this.heap.set(id, {
+      id,
+      type,
+      entries: new Map(type === "object" ? jsOrder(entries) : entries),
+    });
     this.heapList = undefined;
     const value: Reference = { kind: "ref", id };
     this.emit(
@@ -344,8 +400,8 @@ export class Interpreter {
   }
   /** The object and key a member expression names, e.g. `o.inner["n"]`. */
   private place(
-    node: t.MemberExpression,
-    doing: "reading" | "setting",
+    node: Member,
+    doing: "reading" | "setting" | "deleting",
     target = this.evaluate(node.object),
   ) {
     const key = node.computed
@@ -359,7 +415,9 @@ export class Interpreter {
       );
     if (target.value == null)
       throw new InterpreterError(
-        `Cannot ${doing === "reading" ? "read" : "set"} properties of ${formatValue(target.value)} (${doing} '${key}').`,
+        doing === "deleting"
+          ? "Cannot convert undefined or null to object."
+          : `Cannot ${doing === "reading" ? "read" : "set"} properties of ${formatValue(target.value)} (${doing} '${key}').`,
         line,
       );
     if (!isReference(target.value))
@@ -374,7 +432,8 @@ export class Interpreter {
    * computations, shown in the Expression lab with the text in place of `s`.
    */
   private primitiveProperty(
-    node: t.MemberExpression,
+    node: Member,
+    receiver?: Evaluated,
   ): Evaluated | { receiver: Evaluated } {
     const line = this.line(node);
     const computed = (value: Value, resolved: string, operands: Operand[]) => {
@@ -391,18 +450,24 @@ export class Interpreter {
       );
       return { value, source: { kind: "evaluation" as const } };
     };
-    if (
+    const space =
+      !receiver &&
       !node.computed &&
-      t.isIdentifier(node.object, { name: "Math" }) &&
-      !this.hasBinding("Math")
-    ) {
-      const name = (node.property as t.Identifier).name;
-      const constant = models(mathConstants, name);
+      t.isIdentifier(node.object) &&
+      !this.hasBinding(node.object.name)
+        ? models(namespaces, node.object.name)
+        : undefined;
+    if (space) {
+      const label = `${(node.object as t.Identifier).name}.${(node.property as t.Identifier).name}`;
+      const constant = models(
+        space.constants,
+        (node.property as t.Identifier).name,
+      );
       if (constant === undefined)
-        return unsupported(node, `Math.${name} is not available yet`);
-      return computed(constant, `Math.${name}`, []);
+        return unsupported(node, `${label} is not available yet`);
+      return computed(constant, label, []);
     }
-    const target = this.evaluate(node.object);
+    const target = receiver ?? this.evaluate(node.object);
     if (typeof target.value !== "string") return { receiver: target };
     const key = node.computed
       ? this.evaluate(node.property)
@@ -434,8 +499,8 @@ export class Interpreter {
       ],
     );
   }
-  private getProperty(node: t.MemberExpression): Evaluated {
-    const primitive = this.primitiveProperty(node);
+  private getProperty(node: Member, receiver?: Evaluated): Evaluated {
+    const primitive = this.primitiveProperty(node, receiver);
     if (!("receiver" in primitive)) return primitive;
     // The receiver is already evaluated; it must not run twice.
     const { object, key } = this.place(node, "reading", primitive.receiver);
@@ -456,18 +521,16 @@ export class Interpreter {
     return { value, source: { kind: "heap", id: object.id, key } };
   }
   private setProperty(
-    object: {
-      id: string;
-      type: HeapObject["type"];
-      entries: Map<string, Value>;
-    },
+    object: HeapBox,
     key: string,
     result: Evaluated,
     node: t.Node,
   ) {
     const line = this.line(node);
+    if (object.type === "array" && key === "length")
+      return this.setLength(object, result, node);
     if (object.type === "array") {
-      if (!/^(0|[1-9]\d*)$/.test(key))
+      if (!isIndex(key))
         return unsupported(node, "arrays take numbered entries only, for now");
       if (Number(key) > object.entries.size)
         throw new InterpreterError(
@@ -481,7 +544,14 @@ export class Interpreter {
         line,
       );
     const previousValue = object.entries.get(key);
+    const added = !object.entries.has(key);
     object.entries.set(key, result.value);
+    // A new whole-number key takes its place among the others, as in JavaScript.
+    if (added && object.type === "object" && isIndex(key)) {
+      const ordered = jsOrder([...object.entries]);
+      object.entries.clear();
+      for (const [k, v] of ordered) object.entries.set(k, v);
+    }
     this.touched(object.id);
     this.emit(
       {
@@ -496,24 +566,60 @@ export class Interpreter {
       node,
     );
   }
+  /** An entry leaves its box: the last of an array, or a property of an object. */
+  private removeEntry(object: HeapBox, key: string, node: t.Node) {
+    const previousValue = object.entries.get(key);
+    object.entries.delete(key);
+    this.touched(object.id);
+    this.emit(
+      {
+        type: "property-delete",
+        line: this.line(node),
+        objectId: object.id,
+        objectType: object.type,
+        key,
+        previousValue,
+      },
+      node,
+    );
+  }
+  /** `xs.length = 1`: an array can be cut short, never stretched into holes. */
+  private setLength(object: HeapBox, result: Evaluated, node: t.Node) {
+    const line = this.line(node);
+    const size = Number(this.primitive(result.value));
+    if (!Number.isInteger(size) || size < 0 || size > 4294967295)
+      throw new InterpreterError("Invalid array length.", line);
+    if (size > object.entries.size)
+      throw new InterpreterError(
+        `Setting the length of an array with ${object.entries.size} entries to ${size} would leave holes in it. Add entries with push() instead.`,
+        line,
+      );
+    while (object.entries.size > size)
+      this.removeEntry(object, String(object.entries.size - 1), node);
+  }
   /**
    * Methods. None of them is JavaScript's own: each is modelled here, against
    * the heap, and leaves behind the same reads and writes a learner would
    * have to do by hand. That is why shift() costs a write per entry.
    */
   private callMethod(
-    call: t.CallExpression,
-    callee: t.MemberExpression,
+    call: Call,
+    callee: Member,
+    // Already evaluated by an optional chain, which must not run it twice.
+    receiver?: Evaluated,
   ): Evaluated {
     const line = this.line(call);
+    if (callee.computed) return this.callEntry(call, callee, receiver);
     const name = (callee.property as t.Identifier).name;
     const namespace =
-      t.isIdentifier(callee.object) && !this.hasBinding(callee.object.name)
+      !receiver &&
+      t.isIdentifier(callee.object) &&
+      !this.hasBinding(callee.object.name)
         ? callee.object.name
         : undefined;
     const computed = (
       value: Value,
-      args: Evaluated[],
+      args: Operand[],
       shown: string,
     ): Evaluated => {
       this.emit(
@@ -523,27 +629,30 @@ export class Interpreter {
           expression: this.text(call),
           resolved: shown,
           value,
-          operands: args.map((a, i) => ({
-            ...a,
-            label: this.text(call.arguments[i]),
-          })),
+          operands: args,
         },
         call,
       );
       return { value, source: { kind: "evaluation" } };
     };
-    if (namespace === "Math") {
+    const listed = (args: Evaluated[]) =>
+      args.map((a) => formatValue(a.value, this.heapSnapshot())).join(", ");
+    const space = namespace ? models(namespaces, namespace) : undefined;
+    if (space) {
       const model =
-        name === "random" ? this.random : models(mathFunctions, name);
+        namespace === "Math" && name === "random"
+          ? () => this.random()
+          : models(space.functions, name);
       if (!model)
-        return unsupported(call, `Math.${name}() is not available yet`);
+        return unsupported(call, `${namespace}.${name}() is not available yet`);
       const args = this.evaluateArguments(call.arguments);
       return computed(
-        model(...args.map((a) => Number(this.primitive(a.value)))),
+        model(args.map((a) => this.primitive(a.value))),
         args,
-        `Math.${name}(${args.map((a) => formatValue(a.value, this.heapSnapshot())).join(", ")})`,
+        `${namespace}.${name}(${listed(args)})`,
       );
     }
+    if (namespace === "JSON") return this.json(call, name, computed);
     if (namespace === "Object" || namespace === "Array") {
       const args = this.evaluateArguments(call.arguments);
       const subject = args[0]?.value;
@@ -556,16 +665,34 @@ export class Interpreter {
           args,
           `Array.isArray(${formatValue(subject, this.heapSnapshot())})`,
         );
-      if (namespace === "Object" && (name === "keys" || name === "values")) {
+      if (namespace === "Array" && name === "from")
+        return this.arrayFrom(call, args);
+      if (
+        namespace === "Object" &&
+        (name === "keys" || name === "values" || name === "entries")
+      ) {
         if (!object)
           throw new InterpreterError(
             `Object.${name}() needs an array or an object.`,
             line,
           );
+        // entries: one small [key, value] array per entry, then the list.
         const list =
           name === "keys"
             ? [...object.entries.keys()]
-            : [...object.entries.values()];
+            : name === "values"
+              ? [...object.entries.values()]
+              : [...object.entries].map(
+                  ([key, value]) =>
+                    this.allocate(
+                      "array",
+                      [
+                        ["0", key],
+                        ["1", value],
+                      ],
+                      call,
+                    ).value,
+                );
         return this.allocate(
           "array",
           list.map((v, i): [string, Value] => [String(i), v]),
@@ -574,7 +701,7 @@ export class Interpreter {
       }
       return unsupported(call, `${namespace}.${name}() is not available yet`);
     }
-    const target = this.evaluate(callee.object);
+    const target = receiver ?? this.evaluate(callee.object);
     const object = isReference(target.value)
       ? this.heap.get(target.value.id)
       : undefined;
@@ -608,7 +735,7 @@ export class Interpreter {
       const shown = `${formatValue(self)}.${name}(${args.map((a) => formatValue(a.value, this.heapSnapshot())).join(", ")})`;
       const operands = [
         { ...target, label: this.text(callee.object) },
-        ...args.map((a, i) => ({ ...a, label: this.text(call.arguments[i]) })),
+        ...args,
       ];
       if (Array.isArray(result)) {
         result.forEach((part) => this.checkValue(part, line));
@@ -644,7 +771,10 @@ export class Interpreter {
       value: at(i),
       source: { kind: "heap", id: object.id, key: String(i) },
     });
-    const read = (i: number): Evaluated => {
+    // A read the call answers with (pop, shift, at) marks the call, so the
+    // line shows it as that value. A read on the way (reverse, sort, each
+    // entry handed to a callback) marks nothing: the call is not that value.
+    const read = (i: number, answers = true): Evaluated => {
       this.emit(
         {
           type: "property-read",
@@ -653,25 +783,35 @@ export class Interpreter {
           key: String(i),
           value: at(i),
         },
-        call,
+        answers ? call : undefined,
       );
       return entry(i);
     };
-    const removeLast = () => {
-      const key = String(size() - 1);
-      const previousValue = object.entries.get(key);
-      object.entries.delete(key);
-      this.touched(object.id);
-      this.emit(
-        {
-          type: "property-delete",
-          line,
-          objectId: object.id,
-          key,
-          previousValue,
-        },
-        call,
+    const removeLast = () => this.removeEntry(object, String(size() - 1), call);
+    /**
+     * splice(): the box comes to hold `next`, where every kept entry has moved
+     * the same distance. Only entries that change are written, in an order
+     * that never overwrites a value before it has moved: new slots first, then
+     * the rest from the back when the array grows, from the front when it
+     * shrinks. What is left over at the end is removed.
+     */
+    const rewrite = (next: Evaluated[]) => {
+      const was = size();
+      for (let i = was; i < next.length; i++)
+        this.setProperty(object, String(i), next[i], call);
+      const kept = Array.from(
+        { length: Math.min(was, next.length) },
+        (_, i) => i,
       );
+      if (next.length > was) kept.reverse();
+      for (const i of kept)
+        if (!sameValue(at(i), next[i].value))
+          this.setProperty(object, String(i), next[i], call);
+      while (size() > next.length) removeLast();
+    };
+    const whole = (a?: Evaluated) => {
+      const n = Math.trunc(Number(this.primitive(a?.value)));
+      return Number.isNaN(n) ? 0 : n;
     };
     const shown = () => formatValue(target.value, this.heapSnapshot());
     const values = () => [...object.entries.values()];
@@ -714,14 +854,155 @@ export class Interpreter {
         };
       }
       case "includes":
-      case "indexOf": {
-        const found = values().findIndex(
-          (v) => binaryOperation("===", v, args[0]?.value) === true,
-        );
+      case "indexOf":
+      case "lastIndexOf": {
+        const wanted = args[0]?.value;
+        // includes() also finds NaN; indexOf() uses === and never does.
+        const matches = (v: Value) =>
+          binaryOperation("===", v, wanted) === true ||
+          (name === "includes" &&
+            typeof v === "number" &&
+            typeof wanted === "number" &&
+            Number.isNaN(v) &&
+            Number.isNaN(wanted));
+        const list = values();
+        const n = list.length;
+        let found = -1;
+        if (name === "lastIndexOf") {
+          // From the end, or from the index given (counted back if negative).
+          const from = args.length > 1 ? whole(args[1]) : n - 1;
+          for (let i = from < 0 ? n + from : Math.min(from, n - 1); i >= 0; i--)
+            if (matches(list[i])) {
+              found = i;
+              break;
+            }
+        } else {
+          const from = whole(args[1]);
+          for (let i = from < 0 ? Math.max(n + from, 0) : from; i < n; i++)
+            if (matches(list[i])) {
+              found = i;
+              break;
+            }
+        }
         return computed(
           name === "includes" ? found >= 0 : found,
           args,
           `${shown()}.${name}(${args.map((a) => formatValue(a.value)).join(", ")})`,
+        );
+      }
+      case "at": {
+        const i = whole(args[0]);
+        const k = i < 0 ? size() + i : i;
+        return k >= 0 && k < size()
+          ? read(k)
+          : computed(undefined, args, `${shown()}.at(${listed(args)})`);
+      }
+      case "reverse": {
+        // Pair by pair from the outside in, as JavaScript does: both ends are
+        // read before either is written, so each value leaves from where it
+        // really was. A pair of equal values has nothing to swap.
+        for (let low = 0, high = size() - 1; low < high; low++, high--) {
+          if (sameValue(at(low), at(high))) continue;
+          const lower = read(low, false);
+          const upper = read(high, false);
+          const held = (e: Evaluated): Evaluated => ({
+            value: e.value,
+            source: { kind: "evaluation" },
+          });
+          this.setProperty(object, String(low), held(upper), call);
+          this.setProperty(object, String(high), held(lower), call);
+        }
+        return target;
+      }
+      case "sort": {
+        const compare = args[0]?.value;
+        if (compare !== undefined && !isFunctionValue(compare))
+          throw new InterpreterError(
+            `The comparison function must be either a function or undefined: ${formatValue(compare, this.heapSnapshot())}.`,
+            line,
+          );
+        // JavaScript takes every entry out, sorts them aside and puts them
+        // back; entries added while it works are left where they are.
+        const items = values().map((_, i) => read(i, false));
+        // Without a comparison, entries are compared as text: 10 before 9.
+        // undefined is never compared; it always goes last.
+        const after = (a: Evaluated, b: Evaluated) =>
+          compare
+            ? Number(
+                this.primitive(this.callFunction(call, compare, [a, b]).value),
+              ) > 0
+            : this.toText(a.value) > this.toText(b.value);
+        const sorted = [
+          ...mergeSort(
+            items.filter((e) => e.value !== undefined),
+            after,
+          ),
+          ...items.filter((e) => e.value === undefined),
+        ];
+        sorted.forEach((e, i) => {
+          if (!sameValue(at(i), e.value))
+            this.setProperty(
+              object,
+              String(i),
+              { value: e.value, source: { kind: "evaluation" } },
+              call,
+            );
+        });
+        return target;
+      }
+      case "splice": {
+        const n = size();
+        const from = whole(args[0]);
+        const start = from < 0 ? Math.max(n + from, 0) : Math.min(from, n);
+        const count =
+          args.length === 0
+            ? 0
+            : args.length === 1
+              ? n - start
+              : Math.min(Math.max(whole(args[1]), 0), n - start);
+        // The removed entries go into a new array first, as in JavaScript.
+        const removed = this.allocate(
+          "array",
+          values()
+            .slice(start, start + count)
+            .map((v, i): [string, Value] => [String(i), v]),
+          call,
+        );
+        const kept = values().map((_, i) => entry(i));
+        rewrite([
+          ...kept.slice(0, start),
+          ...args.slice(2),
+          ...kept.slice(start + count),
+        ]);
+        return removed;
+      }
+      case "flat": {
+        const depth = args[0]?.value === undefined ? 1 : whole(args[0]);
+        const out: Value[] = [];
+        // Deeper than there are boxes, the walk must be going round a box
+        // that contains itself; JavaScript would never finish either.
+        const walk = (list: Value[], level: number, nesting: number) => {
+          if (nesting > MAX_OBJECTS)
+            throw new InterpreterError(
+              `${object.id} contains itself, so flattening it that deep would never end.`,
+              line,
+            );
+          for (const v of list) {
+            const inner = isReference(v) ? this.heap.get(v.id) : undefined;
+            if (inner?.type === "array" && level >= 1)
+              walk([...inner.entries.values()], level - 1, nesting + 1);
+            else if (out.push(v) > MAX_ENTRIES)
+              throw new ToolLimitError(
+                `This object has more than ${MAX_ENTRIES} entries, which is more than the visualizer can show.`,
+                line,
+              );
+          }
+        };
+        walk(values(), depth, 0);
+        return this.allocate(
+          "array",
+          out.map((v, i): [string, Value] => [String(i), v]),
+          call,
         );
       }
       case "join": {
@@ -765,6 +1046,7 @@ export class Interpreter {
       case "map":
       case "filter":
       case "find":
+      case "findIndex":
       case "some":
       case "every":
       case "reduce": {
@@ -778,20 +1060,20 @@ export class Interpreter {
         const invoke = (i: number, before: Evaluated[] = []) =>
           this.callFunction(call, callback, [
             ...before,
-            read(i),
+            read(i, false),
             { value: i, source: { kind: "code", line } },
             target,
           ]);
         if (name === "reduce") {
           let start = 0;
-          let total = args[1];
+          let total: Evaluated | undefined = args[1];
           if (!total) {
             if (!size())
               throw new InterpreterError(
                 "Reduce of empty array with no initial value.",
                 line,
               );
-            total = read(0);
+            total = read(0, false);
             start = 1;
           }
           for (let i = start; i < size(); i++) total = invoke(i, [total]);
@@ -811,12 +1093,16 @@ export class Interpreter {
           else if (name === "filter" && answer.value)
             this.setProperty(result!, String(result!.entries.size), item, call);
           else if (name === "find" && answer.value) return item;
+          else if (name === "findIndex" && answer.value)
+            return computed(i, [], `${shown()}.findIndex(…)`);
           else if (name === "some" && answer.value)
             return computed(true, [], `${shown()}.some(…)`);
           else if (name === "every" && !answer.value)
             return computed(false, [], `${shown()}.every(…)`);
         }
         if (built) return built;
+        if (name === "findIndex")
+          return computed(-1, [], `${shown()}.findIndex(…)`);
         if (name === "some") return computed(false, [], `${shown()}.some(…)`);
         if (name === "every") return computed(true, [], `${shown()}.every(…)`);
         return nothing;
@@ -824,6 +1110,240 @@ export class Interpreter {
       default:
         return unsupported(call, `.${name}() is not available yet`);
     }
+  }
+  /**
+   * `fs[0]()`, `actions[name]()`: a computed call reaches only a function the
+   * program stored in the box itself, and is called with the box as `this`.
+   */
+  private callEntry(call: Call, callee: Member, receiver?: Evaluated) {
+    const line = this.line(call);
+    const target = receiver ?? this.evaluate(callee.object);
+    const key = this.toText(this.evaluate(callee.property).value);
+    if (target.value == null)
+      throw new InterpreterError(
+        `Cannot read properties of ${formatValue(target.value)} (reading '${key}').`,
+        line,
+      );
+    const object = isReference(target.value)
+      ? this.heap.get(target.value.id)
+      : undefined;
+    const own = object?.entries.get(key);
+    if (isFunctionValue(own))
+      return this.callFunction(call, own, undefined, target.value);
+    // A name the value inherits (`xs["push"]`, `o["toString"]`) is a method
+    // JavaScript has; the visualizer reaches its own only by their plain
+    // names. Anything else really is not a function, and the program can
+    // catch that.
+    const inherits = object
+      ? object.type === "array"
+        ? Array.prototype
+        : Object.prototype
+      : isFunctionValue(target.value)
+        ? Function.prototype
+        : typeof target.value === "string"
+          ? String.prototype
+          : typeof target.value === "number"
+            ? Number.prototype
+            : Boolean.prototype;
+    if (!object?.entries.has(key) && key in inherits)
+      return unsupported(
+        callee,
+        "a method is called by its plain name, like xs.push(1)",
+      );
+    throw new InterpreterError(`${this.text(callee)} is not a function.`, line);
+  }
+  /** Array.from(text | array | { length }, map?): a new array, entry by entry. */
+  private arrayFrom(call: Call, args: Evaluated[]): Evaluated {
+    const line = this.line(call);
+    const [subject, mapper] = args;
+    const object = isReference(subject?.value)
+      ? this.heap.get(subject.value.id)
+      : undefined;
+    let items: Evaluated[];
+    if (typeof subject?.value === "string")
+      items = [...subject.value].map((c) => ({
+        value: c,
+        source: subject.source,
+      }));
+    else if (object?.type === "array")
+      items = [...object.entries.keys()].map((key) => ({
+        value: object.entries.get(key),
+        source: { kind: "heap", id: object.id, key },
+      }));
+    else if (subject?.value == null)
+      throw new InterpreterError(
+        `Array.from() needs text, an array, or an object with a length; it got ${formatValue(subject?.value)}.`,
+        line,
+      );
+    else if (!object) items = [];
+    else {
+      // Any other object is array-like: `{ length: 3 }` gives three entries,
+      // and one with no length gives none.
+      const length = Math.max(
+        0,
+        Math.trunc(Number(this.primitive(object.entries.get("length")))) || 0,
+      );
+      if (length > MAX_ENTRIES)
+        throw new ToolLimitError(
+          `This object has more than ${MAX_ENTRIES} entries, which is more than the visualizer can show.`,
+          line,
+        );
+      items = Array.from({ length }, (_, i) => ({
+        value: object.entries.get(String(i)),
+        source: { kind: "heap", id: object.id, key: String(i) } as Source,
+      }));
+    }
+    if (mapper && mapper.value !== undefined && !isFunctionValue(mapper.value))
+      throw new InterpreterError(
+        `${formatValue(mapper.value, this.heapSnapshot())} is not a function.`,
+        line,
+      );
+    if (!mapper || mapper.value === undefined)
+      return this.allocate(
+        "array",
+        items.map((e, i): [string, Value] => [String(i), e.value]),
+        call,
+      );
+    // With a function, it works like map(): a call per entry, into a new box.
+    const built = this.allocate("array", [], call);
+    const box = this.heap.get((built.value as Reference).id)!;
+    const fn = mapper.value as FunctionValue;
+    items.forEach((item, i) =>
+      this.setProperty(
+        box,
+        String(i),
+        this.callFunction(call, fn, [
+          item,
+          { value: i, source: { kind: "code", line } },
+        ]),
+        call,
+      ),
+    );
+    return built;
+  }
+  /**
+   * JSON.stringify and JSON.parse. Only plain data ever reaches the host's
+   * JSON: boxes are copied out of the heap first, and parsed text is copied
+   * back into new boxes, one heap-allocate per array or object.
+   */
+  private json(
+    call: Call,
+    name: string,
+    computed: (value: Value, args: Operand[], shown: string) => Evaluated,
+  ): Evaluated {
+    const line = this.line(call);
+    const args = this.evaluateArguments(call.arguments);
+    const shown = `JSON.${name}(${args.map((a) => formatValue(a.value, this.heapSnapshot())).join(", ")})`;
+    if (name === "stringify") {
+      if (args[1] && args[1].value != null)
+        return unsupported(call, "JSON.stringify() with a replacer");
+      const path = new Set<string>();
+      // Shared boxes are written out once per mention: count, and stop early.
+      let visited = 0;
+      const plain = (v: Value): unknown => {
+        if (++visited > MAX_TEXT) throw new ToolLimitError(tooBig, line);
+        if (isFunctionValue(v)) return undefined;
+        if (!isReference(v)) return v;
+        if (path.has(v.id))
+          throw new InterpreterError(
+            `Converting circular structure to JSON: ${v.id} contains itself.`,
+            line,
+          );
+        const object = this.heap.get(v.id)!;
+        if (isFunctionValue(object.entries.get("toJSON")))
+          return unsupported(call, "toJSON methods");
+        path.add(v.id);
+        const copy =
+          object.type === "array"
+            ? [...object.entries.values()].map(plain)
+            : Object.fromEntries(
+                [...object.entries].map(([key, x]) => [key, plain(x)]),
+              );
+        path.delete(v.id);
+        return copy;
+      };
+      const space = args[2]?.value;
+      const text = JSON.stringify(
+        plain(args[0]?.value),
+        null,
+        typeof space === "number" || typeof space === "string"
+          ? space
+          : undefined,
+      ) as string | undefined;
+      this.checkValue(text, line);
+      return computed(text, args, shown);
+    }
+    if (name === "parse") {
+      if (args[1] && args[1].value !== undefined)
+        return unsupported(call, "JSON.parse() with a reviver");
+      let data: unknown;
+      try {
+        data = JSON.parse(this.toText(args[0]?.value));
+      } catch (error) {
+        // Text that is not JSON: the program's fault, so it can be caught.
+        throw new InterpreterError((error as Error).message, line);
+      }
+      const build = (v: unknown): Value => {
+        if (v === null || typeof v !== "object") {
+          this.checkValue(v as Primitive, line);
+          return v as Primitive;
+        }
+        const entries: [string, Value][] = Array.isArray(v)
+          ? v.map((x, i) => [String(i), build(x)])
+          : Object.entries(v).map(([key, x]) => [key, build(x)]);
+        return this.allocate(
+          Array.isArray(v) ? "array" : "object",
+          entries,
+          call,
+        ).value;
+      };
+      const value = build(data);
+      return isReference(value)
+        ? { value, source: { kind: "heap", id: value.id } }
+        : computed(value, args, shown);
+    }
+    return unsupported(call, `JSON.${name}() is not available yet`);
+  }
+  /**
+   * `a?.b.c`, `o?.f()`, `f?.()`: one chain, evaluated link by link. Where a
+   * `?.` meets null or undefined, the rest of the chain is skipped, however
+   * long it is. Parentheses end a chain, as in JavaScript.
+   */
+  /** One link of a chain: another optional part, or anything else. */
+  private chainLink(node: t.Expression): Evaluated | Stop {
+    return t.isOptionalMemberExpression(node) ||
+      t.isOptionalCallExpression(node)
+      ? this.optionalChain(node)
+      : this.evaluate(node);
+  }
+  private optionalChain(
+    node: t.OptionalMemberExpression | t.OptionalCallExpression,
+  ): Evaluated | Stop {
+    const link = (n: t.Expression) => this.chainLink(n);
+    if (t.isOptionalMemberExpression(node)) {
+      const object = link(node.object);
+      if ("stopped" in object) return object;
+      if (node.optional && object.value == null)
+        return { stopped: object, link: node.object };
+      return this.getProperty(node, object);
+    }
+    const callee = node.callee;
+    if (t.isOptionalMemberExpression(callee) || t.isMemberExpression(callee)) {
+      const object = link(callee.object);
+      if ("stopped" in object) return object;
+      if (callee.optional && object.value == null)
+        return { stopped: object, link: callee.object };
+      return this.callMethod(node, callee, object);
+    }
+    const fn = link(callee as t.Expression);
+    if ("stopped" in fn) return fn;
+    if (node.optional && fn.value == null) return { stopped: fn, link: callee };
+    if (!isFunctionValue(fn.value))
+      throw new InterpreterError(
+        `'${this.text(callee)}' is not a function.`,
+        this.line(node),
+      );
+    return this.callFunction(node, fn.value);
   }
   /** `...xs` stands for every entry of xs, each still knowing where it lives. */
   private spread(node: t.SpreadElement, into: "array" | "object") {
@@ -842,11 +1362,16 @@ export class Interpreter {
       source: { kind: "heap" as const, id: object.id, key },
     }));
   }
-  private evaluateArguments(nodes: t.CallExpression["arguments"]): Evaluated[] {
+  /** Each argument with the code it came from; `...xs` gives xs[0], xs[1]… */
+  private evaluateArguments(nodes: t.CallExpression["arguments"]): Operand[] {
     return nodes.flatMap((node) =>
       t.isSpreadElement(node)
-        ? this.spread(node, "array")
-        : [this.evaluate(node)],
+        ? this.spread(node, "array").map((e) => ({
+            value: e.value,
+            source: e.source,
+            label: `${this.text(node.argument)}[${e.key}]`,
+          }))
+        : [{ ...this.evaluate(node), label: this.text(node) }],
     );
   }
   /**
@@ -960,14 +1485,36 @@ export class Interpreter {
       ? this.toText(value)
       : value;
   }
-  private toText(value: Value): string {
+  /**
+   * A value as text, the way JavaScript joins an array. An array met again
+   * inside itself is empty text, as in JavaScript. Boxes that share their
+   * contents can describe text far larger than any box, so the length is
+   * counted on the way and the walk stops at the value size limit.
+   */
+  private toText(
+    value: Value,
+    budget = { left: MAX_TEXT },
+    path = new Set<string>(),
+  ): string {
     if (!isReference(value)) return asText(value);
     const object = this.heap.get(value.id)!;
-    return object.type === "array"
-      ? [...object.entries.values()]
-          .map((v) => (v == null ? "" : this.toText(v)))
-          .join(",")
-      : "[object Object]";
+    if (object.type !== "array") return "[object Object]";
+    if (path.has(object.id)) return "";
+    path.add(object.id);
+    const parts: string[] = [];
+    for (const v of object.entries.values()) {
+      const part =
+        v == null
+          ? ""
+          : isReference(v)
+            ? this.toText(v, budget, path)
+            : asText(v);
+      if (!isReference(v)) budget.left -= part.length + 1;
+      if (budget.left < 0) throw new ToolLimitError(tooBig);
+      parts.push(part);
+    }
+    path.delete(object.id);
+    return parts.join(",");
   }
   /** Every scope that can still be reached from a value. */
   private reachableFrom(
@@ -1018,6 +1565,8 @@ export class Interpreter {
     const objects = new Set<string>();
     for (const binding of this.liveBindings())
       this.reachableFrom(binding.value, reachable, objects);
+    for (const value of this.holding)
+      this.reachableFrom(value, reachable, objects);
     this.retained = this.retained.filter((e) => reachable.has(e));
     // An object no arrow leads to is garbage, and leaves the heap.
     for (const id of [...this.heap.keys()])
@@ -1039,11 +1588,8 @@ export class Interpreter {
     return false;
   }
   private checkValue(value: Value, line: number) {
-    if (typeof value === "string" && value.length > 4096)
-      throw new ToolLimitError(
-        "Value size limit reached (4,096 characters). Use a smaller string.",
-        line,
-      );
+    if (typeof value === "string" && value.length > MAX_TEXT)
+      throw new ToolLimitError(tooBig, line);
   }
   private evaluate(node: t.Node, suppress = false): Evaluated {
     const result = this.evaluateNode(node, suppress);
@@ -1138,6 +1684,30 @@ export class Interpreter {
       return { value: undefined, source: { kind: "code", line } };
     }
     if (t.isMemberExpression(node)) return this.getProperty(node);
+    if (
+      t.isOptionalMemberExpression(node) ||
+      t.isOptionalCallExpression(node)
+    ) {
+      const result = this.optionalChain(node);
+      if (!("stopped" in result)) return result;
+      // Say where the chain stopped and what it met: `null?.address.city`.
+      const resolved = `${formatValue(result.stopped.value)}${this.code.slice(result.link.end ?? 0, node.end ?? 0)}`;
+      const operands = [{ ...result.stopped, label: this.text(result.link) }];
+      this.lastEvaluation = { expression: this.text(node), resolved, operands };
+      if (!suppress)
+        this.emit(
+          {
+            type: "evaluate",
+            line,
+            expression: this.text(node),
+            resolved,
+            value: undefined,
+            operands,
+          },
+          node,
+        );
+      return { value: undefined, source: { kind: "evaluation" } };
+    }
     if (t.isFunctionExpression(node) || t.isArrowFunctionExpression(node)) {
       const own = t.isFunctionExpression(node) ? node.id?.name : undefined;
       // `const double = (n) => …` names the function after its variable.
@@ -1155,6 +1725,45 @@ export class Interpreter {
       t.isTSNonNullExpression(node)
     )
       return this.evaluate(node.expression, suppress);
+    if (t.isBinaryExpression(node, { operator: "in" })) {
+      const left = this.evaluate(node.left);
+      const right = this.evaluate(node.right);
+      const key = this.toText(left.value);
+      const object = isReference(right.value)
+        ? this.heap.get(right.value.id)
+        : undefined;
+      if (isFunctionValue(right.value))
+        return unsupported(node, "in on a function");
+      if (!object)
+        throw new InterpreterError(
+          `Cannot use 'in' operator to search for '${key}' in ${right.value === undefined || right.value === null ? String(right.value) : this.toText(right.value)}.`,
+          line,
+        );
+      // `in` also sees what every array or object inherits, like toString.
+      // Only the name is looked up; nothing of the host runs.
+      const value =
+        object.entries.has(key) ||
+        key in (object.type === "array" ? Array.prototype : Object.prototype);
+      const resolved = `${formatValue(left.value)} in ${formatValue(right.value, this.heapSnapshot())}`;
+      const operands: Operand[] = [
+        { ...left, label: this.text(node.left) },
+        { ...right, label: this.text(node.right) },
+      ];
+      this.lastEvaluation = { expression: this.text(node), resolved, operands };
+      if (!suppress)
+        this.emit(
+          {
+            type: "evaluate",
+            line,
+            expression: this.text(node),
+            resolved,
+            value,
+            operands,
+          },
+          node,
+        );
+      return { value, source: { kind: "evaluation" } };
+    }
     if (t.isBinaryExpression(node) || t.isLogicalExpression(node)) {
       const left = this.evaluate(node.left);
       let right: Evaluated | undefined;
@@ -1207,6 +1816,17 @@ export class Interpreter {
           ? node.consequent
           : node.alternate,
       );
+    if (t.isUnaryExpression(node, { operator: "delete" })) {
+      const member = node.argument as t.MemberExpression;
+      const { object, key } = this.place(member, "deleting");
+      if (object.type === "array")
+        return unsupported(
+          node,
+          "delete on an array leaves a hole in it; splice() removes the entry",
+        );
+      if (object.entries.has(key)) this.removeEntry(object, key, node);
+      return { value: true, source: { kind: "evaluation" } };
+    }
     if (t.isUnaryExpression(node)) {
       const argument =
         node.operator === "typeof" &&
@@ -1380,6 +2000,18 @@ export class Interpreter {
       );
       return { value, source: { kind: "memory", id: binding.id } };
     }
+    if (t.isCallExpression(node) && t.isOptionalMemberExpression(node.callee)) {
+      // `(a?.f)()`: parentheses end the chain, but the call is still made on
+      // a, as JavaScript does. A chain that stopped leaves nothing to call.
+      const callee = node.callee;
+      const object = this.chainLink(callee.object);
+      if ("stopped" in object || (callee.optional && object.value == null))
+        throw new InterpreterError(
+          `${this.text(callee)} is not a function.`,
+          line,
+        );
+      return this.callMethod(node, callee, object);
+    }
     if (
       t.isCallExpression(node) &&
       t.isMemberExpression(node.callee) &&
@@ -1452,7 +2084,11 @@ export class Interpreter {
     const args = this.evaluateArguments(call.arguments);
     const convert = models(conversions, name);
     if (convert) {
-      const value = convert(args.map((a) => this.primitive(a.value)));
+      const value = convert(
+        name === "Boolean"
+          ? args.map((a) => !!a.value)
+          : args.map((a) => this.primitive(a.value)),
+      );
       this.emit(
         {
           type: "evaluate",
@@ -1460,10 +2096,7 @@ export class Interpreter {
           expression: this.text(call),
           resolved: `${name}(${args.map((a) => formatValue(a.value, this.heapSnapshot())).join(", ")})`,
           value,
-          operands: args.map((a, i) => ({
-            ...a,
-            label: this.text(call.arguments[i]),
-          })),
+          operands: args,
         },
         call,
       );
@@ -1500,7 +2133,7 @@ export class Interpreter {
     return { value, source: { kind: "input", id: request.id } };
   }
   private callFunction(
-    call: t.CallExpression,
+    call: Call,
     target: FunctionValue,
     // A method calling back passes the arguments itself: entry, index, array.
     given?: Evaluated[],
@@ -1634,7 +2267,9 @@ export class Interpreter {
         callerLine: line,
         value: result.value,
       },
-      call,
+      // A callback returns to the method that called it, not to the code:
+      // `xs.map(f)` is not what one call of f returned.
+      given ? undefined : call,
     );
     return { value: result.value, source: { kind: "return", line } };
   }
@@ -1769,7 +2404,15 @@ export class Interpreter {
         catchable(leaving);
       if (node.finalizer && (finished || onTheWayOut)) {
         this.emit({ type: "finally", line: this.line(node.finalizer) });
-        this.block(node.finalizer);
+        // A throw on its way out is still in flight: what it carries must
+        // outlive the finally block, or the catch would find it collected.
+        const inFlight = leaving instanceof ThrowSignal;
+        if (leaving instanceof ThrowSignal) this.holding.push(leaving.value);
+        try {
+          this.block(node.finalizer);
+        } finally {
+          if (inFlight) this.holding.pop();
+        }
       }
     }
   }
@@ -1823,6 +2466,101 @@ export class Interpreter {
       this.leave(scope);
       this.environment = previous;
     }
+  }
+  /**
+   * for…of and for…in: one new scope per turn, the next item declared in it
+   * (taken apart first, for `const [key, value]`), then the body.
+   */
+  private iterate(
+    node: t.ForOfStatement | t.ForInStatement,
+    kind: LoopKind,
+    // What is being walked: held for as long as the loop runs.
+    walked: Value,
+    next: () =>
+      (Evaluated & { read?: { objectId: string; key: string } }) | undefined,
+  ) {
+    const line = this.line(node);
+    const declaration = node.left as t.VariableDeclaration;
+    const target = declaration.declarations[0];
+    const bindingKind = declaration.kind === "const" ? "const" : "let";
+    // `var` has one variable for the whole function, hoisted already; `let`
+    // and `const` get a fresh one every turn, in a scope of its own.
+    const perTurn = declaration.kind !== "var";
+    const loop = this.enterLoop(kind, line);
+    let broke = false;
+    this.holding.push(walked);
+    try {
+      while (!broke) {
+        const item = next();
+        if (!item) break;
+        this.tick(node);
+        const previous = this.environment;
+        const scope = perTurn
+          ? new Environment(
+              `${kind.replace("-", "")}-${this.serial++}`,
+              `${kind === "for-of" ? "For…of" : "For…in"} · line ${line}`,
+              "block",
+              previous,
+            )
+          : undefined;
+        if (scope) {
+          this.environment = scope;
+          this.environments.push(scope);
+        }
+        try {
+          if (item.read)
+            this.emit(
+              { type: "property-read", line, ...item.read, value: item.value },
+              node.right,
+            );
+          const declare = (name: string, value: Evaluated, at: t.Node) => {
+            const binding = scope
+              ? scope.initialize(name, value.value, bindingKind, line)
+              : this.environment.assign(name, value.value, line);
+            this.emit(
+              {
+                type: "declare",
+                line,
+                name,
+                value: value.value,
+                kind: scope ? bindingKind : "var",
+                variableId: binding.id,
+                source: value.source,
+              },
+              at,
+            );
+          };
+          if (t.isIdentifier(target.id)) declare(target.id.name, item, target);
+          else
+            this.bindPattern(target.id, item, (id, value) =>
+              declare((id as t.Identifier).name, value, id),
+            );
+          this.emit({
+            type: "loop-body-enter",
+            line: this.bodyLine(node.body),
+            ...loop,
+            iteration: ++loop.iteration,
+          });
+          broke = this.loopBody(node.body);
+        } finally {
+          if (scope) {
+            this.leave(scope);
+            this.environment = previous;
+          }
+        }
+        if (!broke)
+          this.emit({
+            type: "loop-back",
+            line: node.body.loc?.end.line ?? line,
+            ...loop,
+          });
+      }
+    } finally {
+      this.holding.pop();
+      this.loops.pop();
+      this.breakables.pop();
+    }
+    this.exitLoop(loop, node, broke);
   }
   private enterLoop(loopKind: LoopKind, conditionLine: number): LoopFrame {
     const loop = {
@@ -1938,83 +2676,48 @@ export class Interpreter {
           "for…of can only go through arrays and text in the visualizer, so far.",
           line,
         );
-      const declaration = node.left as t.VariableDeclaration;
-      const target = declaration.declarations[0];
-      const name = (target.id as t.Identifier).name;
-      const kind = declaration.kind === "const" ? "const" : "let";
-      const loop = this.enterLoop("for-of", line);
-      let broke = false;
-      try {
-        // The length is looked at again every time: entries added on the way
-        // are visited too, as in JavaScript.
-        for (
-          let i = 0;
-          i < (characters?.length ?? object!.entries.size) && !broke;
-          i++
-        ) {
-          this.tick(node);
-          const previous = this.environment;
-          const scope = new Environment(
-            `forof-${this.serial++}`,
-            `For…of · line ${line}`,
-            "block",
-            previous,
-          );
-          this.environment = scope;
-          this.environments.push(scope);
-          try {
-            const key = String(i);
-            const value = characters ? characters[i] : object!.entries.get(key);
-            if (object)
-              this.emit(
-                {
-                  type: "property-read",
-                  line,
-                  objectId: object.id,
-                  key,
-                  value,
-                },
-                node.right,
-              );
-            const binding = scope.initialize(name, value, kind, line);
-            this.emit(
-              {
-                type: "declare",
-                line,
-                name,
-                value,
-                kind,
-                variableId: binding.id,
-                source: object
-                  ? { kind: "heap", id: object.id, key }
-                  : iterable.source,
-              },
-              target,
-            );
-            this.emit({
-              type: "loop-body-enter",
-              line: this.bodyLine(node.body),
-              ...loop,
-              iteration: ++loop.iteration,
-            });
-            broke = this.loopBody(node.body);
-          } finally {
-            this.leave(scope);
-            this.environment = previous;
-          }
-          if (!broke)
-            this.emit({
-              type: "loop-back",
-              line: node.body.loc?.end.line ?? line,
-              ...loop,
-            });
+      let i = 0;
+      // The length is looked at again every time: entries added on the way
+      // are visited too, as in JavaScript.
+      return this.iterate(node, "for-of", iterable.value, () => {
+        if (i >= (characters?.length ?? object!.entries.size)) return;
+        const key = String(i++);
+        return characters
+          ? { value: characters[Number(key)], source: iterable.source }
+          : {
+              value: object!.entries.get(key),
+              source: { kind: "heap", id: object!.id, key },
+              read: { objectId: object!.id, key },
+            };
+      });
+    }
+    if (t.isForInStatement(node)) {
+      const subject = this.evaluate(node.right);
+      const object = isReference(subject.value)
+        ? this.heap.get(subject.value.id)
+        : undefined;
+      // The keys are listed once, at the start. One deleted before its turn
+      // is skipped; one added on the way is not visited. null, undefined and
+      // numbers have no keys: the loop simply runs zero times.
+      const keys = object
+        ? [...object.entries.keys()]
+        : typeof subject.value === "string"
+          ? Array.from({ length: subject.value.length }, (_, n) => String(n))
+          : [];
+      let i = 0;
+      return this.iterate(node, "for-in", subject.value, () => {
+        while (i < keys.length) {
+          const key = keys[i++];
+          if (object && !object.entries.has(key)) continue;
+          // The key comes out of the box, not its value.
+          return {
+            value: key,
+            source: object
+              ? ({ kind: "heap", id: object.id } as Source)
+              : subject.source,
+          };
         }
-      } finally {
-        this.loops.pop();
-        this.breakables.pop();
-      }
-      this.exitLoop(loop, node, broke);
-      return;
+      });
     }
     if (t.isWhileStatement(node)) {
       const loop = this.enterLoop("while", this.line(node.test));

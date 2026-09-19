@@ -52,6 +52,7 @@ const allowed = new Set([
   "DoWhileStatement",
   "ForStatement",
   "ForOfStatement",
+  "ForInStatement",
   "BreakStatement",
   "ContinueStatement",
   "ConditionalExpression",
@@ -61,6 +62,8 @@ const allowed = new Set([
   "AssignmentPattern",
   "CallExpression",
   "MemberExpression",
+  "OptionalMemberExpression",
+  "OptionalCallExpression",
   "ReturnStatement",
   "ThrowStatement",
   "TryStatement",
@@ -96,6 +99,7 @@ const binary = new Set([
   "!==",
   "==",
   "!=",
+  "in",
 ]);
 export function parseCode(code: string): t.File {
   if (code.length > 20_000)
@@ -130,10 +134,16 @@ export function parseCode(code: string): t.File {
       t.isForOfStatement(node) &&
       (node.await ||
         !t.isVariableDeclaration(node.left) ||
+        node.left.declarations.length !== 1)
+    )
+      unsupported(node, "for…of takes one new variable: for (const x of xs)");
+    if (
+      t.isForInStatement(node) &&
+      (!t.isVariableDeclaration(node.left) ||
         node.left.declarations.length !== 1 ||
         !t.isIdentifier(node.left.declarations[0].id))
     )
-      unsupported(node, "for…of takes one new variable: for (const x of xs)");
+      unsupported(node, "for…in takes one new variable: for (const key in o)");
     if (t.isCatchClause(node) && node.param && !t.isIdentifier(node.param))
       unsupported(node, "destructuring");
     if ((t.isBreakStatement(node) || t.isContinueStatement(node)) && node.label)
@@ -152,9 +162,14 @@ export function parseCode(code: string): t.File {
       unsupported(node, node.operator);
     if (
       t.isUnaryExpression(node) &&
-      !["!", "+", "-", "typeof", "void"].includes(node.operator)
+      !["!", "+", "-", "typeof", "void", "delete"].includes(node.operator)
     )
       unsupported(node, node.operator);
+    if (
+      t.isUnaryExpression(node, { operator: "delete" }) &&
+      !t.isMemberExpression(node.argument)
+    )
+      unsupported(node, "delete removes a property, as in delete o.key");
     const place = (n: t.Node) =>
       t.isIdentifier(n) ||
       t.isMemberExpression(n) ||
@@ -186,26 +201,20 @@ export function parseCode(code: string): t.File {
       node.operator !== "="
     )
       unsupported(node, "only = can assign to a pattern");
-    if (t.isMemberExpression(node)) {
-      if (node.optional) unsupported(node, "optional chaining");
+    if (t.isMemberExpression(node) || t.isOptionalMemberExpression(node)) {
       if (t.isPrivateName(node.property)) unsupported(node, "private names");
-      const called = t.isCallExpression(parent) && parent.callee === node;
-      const consoleLog =
-        !node.computed &&
-        t.isIdentifier(node.object, { name: "console" }) &&
-        t.isIdentifier(node.property, { name: "log" });
-      // No native method ever runs: a call names a method the interpreter
-      // models itself, and a computed name could not be checked up front.
-      if (
-        called &&
-        !consoleLog &&
-        (node.computed || !t.isIdentifier(node.property))
-      )
-        unsupported(
-          node,
-          "a method is called by its plain name, like xs.push(1)",
-        );
+      // A computed call reaches only a function the program stored itself
+      // (`fs[0]()`, `actions[name]()`); the interpreter checks that when it
+      // runs. console has nothing stored: it is only ever console.log.
+      if (node.computed && t.isIdentifier(node.object, { name: "console" }))
+        unsupported(node, "console is reserved for console.log");
     }
+    if (
+      t.isOptionalCallExpression(node) &&
+      node.optional &&
+      !t.isIdentifier(node.callee)
+    )
+      unsupported(node, "?.() on a method, like o.f?.(); o?.f() works");
     if (
       t.isIdentifier(node) &&
       node.name === "console" &&
@@ -230,16 +239,20 @@ export function parseCode(code: string): t.File {
   const declared = new Set<string>([
     "Number",
     "String",
+    "Boolean",
     "parseInt",
     "parseFloat",
+    "isNaN",
     "prompt",
   ]);
   const callable = new Set([
     "Identifier",
     "CallExpression",
+    "OptionalCallExpression",
     "FunctionExpression",
     "ArrowFunctionExpression",
     "MemberExpression",
+    "OptionalMemberExpression",
     "TSAsExpression",
     "TSNonNullExpression",
   ]);
@@ -265,7 +278,7 @@ export function parseCode(code: string): t.File {
     }
   });
   each(ast, (node) => {
-    if (!t.isCallExpression(node)) return;
+    if (!t.isCallExpression(node) && !t.isOptionalCallExpression(node)) return;
     if (!callable.has(node.callee.type))
       unsupported(node, "only names and function expressions can be called");
     if (t.isIdentifier(node.callee) && !declared.has(node.callee.name))

@@ -36,7 +36,7 @@ export type Source =
   | { kind: "return"; line: number };
 export type Evaluated = { value: Value; source: Source };
 export type Operand = Evaluated & { label: string };
-export type LoopKind = "while" | "for" | "do-while" | "for-of";
+export type LoopKind = "while" | "for" | "do-while" | "for-of" | "for-in";
 export type LoopStage =
   "initialize" | "condition" | "body" | "update" | "back" | "exit";
 
@@ -167,6 +167,8 @@ type EventPayload =
   | {
       type: "property-delete";
       objectId: string;
+      /** An array loses its last entry; an object loses a property. */
+      objectType: HeapObject["type"];
       key: string;
       previousValue: Value;
     }

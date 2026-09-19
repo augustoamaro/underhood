@@ -140,7 +140,9 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
             ? "A do…while loop runs its body once before it checks anything."
             : event.loopKind === "for-of"
               ? "The next entry is in the loop variable. Execute the statements inside the loop, in order."
-              : "The condition passed. Execute the statements inside the loop, in order.",
+              : event.loopKind === "for-in"
+                ? "The next key is in the loop variable: the name of an entry, not its value. Execute the statements inside the loop, in order."
+                : "The condition passed. Execute the statements inside the loop, in order.",
         label: "Enter loop body",
         tone: "green",
         route: ["Condition", "Body"],
@@ -204,7 +206,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           }
         : {
             title: "Leave the loop.",
-            detail: `${event.loopKind === "for-of" ? "There are no more entries." : "The condition is false."} The loop completed ${count}; execution continues after it.`,
+            detail: `${event.loopKind === "for-of" ? "There are no more entries." : event.loopKind === "for-in" ? "There are no more keys." : "The condition is false."} The loop completed ${count}; execution continues after it.`,
             label: "Exit loop",
             tone: "rose",
             route: ["Condition", "Next statement"],
@@ -243,7 +245,9 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title: `Remove ${event.objectId}[${event.key}].`,
         detail:
-          "The entry is gone and the array is one shorter. Whoever holds a reference to this box sees it shrink.",
+          event.objectType === "array"
+            ? "The entry is gone and the array is one shorter. Whoever holds a reference to this box sees it shrink."
+            : "The property is gone from the object. Whoever holds a reference to this box sees it without it.",
         label: "Remove entry",
         tone: "rose",
         route: ["Heap", "Gone"],

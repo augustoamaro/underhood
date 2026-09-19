@@ -86,9 +86,11 @@ export function ExecutionFlow({
       ? ["Initialize", "Condition", "Body", "Update"]
       : loopKind === "for-of"
         ? ["Next entry", "Body", "Repeat"]
-        : loopKind === "do-while"
-          ? ["Body", "Condition", "Repeat"]
-          : ["Condition", "Body", "Repeat"];
+        : loopKind === "for-in"
+          ? ["Next key", "Body", "Repeat"]
+          : loopKind === "do-while"
+            ? ["Body", "Condition", "Repeat"]
+            : ["Condition", "Body", "Repeat"];
   return (
     <section
       className="panel evaluation-panel"
@@ -446,7 +448,9 @@ export function ExecutionFlow({
                 ? "break ended the loop"
                 : loopKind === "for-of"
                   ? "no entries left"
-                  : "the condition is false"}
+                  : loopKind === "for-in"
+                    ? "no keys left"
+                    : "the condition is false"}
             </p>
           )}
         </div>

@@ -1,8 +1,8 @@
 # Roadmap
 
 What the visualizer teaches today, and the steps that would raise the ceiling.
-Decided together on 2026-09-19. Step 1 is done up to H4 and step 2 is done; the
-rest is not started.
+Decided together on 2026-09-19. Step 1 is done up to H4, steps 2 and 3 are
+done; the rest is not started.
 
 ## Today
 
@@ -10,7 +10,8 @@ The imperative core, functions as values, and the heap (arrays and objects,
 their methods, `this`, destructuring, spread): variables and scope (`var`
 included), decisions and `switch`, loops, recursion, closures, callbacks,
 `throw` / `try` / `catch` / `finally`, the everyday methods of text and numbers,
-`Math`, and conversions. No classes, no asynchrony.
+`Math`, conversions, objects as dictionaries (`for…in`, `delete`, `in`, `?.`)
+and JSON. No classes, no asynchrony.
 
 ## Next steps, in the order that makes sense
 
@@ -56,15 +57,41 @@ Left for later: `split` shows only the array being created, not the
 same numbers, so answering a `prompt()` or opening a shared link never rewrites
 what already happened. Editing the code draws new ones.
 
-### 3. The rest of the heap's vocabulary (small pieces, any order)
+### 3. The rest of the heap's vocabulary (done)
 
-- Arrays: `sort`, `reverse`, `splice`, `findIndex`, `at`; writing `xs.length`.
+Built on 2026-09-19:
+
+- Arrays: `sort` (stable merge sort; the comparison is an ordinary call),
+  `reverse`, `splice`, `findIndex`, `at`, `lastIndexOf`, `flat`, `Array.from`;
+  writing `xs.length` to shorten an array.
 - Objects: `Object.entries`, `for…in`, `delete`, the `in` operator, optional
-  chaining (`o?.a`).
-- Calling a function kept in an array, `fs[0]()`. `o.f()` already works.
-- `JSON.stringify` / `JSON.parse`.
-- `new Error("x")` and `e.message`: only primitives can be thrown today. This
-  one waits for `new`, which arrives with classes (H5).
+  chaining; destructuring in `for…of`.
+- Calling a function kept in a box, `fs[0]()` or `actions[name]()`.
+- `JSON.stringify` / `JSON.parse`; `isNaN`, `Boolean`, `Number.*`,
+  `localeCompare`.
+
+Bugs found on the way, all fixed:
+
+- Object keys were listed in insertion order instead of JavaScript's (whole
+  numbers first).
+- A `for…of` over an array no variable held (`[{…}, {…}]`,
+  `Object.entries(o)`) lost that array to garbage collection mid-loop, and a
+  `finally` block let the collector free a value still being thrown.
+- An arrow into a heap box pointed at empty space after a box above it left.
+- `try` could catch "Date is not available", hiding a gap in the visualizer as
+  if it were the program's error.
+- An independent review then found: arrays that share or contain themselves
+  could freeze the tab in `flat(Infinity)`, `JSON.stringify`, `sort` and `in`
+  (the limits now fire on the way); spread arguments (`Math.max(...xs)`)
+  crashed; `var` in `for…in` / `for…of` acted as a `let` per turn; `for…in`
+  over `null` threw; `indexOf`, `includes` and `lastIndexOf` ignored their
+  start index; `reverse` and `sort` animated values out of slots that already
+  held something else; and the code line showed `xs.map(f)` as one entry, or
+  as what one call of f returned.
+
+Left for later: `new Error("x")` and `e.message` wait for `new`, which arrives
+with classes (H5); `o.f?.()` (an optional call on a method); `fill`,
+`Object.assign`, `Object.fromEntries`.
 
 ### 4. Asynchrony (large, independent of the heap)
 
