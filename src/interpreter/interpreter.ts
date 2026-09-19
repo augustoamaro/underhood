@@ -717,10 +717,61 @@ export class Interpreter {
                       call,
                     ).value,
                 );
-        return this.allocate(
-          "array",
-          list.map((v, i): [string, Value] => [String(i), v]),
+        return this.showBuilt(
           call,
+          this.allocate(
+            "array",
+            list.map((v, i): [string, Value] => [String(i), v]),
+            call,
+          ),
+          args,
+          `Object.${name}(${listed(args)})`,
+        );
+      }
+      if (namespace === "Object" && name === "assign") {
+        if (!object)
+          throw new InterpreterError(
+            "Object.assign() needs an array or an object to copy into.",
+            line,
+          );
+        // Entry by entry into the box that was given, which comes back.
+        for (const source of args.slice(1)) {
+          const from = isReference(source.value)
+            ? this.heap.get(source.value.id)
+            : undefined;
+          if (!from) continue;
+          for (const [key, value] of [...from.entries])
+            this.setProperty(
+              object,
+              key,
+              { value, source: { kind: "heap", id: from.id, key } },
+              call,
+            );
+        }
+        return args[0];
+      }
+      if (namespace === "Object" && name === "fromEntries") {
+        if (object?.type !== "array")
+          throw new InterpreterError(
+            "Object.fromEntries() needs an array of [key, value] pairs.",
+            line,
+          );
+        const entries = [...object.entries.values()].map(
+          (pair): [string, Value] => {
+            const box = isReference(pair) ? this.heap.get(pair.id) : undefined;
+            if (!box)
+              throw new InterpreterError(
+                `Object.fromEntries() needs pairs; it got ${formatValue(pair, this.heapSnapshot())}.`,
+                line,
+              );
+            return [this.toText(box.entries.get("0")), box.entries.get("1")];
+          },
+        );
+        return this.showBuilt(
+          call,
+          this.allocate("object", entries, call),
+          args,
+          `Object.fromEntries(${listed(args)})`,
         );
       }
       return unsupported(call, `${namespace}.${name}() is not available yet`);
@@ -763,10 +814,15 @@ export class Interpreter {
       ];
       if (Array.isArray(result)) {
         result.forEach((part) => this.checkValue(part, line));
-        return this.allocate(
-          "array",
-          result.map((v, i): [string, Value] => [String(i), v]),
+        return this.showBuilt(
           call,
+          this.allocate(
+            "array",
+            result.map((v, i): [string, Value] => [String(i), v]),
+            call,
+          ),
+          operands,
+          shown,
         );
       }
       this.checkValue(result, line);
@@ -921,6 +977,22 @@ export class Interpreter {
           ? read(k)
           : computed(undefined, args, `${shown()}.at(${listed(args)})`);
       }
+      case "fill": {
+        const n = size();
+        const from = args.length > 1 ? whole(args[1]) : 0;
+        const to = args.length > 2 ? whole(args[2]) : n;
+        const start = from < 0 ? Math.max(n + from, 0) : Math.min(from, n);
+        const end = to < 0 ? Math.max(n + to, 0) : Math.min(to, n);
+        for (let i = start; i < end; i++)
+          if (!sameValue(at(i), args[0]?.value))
+            this.setProperty(
+              object,
+              String(i),
+              args[0] ?? { value: undefined, source: { kind: "code", line } },
+              call,
+            );
+        return target;
+      }
       case "reverse": {
         // Pair by pair from the outside in, as JavaScript does: both ends are
         // read before either is written, so each value leaves from where it
@@ -1023,10 +1095,15 @@ export class Interpreter {
           }
         };
         walk(values(), depth, 0);
-        return this.allocate(
-          "array",
-          out.map((v, i): [string, Value] => [String(i), v]),
+        return this.showBuilt(
           call,
+          this.allocate(
+            "array",
+            out.map((v, i): [string, Value] => [String(i), v]),
+            call,
+          ),
+          [{ ...target, label: this.text(callee.object) }, ...args],
+          `${shown()}.flat(${listed(args)})`,
         );
       }
       case "join": {
@@ -1045,10 +1122,15 @@ export class Interpreter {
         const bound = (a?: Evaluated) =>
           a?.value === undefined ? undefined : Number(a.value);
         const part = values().slice(bound(args[0]), bound(args[1]));
-        return this.allocate(
-          "array",
-          part.map((v, i): [string, Value] => [String(i), v]),
+        return this.showBuilt(
           call,
+          this.allocate(
+            "array",
+            part.map((v, i): [string, Value] => [String(i), v]),
+            call,
+          ),
+          [{ ...target, label: this.text(callee.object) }, ...args],
+          `${shown()}.slice(${listed(args)})`,
         );
       }
       case "concat": {
@@ -1060,10 +1142,15 @@ export class Interpreter {
           if (other?.type === "array") all.push(...other.entries.values());
           else all.push(arg.value);
         }
-        return this.allocate(
-          "array",
-          all.map((v, i): [string, Value] => [String(i), v]),
+        return this.showBuilt(
           call,
+          this.allocate(
+            "array",
+            all.map((v, i): [string, Value] => [String(i), v]),
+            call,
+          ),
+          [{ ...target, label: this.text(callee.object) }, ...args],
+          `${shown()}.concat(${listed(args)})`,
         );
       }
       case "forEach":
@@ -1158,23 +1245,58 @@ export class Interpreter {
     // JavaScript has; the visualizer reaches its own only by their plain
     // names. Anything else really is not a function, and the program can
     // catch that.
-    const inherits = object
-      ? object.type === "array"
-        ? Array.prototype
-        : Object.prototype
-      : isFunctionValue(target.value)
-        ? Function.prototype
-        : typeof target.value === "string"
-          ? String.prototype
-          : typeof target.value === "number"
-            ? Number.prototype
-            : Boolean.prototype;
-    if (!object?.entries.has(key) && key in inherits)
+    if (!object?.entries.has(key) && this.inherits(target.value, key))
       return unsupported(
         callee,
         "a method is called by its plain name, like xs.push(1)",
       );
     throw new InterpreterError(`${this.text(callee)} is not a function.`, line);
+  }
+  /**
+   * A method that hands back a new box: the box is created, and then the call
+   * is shown as the computation it was, so the pieces it was given are seen
+   * travelling into it.
+   */
+  private showBuilt(
+    call: Call,
+    made: Evaluated,
+    operands: Operand[],
+    shown: string,
+  ): Evaluated {
+    this.emit(
+      {
+        type: "evaluate",
+        line: this.line(call),
+        expression: this.text(call),
+        resolved: shown,
+        value: made.value,
+        operands,
+      },
+      call,
+    );
+    return made;
+  }
+  /**
+   * Does this value know that name from JavaScript itself (`push`, `toString`)?
+   * Only the name is looked up on the host's prototypes; nothing of the host
+   * runs, and the visualizer models the methods it answers with by hand.
+   */
+  private inherits(value: Value, key: string) {
+    const box = isReference(value) ? this.heap.get(value.id) : undefined;
+    const prototype = box
+      ? box.type === "array"
+        ? Array.prototype
+        : Object.prototype
+      : isFunctionValue(value)
+        ? Function.prototype
+        : typeof value === "string"
+          ? String.prototype
+          : typeof value === "number"
+            ? Number.prototype
+            : typeof value === "boolean"
+              ? Boolean.prototype
+              : undefined;
+    return !!prototype && key in prototype;
   }
   /** Array.from(text | array | { length }, map?): a new array, entry by entry. */
   private arrayFrom(call: Call, args: Evaluated[]): Evaluated {
@@ -1357,6 +1479,28 @@ export class Interpreter {
       if ("stopped" in object) return object;
       if (callee.optional && object.value == null)
         return { stopped: object, link: callee.object };
+      // `o.f?.()`: what stands before the parentheses is looked at first. A
+      // function is called, nothing at all ends the chain, and a name the
+      // value inherits (`xs.push`) is the method the visualizer models.
+      if (node.optional) {
+        const box = isReference(object.value)
+          ? this.heap.get(object.value.id)
+          : undefined;
+        const key = callee.computed
+          ? this.toText(this.evaluate(callee.property).value)
+          : (callee.property as t.Identifier).name;
+        const own = box?.entries.get(key);
+        if (isFunctionValue(own))
+          return this.callFunction(node, own, undefined, object.value);
+        if (own === undefined && this.inherits(object.value, key))
+          return this.callMethod(node, callee, object);
+        if (own == null)
+          return { stopped: { ...object, value: own }, link: callee };
+        throw new InterpreterError(
+          `${this.text(callee)} is not a function.`,
+          this.line(node),
+        );
+      }
       return this.callMethod(node, callee, object);
     }
     const fn = link(callee as t.Expression);

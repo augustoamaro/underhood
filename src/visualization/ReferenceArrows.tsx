@@ -1,7 +1,14 @@
 "use client";
 import { useLayoutEffect, useState } from "react";
 
-type Arrow = { key: string; to: string; path: string; faded: boolean };
+type Arrow = {
+  key: string;
+  to: string;
+  /** The box the reference sits in, when it is an entry of one. */
+  from?: string;
+  path: string;
+  faded: boolean;
+};
 
 /**
  * A reference is a way to a box, and it lasts as long as the reference does:
@@ -68,6 +75,7 @@ export function ReferenceArrows({ revision }: { revision: string }) {
           next.push({
             key: `${index}-${to}`,
             to,
+            from: chip.closest<HTMLElement>("[data-heap-box]")?.dataset.heapBox,
             path: `M ${x1} ${y1} C ${c1} ${y1}, ${c2} ${y2}, ${x2} ${y2}`,
             faded:
               !!chip.closest(".card-dimmed") || !!box.closest(".card-dimmed"),
@@ -129,7 +137,9 @@ export function ReferenceArrows({ revision }: { revision: string }) {
         <path
           key={arrow.key}
           d={arrow.path}
-          data-hot={hot === arrow.to}
+          // Touching a box lights every arrow that reaches it and every one
+          // that leaves it for another box.
+          data-hot={hot === arrow.to || hot === arrow.from}
           data-faded={arrow.faded}
           markerEnd="url(#reference-head)"
         />

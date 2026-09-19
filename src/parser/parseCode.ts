@@ -209,12 +209,7 @@ export function parseCode(code: string): t.File {
       if (node.computed && t.isIdentifier(node.object, { name: "console" }))
         unsupported(node, "console is reserved for console.log");
     }
-    if (
-      t.isOptionalCallExpression(node) &&
-      node.optional &&
-      !t.isIdentifier(node.callee)
-    )
-      unsupported(node, "?.() on a method, like o.f?.(); o?.f() works");
+
     if (
       t.isIdentifier(node) &&
       node.name === "console" &&

@@ -49,9 +49,7 @@ computation, shown in the Expression lab like `Number(x)`. A name the
 visualizer lacks (`JSON`, `Date`, `document`) now answers "not available in
 the visualizer yet" instead of "declare it before using it".
 
-Left for later: `split` shows only the array being created, not the
-`"a,b".split(",")` computation that led to it (the same is true of `slice` and
-`concat` on arrays); regular expressions.
+Left for later: regular expressions.
 
 `Math.random()` is seeded by the program's text: the same code always draws the
 same numbers, so answering a `prompt()` or opening a shared link never rewrites
@@ -90,8 +88,9 @@ Bugs found on the way, all fixed:
   as what one call of f returned.
 
 Left for later: `new Error("x")` and `e.message` wait for `new`, which arrives
-with classes (H5); `o.f?.()` (an optional call on a method); `fill`,
-`Object.assign`, `Object.fromEntries`.
+with classes (H5). The rest was finished on 2026-09-19: `o.f?.()`, `fill`,
+`Object.assign`, `Object.fromEntries`, and the computation behind every box a
+method hands back.
 
 ### 4. Asynchrony (large, independent of the heap)
 
@@ -113,5 +112,3 @@ Modules, the DOM, `fetch`, generators, real TypeScript type checking.
   keeps one height.
 - An anonymous function returned from a call shows as `ƒ anonymous()`, as in
   JavaScript, where it has no name either.
-- Hovering a heap box lights the arrows that arrive at it, not the ones that
-  leave it for another box. The design says "the arrows that touch it".
