@@ -63,10 +63,13 @@ export function HelpDialog({
           <li>
             <b>Arrange your workspace.</b>
             <span>
-              Drag cards by their titles and drag the canvas background to pan.
-              Use + / − to zoom, Fit all cards to see everything, or Focus
-              active cards to frame the origin and destination. Reset card
-              positions restores the layout without changing execution.
+              Everything lives on one canvas, the source code included. Scroll
+              or pinch to zoom, drag the background to pan, and drag cards by
+              their titles. Over a long program or console the wheel scrolls
+              that card instead. Fit all cards shows everything, Focus active
+              cards frames the origin and destination, and Reset card positions
+              restores the layout without changing execution. Your code runs
+              locally in this browser tab.
             </span>
           </li>
           <li>

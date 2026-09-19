@@ -126,12 +126,20 @@ export function useExecutionSession(
     setRevision((r) => r + 1);
   }
   useEffect(() => {
+    // :focus-visible cannot tell these apart; it matches after any key press.
+    let tabbedIntoCard = false;
+    const handlePointer = () => {
+      tabbedIntoCard = false;
+    };
     const handleKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
+      if (e.key === "Tab") tabbedIntoCard = true;
       if (
         ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
         target.isContentEditable ||
-        target.closest("[data-execution-canvas]") ||
+        // A card reached with Tab owns the arrow keys (they move it). A card
+        // that was merely clicked must not swallow playback shortcuts.
+        (tabbedIntoCard && target.classList.contains("react-flow__node")) ||
         helpOpen ||
         editing ||
         e.metaKey ||
@@ -146,10 +154,12 @@ export function useExecutionSession(
       }
       if (e.key === "ArrowRight") {
         e.preventDefault();
+        e.stopPropagation();
         next();
       }
       if (e.key === "ArrowLeft") {
         e.preventDefault();
+        e.stopPropagation();
         previous();
       }
       if (e.key.toLowerCase() === "r") {
@@ -157,8 +167,13 @@ export function useExecutionSession(
         reset();
       }
     };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
+    // Capture phase: playback decides before React Flow's own key handling.
+    window.addEventListener("keydown", handleKey, true);
+    window.addEventListener("pointerdown", handlePointer, true);
+    return () => {
+      window.removeEventListener("keydown", handleKey, true);
+      window.removeEventListener("pointerdown", handlePointer, true);
+    };
   }, [togglePlay, next, previous, reset, helpOpen, editing]);
   return {
     trace,

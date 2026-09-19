@@ -1,5 +1,13 @@
 "use client";
-import { createContext, useContext, useMemo } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Background,
   ReactFlow,
@@ -13,12 +21,20 @@ import {
 import { Focus, Maximize, Minus, Plus, RotateCcw, Move } from "lucide-react";
 import { useJourney } from "../animation/useJourney";
 import type { ExecutionEvent, RuntimeState } from "../trace/events";
+import {
+  CARD_WIDTH,
+  CODE_WIDTH,
+  INPUT_HEIGHT,
+  layoutFor,
+  layouts,
+  type CardArea,
+  type LayoutKind,
+} from "../animation/canvasLayout";
 import { MemoryPanel } from "./MemoryPanel";
 import { ExecutionFlow } from "./ExecutionFlow";
 import { CallStack } from "./CallStack";
 import { ConsolePanel } from "./ConsolePanel";
 
-type CardArea = "memory" | "evaluation" | "stack" | "console";
 type CardNode = Node<{ area: CardArea }, "runtime">;
 type Props = {
   state: RuntimeState;
@@ -27,14 +43,17 @@ type Props = {
   loopKind?: "while" | "for";
   speed: number;
   focus: boolean;
+  /** Source editor, rendered as a canvas card so it pans and zooms too. */
+  codePanel: ReactNode;
+  /** Present only for programs that call prompt(). */
+  inputPanel?: ReactNode;
+  awaitingInput: boolean;
+  editing: boolean;
+  legend?: ReactNode;
 };
 const SceneContext = createContext<Props | null>(null);
-const positions: Record<CardArea, { x: number; y: number }> = {
-  memory: { x: 30, y: 35 },
-  evaluation: { x: 475, y: 35 },
-  stack: { x: 30, y: 495 },
-  console: { x: 475, y: 495 },
-};
+const positions = layouts.grid.positions;
+const CODE_EDITING_WIDTH = 640;
 const initialNodes: CardNode[] = (Object.keys(positions) as CardArea[]).map(
   (area) => ({
     id: area,
@@ -42,12 +61,42 @@ const initialNodes: CardNode[] = (Object.keys(positions) as CardArea[]).map(
     position: positions[area],
     data: { area },
     dragHandle: ".panel-heading",
-    style: { width: 385 },
+    style: { width: area === "code" ? CODE_WIDTH : CARD_WIDTH },
     deletable: false,
   }),
 );
 const notifyLayout = () =>
   window.dispatchEvent(new Event("underhood:canvas-layout"));
+
+/** The wheel zooms the canvas, except over card content that can scroll. */
+function useScrollBeforeZoom() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const card = ref.current;
+    if (!card) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return; // Pinch gestures always zoom.
+      for (
+        let node = e.target as HTMLElement | null;
+        node && node !== card;
+        node = node.parentElement
+      ) {
+        const overflow = getComputedStyle(node).overflowY;
+        if (
+          node.tagName === "TEXTAREA" ||
+          ((overflow === "auto" || overflow === "scroll") &&
+            node.scrollHeight > node.clientHeight + 1)
+        ) {
+          e.stopPropagation();
+          return;
+        }
+      }
+    };
+    card.addEventListener("wheel", onWheel, { passive: true });
+    return () => card.removeEventListener("wheel", onWheel);
+  }, []);
+  return ref;
+}
 
 function RuntimeCard({ data }: NodeProps<CardNode>) {
   const p = useContext(SceneContext)!;
@@ -56,8 +105,10 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
   const source = transfer?.fromArea === data.area;
   const destination = transfer?.toArea === data.area;
   const dimmed = p.focus && !!transfer && !source && !destination;
+  const ref = useScrollBeforeZoom();
   return (
     <div
+      ref={ref}
       className={`runtime-card tone-${transfer?.tone ?? "blue"} ${dimmed ? "card-dimmed" : ""} ${source || destination ? "card-engaged" : ""}`}
       data-card={data.area}
       data-active={source || destination}
@@ -71,7 +122,11 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
               : "Destination"}
         </div>
       )}
-      {data.area === "memory" ? (
+      {data.area === "code" ? (
+        p.codePanel
+      ) : data.area === "input" ? (
+        p.inputPanel
+      ) : data.area === "memory" ? (
         <MemoryPanel state={p.state} event={p.event} speed={p.speed} />
       ) : data.area === "evaluation" ? (
         <ExecutionFlow
@@ -90,7 +145,13 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
 }
 const nodeTypes = { runtime: RuntimeCard };
 
-function CanvasTools({ resetLayout }: { resetLayout: () => void }) {
+function CanvasTools({
+  resetLayout,
+  legend,
+}: {
+  resetLayout: () => void;
+  legend?: ReactNode;
+}) {
   const { zoomIn, zoomOut, fitView } = useReactFlow<CardNode>();
   const { zoom } = useViewport();
   const journey = useJourney();
@@ -103,8 +164,11 @@ function CanvasTools({ resetLayout }: { resetLayout: () => void }) {
     <div className="canvas-tools" aria-label="Canvas controls">
       <div className="canvas-instructions">
         <Move size={13} />
-        <span>Drag cards by their title. Drag the background to pan.</span>
+        <span>
+          Scroll to zoom. Drag the background to pan, cards by their title.
+        </span>
       </div>
+      {legend}
       <div className="canvas-actions">
         <button
           aria-label="Zoom out"
@@ -159,26 +223,90 @@ function CanvasScene(p: Props) {
   const [nodes, setNodes, onNodesChange] =
     useNodesState<CardNode>(initialNodes);
   const { fitView } = useReactFlow<CardNode>();
+  const canvas = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<LayoutKind>("grid");
+  const hasInput = useRef(false);
+  const showInput = !!p.inputPanel;
   const value = useMemo(() => p, [p]);
-  function resetLayout() {
+  function arrange() {
+    const box = canvas.current?.getBoundingClientRect();
+    const kind = box
+      ? layoutFor(box.width, box.height, hasInput.current)
+      : "grid";
+    setLayout(kind);
     setNodes((nodes) =>
-      nodes.map((n) => ({ ...n, position: positions[n.data.area] })),
+      nodes.map((n) => ({
+        ...n,
+        position: layouts[kind].positions[n.data.area],
+      })),
     );
     requestAnimationFrame(() => {
       fitView({ padding: 0.12, maxZoom: 1 });
       notifyLayout();
     });
   }
+  // Arrange from the measured canvas on mount, and again whenever the input
+  // card joins or leaves the scene.
+  const arrangeLatest = useRef(arrange);
+  useEffect(() => {
+    hasInput.current = showInput;
+    arrangeLatest.current();
+  }, [showInput]);
+  // A waiting prompt must never sit outside the view.
+  useEffect(() => {
+    if (!p.awaitingInput) return;
+    const card = canvas.current?.querySelector('[data-card="input"]');
+    const view = canvas.current?.getBoundingClientRect();
+    const box = card?.getBoundingClientRect();
+    if (
+      view &&
+      box &&
+      (box.left < view.left ||
+        box.top < view.top ||
+        box.right > view.right ||
+        box.bottom > view.bottom)
+    )
+      fitView({
+        nodes: [{ id: "input" }, { id: "code" }],
+        padding: 0.15,
+        maxZoom: 1,
+        duration: 180,
+      });
+  }, [p.awaitingInput, fitView]);
+  // The editor needs room; while editing it may overlap its neighbours.
+  const shown = useMemo(
+    () =>
+      nodes.map((n) =>
+        n.id === "code"
+          ? {
+              ...n,
+              zIndex: p.editing ? 10 : 0,
+              style: {
+                width: p.editing ? CODE_EDITING_WIDTH : CODE_WIDTH,
+                height: layouts[layout].codeHeight,
+              },
+            }
+          : n.id === "input"
+            ? {
+                ...n,
+                hidden: !showInput,
+                style: { width: CARD_WIDTH, height: INPUT_HEIGHT },
+              }
+            : n,
+      ),
+    [nodes, p.editing, showInput, layout],
+  );
   return (
     <SceneContext.Provider value={value}>
-      <CanvasTools resetLayout={resetLayout} />
+      <CanvasTools resetLayout={arrange} legend={p.legend} />
       <div
+        ref={canvas}
         className="execution-canvas"
         data-execution-canvas
         aria-label="Execution canvas"
       >
         <ReactFlow<CardNode>
-          nodes={nodes}
+          nodes={shown}
           nodeTypes={nodeTypes}
           onNodesChange={(changes) => {
             onNodesChange(changes);
@@ -190,16 +318,15 @@ function CanvasScene(p: Props) {
           fitView
           fitViewOptions={{ padding: 0.12, maxZoom: 1 }}
           minZoom={0.25}
-          maxZoom={1.8}
+          maxZoom={2.5}
           nodesConnectable={false}
           deleteKeyCode={null}
           colorMode="dark"
           panOnDrag
           zoomOnDoubleClick={false}
-          zoomOnScroll={false}
+          zoomOnScroll
           zoomOnPinch
           selectionOnDrag={false}
-          preventScrolling={false}
           ariaLabelConfig={{
             "node.a11yDescription.default":
               "Drag a card by its title. Use arrow keys when focused to reposition it.",

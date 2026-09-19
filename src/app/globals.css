@@ -3805,3 +3805,196 @@ main {
     height: 560px;
   }
 }
+
+/* ── Full-canvas shell ─────────────────────────────────────────────────────
+   The page never scrolls. Header and HUD rows keep their size; the canvas
+   takes every remaining pixel and owns zoom and pan. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+.app-shell {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.app-shell > .app-header {
+  flex-shrink: 0;
+  height: 56px;
+  padding-inline: 16px;
+}
+main.workspace {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  border-radius: 0;
+  background: #10151c;
+}
+.hud {
+  flex-shrink: 0;
+  background: #181b23;
+}
+.hud-top {
+  border-bottom: 1px solid #2e3540;
+}
+.hud-top .transport-controls {
+  position: static;
+  border-radius: 0;
+  overflow: visible;
+}
+.hud-top .transfer-dock {
+  border-bottom: 0;
+}
+.hud-top .error-banner {
+  margin: 0 16px 12px;
+}
+.workspace .canvas-tools {
+  flex-shrink: 0;
+}
+.workspace .canvas-tools .value-legend {
+  margin: 0;
+  gap: 14px;
+  font-size: 10px;
+}
+.workspace .execution-canvas {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.runtime-card[data-card="code"],
+.runtime-card[data-card="input"] {
+  height: 100%;
+}
+.execution-canvas .input-panel {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.execution-canvas .input-history {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+/* The card already dims with the rest of the canvas. */
+[data-focus-path="true"]
+  .execution-canvas
+  .input-panel:not(.journey-source-panel):not(.journey-target-panel) {
+  opacity: 1;
+}
+.execution-canvas .code-panel {
+  height: 100%;
+  min-height: 0;
+  border-color: #444352;
+}
+.execution-canvas .code-scroll {
+  min-height: 0;
+  max-height: none;
+}
+.execution-canvas .edit-area {
+  min-height: 0;
+  overflow: hidden;
+}
+.execution-canvas .edit-area textarea {
+  min-height: 0;
+  resize: none;
+  font-size: 13px;
+  cursor: text;
+}
+.execution-canvas .code-footer {
+  flex-shrink: 0;
+}
+.hud-bottom {
+  border-top: 1px solid #2e3540;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+.hud-bottom .current-step {
+  margin: 0;
+  min-height: 0;
+  padding: 10px 16px 12px;
+  border: 0;
+  border-right: 1px solid #2e3540;
+  border-radius: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+}
+.hud-bottom .current-step .current-step-top {
+  grid-column: 1/-1;
+  margin-bottom: 6px;
+}
+.hud-bottom .current-step h3 {
+  font-size: 13px;
+  margin: 0 0 3px;
+}
+.hud-bottom .current-step p {
+  grid-column: 1;
+  margin: 0;
+  max-width: 85ch;
+  font-size: 11px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hud-bottom .current-step .event-route {
+  grid-column: 2;
+  grid-row: 2/4;
+  align-self: center;
+  margin-top: 0;
+}
+.hud-bottom .timeline-panel {
+  border: 0;
+  border-radius: 0;
+  align-content: center;
+}
+@media (min-width: 1300px) {
+  .hud-top .transport-controls {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .hud-top .playground-toolbar {
+    border-bottom: 0;
+    border-right: 1px solid #2e3540;
+    align-self: stretch;
+  }
+}
+@media (max-width: 1100px) {
+  .workspace .canvas-tools .value-legend {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .app-shell > .app-header {
+    height: auto;
+    padding-inline: 12px;
+  }
+  .hud-bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hud-bottom .current-step {
+    border-right: 0;
+    display: block;
+    padding: 8px 12px;
+  }
+  .hud-bottom .current-step .event-route,
+  .hud-bottom .current-step .current-step-top,
+  .hud-top .transfer-stages {
+    display: none;
+  }
+  .hud-bottom .timeline-panel {
+    padding: 8px 12px 10px;
+    border-top: 1px solid #2e3540;
+  }
+}

@@ -93,6 +93,7 @@ export function CodePanel(p: Props) {
         <div className="edit-area">
           <textarea
             ref={textarea}
+            className="nodrag nopan"
             aria-label="Code editor"
             spellCheck={false}
             value={p.draft}

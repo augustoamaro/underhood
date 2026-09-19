@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open the URL printed by Next.js (normally `http://localhost:3000`). If the port is already occupied, Next.js chooses another available port. The current development session uses **http://localhost:3001**.
+Open the URL printed by Next.js (normally `http://localhost:3000`). If the port is already occupied, Next.js chooses another available port.
 
 ```sh
 npm test           # Interpreter behavior and safety regressions
@@ -33,11 +33,11 @@ npm start          # Serve the production build
 6. Select the pencil to paste your own code. **Apply code** parses it and prepares a fresh trace; it does not run arbitrary JavaScript.
 7. Select a timeline mark to inspect a particular event.
 8. When `prompt()` is reached, answer in **Program input**. **Send** returns a string (even for digits); **Cancel** returns `null`. `Number(...)` shows a separate conversion event. Playback waits for your response. **Previous** and **Replay** reuse recorded responses; **Change inputs** starts over.
-9. Drag execution cards by their titles, or drag the canvas background to pan. Use **+ / −** (or pinch) to zoom, **Fit all cards** to frame the entire scene, and **Focus active cards** to frame the current origin and destination. **Reset card positions** restores the layout without restarting execution.
+9. The whole scene is one canvas. **Scroll or pinch** to zoom, drag the background to pan, and drag cards by their titles. Over a card whose content overflows (a long program, a full console) the wheel scrolls that card instead. **Fit all cards** frames the entire scene, **Focus active cards** frames the current origin and destination, and **Reset card positions** restores the layout without restarting execution.
 
-The source editor has its own column and independent scrolling. Editing gives it extra width. Memory, expression evaluation, stack, and console are movable React Flow cards. Controls, program inputs, explanations, and the timeline sit outside the canvas. On narrow screens the source pane sits above the execution workspace. The active origin and destination stay illuminated, while Focus path darkens unrelated cards. Rails route around card boundaries instead of across their contents, and update when cards move or the viewport changes.
+The page itself never scrolls. Source code, memory, expression evaluation, stack, and console are movable React Flow cards; programs that call `prompt()` add a Program input card, and the canvas frames it whenever a question is waiting outside the view. The editor card widens while you edit. Controls and the From → To strip stay fixed above the canvas; the explanation and the timeline stay fixed below it, so zooming never hides them. The starting arrangement is chosen from the canvas shape: two rows normally, one row on short, wide screens. The active origin and destination stay illuminated, while Focus path darkens unrelated cards. Rails route around card boundaries instead of across their contents, and update when cards move or the viewport changes.
 
-Keyboard: **Space** plays or pauses, **→** steps forward, **←** goes back, **R** resets. In the editor, **Tab** inserts two spaces and **Ctrl/Cmd + Enter** applies changes. Shortcuts are inactive while typing, using the guide, or focusing a canvas card; arrow keys reposition focused cards.
+Keyboard: **Space** plays or pauses, **→** steps forward, **←** goes back, **R** resets. In the editor, **Tab** inserts two spaces and **Ctrl/Cmd + Enter** applies changes. Shortcuts are inactive while typing or using the guide. Clicking inside a card keeps them active; a card reached with **Tab** owns the arrow keys instead (**Enter** selects it, arrows reposition it).
 
 The interface follows the system's reduced-motion preference. The state and explanatory text remain available when movement is disabled.
 
@@ -62,14 +62,15 @@ Source code
 - `src/animation/useJourney.tsx`: one pausable, speed-aware clock shared by moving packets, destination values, calculation results, and autoplay. Previous and timeline seeking restore snapshots immediately.
 - `src/animation/railGeometry.ts`: orthogonal routing and distance-based interpolation; a packet follows the exact path drawn by its connecting rail.
 - `src/animation/panelRouting.ts`: obstacle-aware paths around card boundaries, constrained to the canvas for transfers between canvas cards.
-- `src/visualization/ExecutionCanvas.tsx`: movable React Flow cards, zoom, pan, focus controls, and source/destination lighting. Layout changes never change interpreter state.
+- `src/animation/canvasLayout.ts`: card arrangements and the choice between them, as pure geometry.
+- `src/visualization/ExecutionCanvas.tsx`: the full-window canvas: movable React Flow cards (source code and program input included), wheel zoom that yields to scrollable card content, pan, focus controls, and source/destination lighting. Layout changes never change interpreter state.
 - `src/visualization/`: code, memory, expression lab, call stack, console, and a shared moving-value overlay.
 - `src/hooks/useExecutionSession.ts`: recorded inputs, trace generation, playback cursor, pause/resume, reset, and keyboard shortcuts.
 - `src/components/ExecutionTimeline.tsx`: timeline and seeking, including traces that grow after an input.
 - `src/visualization/InputPanel.tsx`: simulated prompts and immutable input history.
 - `src/visualization/TemplateAssembly.tsx`: inserts evaluated operands between literal string segments.
 - `src/examples/examples.ts`: seven editable sample programs, including the input loop and accumulator.
-- `src/App.tsx`: composes the source editor and execution workspace.
+- `src/App.tsx`: composes the fixed HUD rows and the canvas between them.
 
 Each event has a source line and execution context. Values carry their origin (code, memory, expression, or returned value). Each trace step holds its own state snapshot; going backward selects an earlier snapshot instead of attempting to reverse arbitrary mutations. Playback only selects snapshots. When a prompt needs a new response, interpretation suspends. Submitting it regenerates the bounded trace using recorded answers; its existing prefix stays identical, and the cursor advances to the response event. No host JavaScript is executed.
 
