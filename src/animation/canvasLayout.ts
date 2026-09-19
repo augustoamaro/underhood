@@ -43,6 +43,11 @@ export const layouts: Record<LayoutKind, Layout> = {
     codeHeight: 510,
   },
 };
+/** Tells whatever draws over the cards (rails, reference arrows) to measure
+    again: a card moved, or something inside one did. */
+export const notifyLayout = () =>
+  window.dispatchEvent(new Event("underhood:canvas-layout"));
+
 export const CARD_WIDTH = 385;
 export const CODE_WIDTH = 430;
 export const INPUT_HEIGHT = 320;

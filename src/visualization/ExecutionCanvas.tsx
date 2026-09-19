@@ -37,6 +37,7 @@ import {
   arranged,
   layoutFor,
   layouts,
+  notifyLayout,
   settle,
   type CardArea,
   type LayoutKind,
@@ -86,8 +87,6 @@ const FIT = {
   padding: { top: "84px", right: "32px", bottom: "32px", left: "32px" },
   maxZoom: 1,
 } as const;
-const notifyLayout = () =>
-  window.dispatchEvent(new Event("underhood:canvas-layout"));
 
 /** The wheel zooms the canvas, except over card content that can scroll. */
 function useScrollBeforeZoom() {

@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Boxes } from "lucide-react";
 import { Dust, turnToDust } from "./Dust";
 import { useJourney } from "../animation/useJourney";
+import { notifyLayout } from "../animation/canvasLayout";
 import {
   formatValue,
   isReference,
@@ -29,12 +30,15 @@ export function HeapPanel({ heap }: { heap: HeapObject[] }) {
             Arrays and objects live here. Variables only hold the way to them.
           </p>
         )}
-        <AnimatePresence initial={false}>
+        {/* A box that leaves, or grows, moves the ones below it without
+          resizing the card: the arrows into them have to be told. */}
+        <AnimatePresence initial={false} onExitComplete={notifyLayout}>
           {heap.map((object) => {
             const born = journey.received(`heap-${object.id}`);
             return (
               <motion.div
                 layout={!reduced}
+                onLayoutAnimationComplete={notifyLayout}
                 exit={reduced ? { opacity: 0 } : turnToDust}
                 className={`heap-object ${born ? "" : "value-awaiting"}`}
                 key={object.id}
