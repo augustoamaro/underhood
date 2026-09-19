@@ -61,6 +61,15 @@ export const examples = [
     code: 'const cart = ["tea"];\ncart.push("milk", "rice");\n\nlet letters = 0;\nfor (const item of cart) {\n  letters += item === "tea" ? 3 : 4;\n}\n\nconst last = cart.pop();\nconst first = cart.shift();\n\nconsole.log(cart, first, last, letters);',
   },
   {
+    id: "swap",
+    name: "Swap two entries",
+    filename: "swap.js",
+    concept: "Two values trade places.",
+    description:
+      "The right side is read in full before anything is written, so no temporary variable of your own is needed.",
+    code: "const xs = [3, 1, 2];\n\n[xs[0], xs[1]] = [xs[1], xs[0]];\n\nconsole.log(xs);",
+  },
+  {
     id: "map-filter",
     name: "map / filter / reduce",
     filename: "prices.js",
@@ -68,6 +77,15 @@ export const examples = [
     description:
       "No magic: each method calls your function for every entry, and you can watch every call go on and off the stack.",
     code: "const prices = [10, 25, 40];\n\nconst cheap = prices.filter((p) => p < 30);\nconst doubled = cheap.map((p) => p * 2);\nconst total = doubled.reduce((sum, p) => sum + p, 0);\n\nconsole.log(cheap, doubled, total);",
+  },
+  {
+    id: "object",
+    name: "Objects & this",
+    filename: "account.js",
+    concept: "this is whatever stands before the dot.",
+    description:
+      "A method finds its object through this; destructuring and spread take an object apart and build a new one.",
+    code: 'const account = {\n  owner: "Ana",\n  balance: 100,\n  deposit(amount) {\n    this.balance += amount;\n    return this.balance;\n  },\n};\n\naccount.deposit(50);\n\nconst { owner, balance } = account;\nconst copy = { ...account, owner: "Bia" };\n\nconsole.log(owner, balance, copy.owner, copy === account);',
   },
   {
     id: "function",

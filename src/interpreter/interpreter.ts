@@ -82,6 +82,7 @@ export class Interpreter {
   // Scopes whose code has finished but which a function still remembers.
   private retained: Environment[] = [];
   private nameHint?: string;
+  private thisUsers = new WeakMap<t.Function, boolean>();
   // Arrays and objects. Variables and entries hold references into here.
   private heap = new Map<
     string,
@@ -191,12 +192,14 @@ export class Interpreter {
     for (const statement of statements) {
       if (t.isVariableDeclaration(statement) && statement.kind !== "var")
         for (const declaration of statement.declarations) {
-          if (!t.isIdentifier(declaration.id)) unsupported(declaration);
-          this.environment.reserve(
-            declaration.id.name,
-            statement.kind as "let" | "const",
-            this.line(declaration),
-          );
+          for (const name of Object.keys(
+            t.getBindingIdentifiers(declaration.id),
+          ))
+            this.environment.reserve(
+              name,
+              statement.kind as "let" | "const",
+              this.line(declaration),
+            );
         }
       if (t.isFunctionDeclaration(statement) && statement.id) {
         const name = statement.id.name;
@@ -247,9 +250,11 @@ export class Interpreter {
     const visit = (node: t.Node | null | undefined): void => {
       if (!node || t.isFunction(node)) return;
       if (t.isVariableDeclaration(node) && node.kind === "var") {
-        for (const declaration of node.declarations) {
-          if (!t.isIdentifier(declaration.id)) continue;
-          const binding = this.environment.hoistVar(declaration.id.name);
+        for (const name of node.declarations.flatMap((d) =>
+          Object.keys(t.getBindingIdentifiers(d.id)),
+        )) {
+          const declaration = node;
+          const binding = this.environment.hoistVar(name);
           if (binding)
             this.emit({
               type: "declare",
@@ -282,9 +287,7 @@ export class Interpreter {
       id,
       name,
       params: node.params.map((p) =>
-        t.isAssignmentPattern(p)
-          ? (p.left as t.Identifier).name
-          : (p as t.Identifier).name,
+        this.text(t.isAssignmentPattern(p) ? p.left : p),
       ),
     };
   }
@@ -334,6 +337,11 @@ export class Interpreter {
       ? this.toText(this.evaluate(node.property).value)
       : (node.property as t.Identifier).name;
     const line = this.line(node);
+    if (target.value == null && t.isThisExpression(node.object))
+      throw new InterpreterError(
+        `this is undefined here: the function was called on its own, with no object before the dot, so there is nothing for this.${key} to read.`,
+        line,
+      );
     if (target.value == null)
       throw new InterpreterError(
         `Cannot ${doing === "reading" ? "read" : "set"} properties of ${formatValue(target.value)} (${doing} '${key}').`,
@@ -442,7 +450,7 @@ export class Interpreter {
       return { value, source: { kind: "evaluation" } };
     };
     if (namespace === "Object" || namespace === "Array") {
-      const args = call.arguments.map((a) => this.evaluate(a));
+      const args = this.evaluateArguments(call.arguments);
       const subject = args[0]?.value;
       const object = isReference(subject)
         ? this.heap.get(subject.id)
@@ -475,12 +483,15 @@ export class Interpreter {
     const object = isReference(target.value)
       ? this.heap.get(target.value.id)
       : undefined;
+    const own = object?.entries.get(name);
+    if (isFunctionValue(own))
+      return this.callFunction(call, own, undefined, target.value);
     if (!object || object.type !== "array")
       throw new InterpreterError(
         `Only arrays have methods in the visualizer, so far; ${this.text(callee.object)} is ${formatValue(target.value, this.heapSnapshot())}.`,
         line,
       );
-    const args = call.arguments.map((a) => this.evaluate(a));
+    const args = this.evaluateArguments(call.arguments);
     const size = () => object.entries.size;
     const at = (i: number) => object.entries.get(String(i));
     const entry = (i: number): Evaluated => ({
@@ -668,6 +679,134 @@ export class Interpreter {
         return unsupported(call, `.${name}() is not available yet`);
     }
   }
+  /** `...xs` stands for every entry of xs, each still knowing where it lives. */
+  private spread(node: t.SpreadElement, into: "array" | "object") {
+    const from = this.evaluate(node.argument);
+    const object = isReference(from.value)
+      ? this.heap.get(from.value.id)
+      : undefined;
+    if (!object || (into === "array" && object.type !== "array"))
+      throw new InterpreterError(
+        `Only ${into === "array" ? "arrays" : "arrays and objects"} can be spread here; ${this.text(node.argument)} is ${formatValue(from.value, this.heapSnapshot())}.`,
+        this.line(node),
+      );
+    return [...object.entries].map(([key, value]) => ({
+      key,
+      value,
+      source: { kind: "heap" as const, id: object.id, key },
+    }));
+  }
+  private evaluateArguments(nodes: t.CallExpression["arguments"]): Evaluated[] {
+    return nodes.flatMap((node) =>
+      t.isSpreadElement(node)
+        ? this.spread(node, "array")
+        : [this.evaluate(node)],
+    );
+  }
+  /**
+   * Destructuring, in one place: a pattern is taken apart against a value and
+   * every name (or, in an assignment, every place) it reaches gets `bind`.
+   */
+  private bindPattern(
+    pattern: t.Node,
+    given: Evaluated,
+    bind: (target: t.Identifier | t.MemberExpression, value: Evaluated) => void,
+  ): void {
+    if (t.isIdentifier(pattern) || t.isMemberExpression(pattern))
+      return bind(pattern, given);
+    if (t.isAssignmentPattern(pattern))
+      return this.bindPattern(
+        pattern.left,
+        given.value === undefined ? this.evaluate(pattern.right) : given,
+        bind,
+      );
+    const line = this.line(pattern);
+    if (given.value == null)
+      throw new InterpreterError(
+        `Cannot destructure ${formatValue(given.value)}: there is nothing inside it to take.`,
+        line,
+      );
+    const object = isReference(given.value)
+      ? this.heap.get(given.value.id)
+      : undefined;
+    if (!object) return unsupported(pattern, "destructuring a primitive value");
+    const read = (key: string): Evaluated => {
+      const value = object.entries.get(key);
+      this.emit(
+        { type: "property-read", line, objectId: object.id, key, value },
+        pattern,
+      );
+      return { value, source: { kind: "heap", id: object.id, key } };
+    };
+    const rest = (type: HeapObject["type"], entries: [string, Value][]) =>
+      this.allocate(type, entries, pattern);
+    if (t.isArrayPattern(pattern)) {
+      if (object.type !== "array")
+        return unsupported(pattern, "array destructuring of an object");
+      pattern.elements.forEach((element, i) => {
+        if (!element) return; // a hole: `[a, , c]`
+        if (t.isRestElement(element))
+          return this.bindPattern(
+            element.argument,
+            rest(
+              "array",
+              [...object.entries.values()]
+                .slice(i)
+                .map((v, n): [string, Value] => [String(n), v]),
+            ),
+            bind,
+          );
+        this.bindPattern(element, read(String(i)), bind);
+      });
+      return;
+    }
+    if (t.isObjectPattern(pattern)) {
+      const taken = new Set<string>();
+      for (const property of pattern.properties) {
+        if (t.isRestElement(property)) {
+          this.bindPattern(
+            property.argument,
+            rest(
+              "object",
+              [...object.entries].filter(([key]) => !taken.has(key)),
+            ),
+            bind,
+          );
+          continue;
+        }
+        const key = property.computed
+          ? this.toText(this.evaluate(property.key).value)
+          : t.isIdentifier(property.key)
+            ? property.key.name
+            : String((property.key as t.StringLiteral).value);
+        taken.add(key);
+        this.bindPattern(property.value, read(key), bind);
+      }
+      return;
+    }
+    unsupported(pattern);
+  }
+  /** Does this function mention `this` of its own (not an inner function's)? */
+  private usesThis(node: t.Function): boolean {
+    const cached = this.thisUsers.get(node);
+    if (cached !== undefined) return cached;
+    const visit = (n: t.Node): boolean => {
+      if (t.isThisExpression(n)) return true;
+      // An inner ordinary function has its own this; an arrow borrows ours.
+      if (n !== node && t.isFunction(n) && !t.isArrowFunctionExpression(n))
+        return false;
+      return (t.VISITOR_KEYS[n.type] ?? []).some((key) => {
+        const child = (n as unknown as Record<string, unknown>)[key];
+        return (Array.isArray(child) ? child : [child]).some(
+          (c) =>
+            c && typeof c === "object" && "type" in c && visit(c as t.Node),
+        );
+      });
+    };
+    const uses = visit(node);
+    this.thisUsers.set(node, uses);
+    return uses;
+  }
   /** String conversion, which for objects needs the heap. */
   private toText(value: Value): string {
     if (!isReference(value)) return asText(value);
@@ -797,24 +936,55 @@ export class Interpreter {
     if (t.isArrayExpression(node))
       return this.allocate(
         "array",
-        node.elements.map((element, i): [string, Value] => [
-          String(i),
-          this.evaluate(element!).value,
-        ]),
+        node.elements
+          .flatMap((element) =>
+            t.isSpreadElement(element)
+              ? this.spread(element, "array").map((e) => e.value)
+              : [this.evaluate(element!).value],
+          )
+          .map((value, i): [string, Value] => [String(i), value]),
         node,
       );
-    if (t.isObjectExpression(node))
-      return this.allocate(
-        "object",
-        node.properties.map((property): [string, Value] => {
-          const { key, value } = property as t.ObjectProperty;
-          const name = t.isIdentifier(key)
-            ? key.name
-            : String((key as t.StringLiteral | t.NumericLiteral).value);
-          return [name, this.evaluate(value).value];
-        }),
-        node,
-      );
+    if (t.isObjectExpression(node)) {
+      // Later keys replace earlier ones, which is what makes
+      // `{ ...defaults, size: 2 }` an override.
+      const entries = new Map<string, Value>();
+      for (const property of node.properties) {
+        if (t.isSpreadElement(property)) {
+          for (const e of this.spread(property, "object"))
+            entries.set(e.key, e.value);
+          continue;
+        }
+        const name = property.computed
+          ? this.toText(this.evaluate(property.key).value)
+          : t.isIdentifier(property.key)
+            ? property.key.name
+            : String(
+                (property.key as t.StringLiteral | t.NumericLiteral).value,
+              );
+        if (t.isObjectMethod(property)) {
+          entries.set(name, this.makeFunction(property, name));
+          continue;
+        }
+        this.nameHint = t.isFunction(property.value) ? name : undefined;
+        entries.set(name, this.evaluate(property.value).value);
+      }
+      return this.allocate("object", [...entries], node);
+    }
+    if (t.isThisExpression(node)) {
+      // `this` is looked up like a name: an arrow function has none of its
+      // own, so it finds the one of the function it was created in.
+      let scope: Environment | undefined = this.environment;
+      for (; scope; scope = scope.parent) {
+        const binding = scope.bindings.get("this");
+        if (binding)
+          return {
+            value: binding.value,
+            source: { kind: "memory", id: binding.id },
+          };
+      }
+      return { value: undefined, source: { kind: "code", line } };
+    }
     if (t.isMemberExpression(node)) return this.getProperty(node);
     if (t.isFunctionExpression(node) || t.isArrowFunctionExpression(node)) {
       const own = t.isFunctionExpression(node) ? node.id?.name : undefined;
@@ -949,6 +1119,36 @@ export class Interpreter {
         source: { kind: "memory", id: binding.id },
       };
     }
+    if (
+      t.isAssignmentExpression(node) &&
+      (t.isArrayPattern(node.left) || t.isObjectPattern(node.left))
+    ) {
+      // The right side is complete before anything is written, which is why
+      // `[a, b] = [b, a]` swaps without a temporary variable of your own.
+      const result = this.evaluate(node.right);
+      this.bindPattern(node.left, result, (target, value) => {
+        if (t.isMemberExpression(target)) {
+          const { object, key } = this.place(target, "setting");
+          return this.setProperty(object, key, value, target);
+        }
+        const previousValue = this.environment.resolve(target.name, line).value;
+        const binding = this.environment.assign(target.name, value.value, line);
+        this.emit(
+          {
+            type: "assign",
+            operator: "=",
+            line,
+            name: binding.name,
+            previousValue,
+            value: value.value,
+            variableId: binding.id,
+            source: value.source,
+          },
+          target,
+        );
+      });
+      return result;
+    }
     if (t.isAssignmentExpression(node) && t.isMemberExpression(node.left)) {
       // The place is settled first, then the value: JavaScript's own order.
       const old =
@@ -1039,7 +1239,7 @@ export class Interpreter {
       return this.callMethod(node, node.callee);
     if (t.isCallExpression(node)) {
       if (t.isMemberExpression(node.callee)) {
-        const args = node.arguments.map((a) => this.evaluate(a));
+        const args = this.evaluateArguments(node.arguments);
         const entryId = `log-${this.serial++}`;
         this.consoleCopy = undefined;
         const previews = args.map((a) =>
@@ -1097,7 +1297,7 @@ export class Interpreter {
     name: "Number" | "prompt",
   ): Evaluated {
     const line = this.line(call);
-    const args = call.arguments.map((arg) => this.evaluate(arg));
+    const args = this.evaluateArguments(call.arguments);
     if (name === "Number") {
       const value = args.length ? Number(args[0].value) : 0;
       this.emit(
@@ -1150,6 +1350,8 @@ export class Interpreter {
     target: FunctionValue,
     // A method calling back passes the arguments itself: entry, index, array.
     given?: Evaluated[],
+    // What stands before the dot in `object.method()`.
+    receiver?: Value,
   ): Evaluated {
     const line = this.line(call);
     const fn = this.functionTable.get(target.id)!;
@@ -1159,7 +1361,7 @@ export class Interpreter {
         "Call stack limit reached (40 frames). Check the function’s stopping condition.",
         line,
       );
-    const args = given ?? call.arguments.map((a) => this.evaluate(a));
+    const args = given ?? this.evaluateArguments(call.arguments);
     const frameId = `call-${this.serial++}`;
     this.stack.push({
       id: frameId,
@@ -1187,25 +1389,48 @@ export class Interpreter {
     );
     this.environment = scope;
     this.environments.push(scope);
-    const params = fn.node.params.map((p, i) => {
-      const id = t.isAssignmentPattern(p) ? p.left : p;
-      if (!t.isIdentifier(id)) return unsupported(p);
-      // A default fills in only for undefined, and is evaluated inside the
-      // new scope, where earlier parameters are already visible.
-      const arg =
-        args[i]?.value === undefined && t.isAssignmentPattern(p)
-          ? this.evaluate(p.right)
-          : (args[i] ?? {
-              value: undefined,
-              source: { kind: "code" as const, line },
-            });
-      const binding = scope.initialize(id.name, arg.value, "parameter", line);
-      return {
-        name: id.name,
-        value: arg.value,
-        source: arg.source,
-        variableId: binding.id,
-      };
+    // An ordinary function that mentions `this` gets one of its own, decided
+    // by how it was called. An arrow never does: it looks outward for it.
+    if (!t.isArrowFunctionExpression(fn.node) && this.usesThis(fn.node))
+      scope.initialize("this", receiver, "parameter", line);
+    const params: {
+      name: string;
+      value: Value;
+      source: Evaluated["source"];
+      variableId: string;
+    }[] = [];
+    fn.node.params.forEach((p, i) => {
+      // Defaults fill in only for undefined, and are evaluated inside the new
+      // scope, where earlier parameters are already visible.
+      const arg: Evaluated = t.isRestElement(p)
+        ? this.allocate(
+            "array",
+            args.slice(i).map((a, n): [string, Value] => [String(n), a.value]),
+            p,
+          )
+        : (args[i] ?? {
+            value: undefined,
+            source: { kind: "code" as const, line },
+          });
+      this.bindPattern(
+        t.isRestElement(p) ? p.argument : p,
+        arg,
+        (id, value) => {
+          const name = (id as t.Identifier).name;
+          const binding = scope.initialize(
+            name,
+            value.value,
+            "parameter",
+            line,
+          );
+          params.push({
+            name,
+            value: value.value,
+            source: value.source,
+            variableId: binding.id,
+          });
+        },
+      );
     });
     this.emit({
       type: "function-enter",
@@ -1747,7 +1972,33 @@ export class Interpreter {
     }
     if (t.isVariableDeclaration(node)) {
       for (const declaration of node.declarations) {
-        if (!t.isIdentifier(declaration.id)) unsupported(declaration);
+        if (!t.isIdentifier(declaration.id)) {
+          const kind = node.kind as "let" | "const" | "var";
+          this.bindPattern(
+            declaration.id,
+            this.evaluate(declaration.init!),
+            (id, value) => {
+              const name = (id as t.Identifier).name;
+              const binding =
+                kind === "var"
+                  ? this.environment.assign(name, value.value, line)
+                  : this.environment.initialize(name, value.value, kind, line);
+              this.emit(
+                {
+                  type: "declare",
+                  line,
+                  name,
+                  value: value.value,
+                  kind,
+                  variableId: binding.id,
+                  source: value.source,
+                },
+                id,
+              );
+            },
+          );
+          continue;
+        }
         this.nameHint = t.isFunction(declaration.init)
           ? declaration.id.name
           : undefined;

@@ -5,7 +5,8 @@ Decided together on 2026-09-19; nothing below is started.
 
 ## Today
 
-The imperative core and functions as values: variables and scope (`var`
+The imperative core, functions as values, and the heap (arrays and objects,
+their methods, `this`, destructuring, spread): variables and scope (`var`
 included), decisions and `switch`, loops, recursion, closures, callbacks,
 `throw` / `try` / `catch` / `finally`. No data structures, no asynchrony.
 
@@ -27,10 +28,9 @@ a reference), so it is where a visualizer pays off.
 Each native method has to be modeled by hand, because no host JavaScript ever
 runs. The list grows gradually.
 
-The design is in `docs/heap-design.md`. **H1 is done** (model, Heap card,
-arrows, literals, property reads and writes). H2 (array methods without
-callbacks, `for…of`), H3 (`map` / `filter` / `reduce`) and H4 (methods, `this`,
-destructuring, spread) are next, in that order. **Classes (H5: `class`, `constructor`, `new`, methods, `extends`)
+The design is in `docs/heap-design.md`. **H1 to H4 are done**: the model, the
+Heap card and its arrows, array methods with and without callbacks, `for…of`,
+methods and `this`, destructuring, spread and rest. **Classes (H5: `class`, `constructor`, `new`, methods, `extends`)
 were left out on purpose**, to be decided once H4 is in use.
 
 ### 2. Asynchrony (large, independent of the heap)

@@ -133,8 +133,9 @@ describe("the heap: values that live outside their variable", () => {
     for (const source of [
       "window.alert(1)",
       "const xs = [1];\nxs.flatMap(1);",
-      "const o = { ...{} };",
-      "const o = { f() {} };",
+      "class A {}",
+      "const o = { get x() { return 1; } };",
+      "const d = new Date();",
       "const xs = [1, , 2];",
     ])
       expect(interpret(source).error?.message).toBeTruthy();

@@ -31,6 +31,12 @@ const allowed = new Set([
   "ArrayExpression",
   "ObjectExpression",
   "ObjectProperty",
+  "ObjectMethod",
+  "ThisExpression",
+  "SpreadElement",
+  "RestElement",
+  "ObjectPattern",
+  "ArrayPattern",
   "BooleanLiteral",
   "NullLiteral",
   "BinaryExpression",
@@ -134,24 +140,14 @@ export function parseCode(code: string): t.File {
       unsupported(node, "labels");
     if (t.isVariableDeclaration(node) && node.declare)
       unsupported(node, "ambient declarations do not create runtime variables");
-    if (t.isVariableDeclarator(node) && !t.isIdentifier(node.id))
-      unsupported(node, "destructuring");
     if (t.isFunction(node)) {
-      const simple = (p: t.Node) =>
-        t.isIdentifier(p) ||
-        (t.isAssignmentPattern(p) && t.isIdentifier(p.left));
       if (node.async || node.generator)
         unsupported(node, "async functions and generators");
       if (t.isFunctionDeclaration(node) && !node.id)
         unsupported(node, "a function declaration needs a name");
-      if (!node.params.every(simple))
-        unsupported(
-          node,
-          "parameters must be plain names, optionally with a default value",
-        );
+      if (t.isObjectMethod(node) && (node.kind !== "method" || node.computed))
+        unsupported(node, "getters, setters and computed method names");
     }
-    if (t.isAssignmentPattern(node) && !t.isFunction(parent))
-      unsupported(node, "destructuring");
     if (t.isBinaryExpression(node) && !binary.has(node.operator))
       unsupported(node, node.operator);
     if (
@@ -159,7 +155,11 @@ export function parseCode(code: string): t.File {
       !["!", "+", "-", "typeof", "void"].includes(node.operator)
     )
       unsupported(node, node.operator);
-    const place = (n: t.Node) => t.isIdentifier(n) || t.isMemberExpression(n);
+    const place = (n: t.Node) =>
+      t.isIdentifier(n) ||
+      t.isMemberExpression(n) ||
+      t.isArrayPattern(n) ||
+      t.isObjectPattern(n);
     if (
       t.isAssignmentExpression(node) &&
       (!place(node.left) ||
@@ -171,15 +171,21 @@ export function parseCode(code: string): t.File {
       unsupported(node, "arrays with holes");
     if (
       t.isObjectProperty(node) &&
-      (node.computed ||
-        node.shorthand ||
-        !(
-          t.isIdentifier(node.key) ||
-          t.isStringLiteral(node.key) ||
-          t.isNumericLiteral(node.key)
-        ))
+      !node.computed &&
+      !(
+        t.isIdentifier(node.key) ||
+        t.isStringLiteral(node.key) ||
+        t.isNumericLiteral(node.key)
+      )
     )
-      unsupported(node, "only plain `key: value` properties, for now");
+      unsupported(node, "this kind of property key");
+    if (
+      t.isAssignmentExpression(node) &&
+      !t.isIdentifier(node.left) &&
+      !t.isMemberExpression(node.left) &&
+      node.operator !== "="
+    )
+      unsupported(node, "only = can assign to a pattern");
     if (t.isMemberExpression(node)) {
       if (node.optional) unsupported(node, "optional chaining");
       if (t.isPrivateName(node.property)) unsupported(node, "private names");
@@ -240,16 +246,16 @@ export function parseCode(code: string): t.File {
     }
   };
   each(ast, (node) => {
-    if (t.isVariableDeclarator(node) && t.isIdentifier(node.id))
-      declared.add(node.id.name);
+    if (t.isVariableDeclarator(node))
+      for (const name of Object.keys(t.getBindingIdentifiers(node.id)))
+        declared.add(name);
     if (t.isCatchClause(node) && t.isIdentifier(node.param))
       declared.add(node.param.name);
     if (t.isFunction(node)) {
       if ("id" in node && node.id) declared.add(node.id.name);
-      for (const param of node.params) {
-        const id = t.isAssignmentPattern(param) ? param.left : param;
-        if (t.isIdentifier(id)) declared.add(id.name);
-      }
+      for (const param of node.params)
+        for (const name of Object.keys(t.getBindingIdentifiers(param)))
+          declared.add(name);
     }
   });
   each(ast, (node) => {

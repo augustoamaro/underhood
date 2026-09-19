@@ -46,7 +46,8 @@ describe("phase 1: observable values and replayable state", () => {
       'eval("1")',
       'new Function("1")',
       'if (false) { fetch("/api"); }',
-      "const copy = { ...{} };",
+      "class Box {}",
+      "const d = new Date();",
     ]) {
       expect(interpret(source).error?.message).toBeTruthy();
     }
