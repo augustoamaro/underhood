@@ -1,14 +1,21 @@
 import { ArrowRight, CircleHelp, Sparkles } from "lucide-react";
 import type { ExecutionEvent } from "../trace/events";
 import { describeEvent } from "../trace/describeEvent";
+import type { Change } from "../trace/changes";
+import { useJourney } from "../animation/useJourney";
 export function CurrentStep({
   event,
   index,
+  changes,
 }: {
   event?: ExecutionEvent;
   index: number;
+  /** What this step changed, shown once its values have arrived. */
+  changes: Change[];
 }) {
   const detail = describeEvent(event);
+  const journey = useJourney();
+  const shown = journey.settled ? changes : [];
   return (
     <section
       className={`current-step tone-${detail.tone}`}
@@ -28,7 +35,16 @@ export function CurrentStep({
       </div>
       <h3>{detail.title}</h3>
       <p>{detail.detail}</p>
-      <div className="event-route">
+      {shown.length > 0 && (
+        <ul className="step-changes" aria-label="What changed in this step">
+          {shown.map((change) => (
+            <li key={change.text} data-kind={change.kind}>
+              {change.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="event-route" hidden={shown.length > 0}>
         {detail.route.map((item, i) => (
           <span key={i}>
             {i > 0 && <ArrowRight size={12} />}

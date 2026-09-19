@@ -11,6 +11,8 @@ import {
   Keyboard,
 } from "lucide-react";
 import { version } from "../package.json";
+import { describeChanges } from "./trace/changes";
+import { initialState } from "./trace/events";
 import { examples } from "./examples/examples";
 import { JourneyContext } from "./animation/useJourney";
 import { TransferDock } from "./visualization/TransferDock";
@@ -281,7 +283,14 @@ export default function App() {
               }
             />
             <div className="hud hud-bottom">
-              <CurrentStep event={event} index={index} />
+              <CurrentStep
+                event={event}
+                index={index}
+                changes={describeChanges(
+                  trace.steps[index - 1]?.state ?? initialState,
+                  state,
+                )}
+              />
               <ExecutionTimeline
                 trace={trace}
                 index={index}

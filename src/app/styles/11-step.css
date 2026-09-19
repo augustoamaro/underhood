@@ -185,3 +185,51 @@
     display: none;
   }
 }
+
+/* What this step changed, where the route was: the outcome matters more. */
+.hud-bottom .step-changes {
+  grid-column: 2;
+  grid-row: 2/4;
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 46ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step-changes li {
+  padding: 3px 8px;
+  border: 1px solid #343846;
+  border-radius: 4px;
+  background: #15171e;
+  font: 11px/1.4 var(--mono);
+  color: #d5d7e3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.step-changes li[data-kind="created"] {
+  border-color: #78d4b059;
+  color: #a5e6cc;
+}
+.step-changes li[data-kind="changed"] {
+  border-color: #edbd7a66;
+  color: #f2d2a3;
+}
+.step-changes li[data-kind="removed"] {
+  border-color: #f18c9d59;
+  color: #f4b3be;
+}
+.event-route[hidden] {
+  display: none;
+}
+@media (max-width: 720px) {
+  .hud-bottom .step-changes {
+    justify-content: flex-start;
+    margin-top: 6px;
+  }
+}
