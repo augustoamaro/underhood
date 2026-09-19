@@ -38,7 +38,11 @@ const allowed = new Set([
   "EmptyStatement",
   "IfStatement",
   "WhileStatement",
+  "DoWhileStatement",
   "ForStatement",
+  "BreakStatement",
+  "ContinueStatement",
+  "ConditionalExpression",
   "FunctionDeclaration",
   "CallExpression",
   "MemberExpression",
@@ -113,6 +117,8 @@ export function parseCode(code: string): t.File {
     if (!allowed.has(node.type)) unsupported(node);
     if (t.isVariableDeclaration(node) && !["let", "const"].includes(node.kind))
       unsupported(node, "use let or const instead of var");
+    if ((t.isBreakStatement(node) || t.isContinueStatement(node)) && node.label)
+      unsupported(node, "labels");
     if (t.isVariableDeclaration(node) && node.declare)
       unsupported(node, "ambient declarations do not create runtime variables");
     if (t.isVariableDeclarator(node) && !t.isIdentifier(node.id))

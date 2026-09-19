@@ -13,6 +13,7 @@ import {
   type Value,
   type InputRequest,
   type InterpreterOptions,
+  type LoopKind,
 } from "../trace/events";
 
 /** A trace longer than this is more than anyone will step through. */
@@ -23,7 +24,15 @@ const tooLong = `This program runs for more than ${MAX_EVENTS.toLocaleString("en
 class ReturnSignal {
   constructor(public result: Evaluated) {}
 }
+class BreakSignal {}
+class ContinueSignal {}
 class InputSignal {}
+type LoopFrame = {
+  loopId: string;
+  loopKind: LoopKind;
+  conditionLine: number;
+  iteration: number;
+};
 
 export class Interpreter {
   private steps: TraceStep[] = [];
@@ -40,6 +49,7 @@ export class Interpreter {
   private consoleCopy?: RuntimeState["console"];
   private inputsCopy?: RuntimeState["inputs"];
   private pendingInput?: InputRequest;
+  private loops: LoopFrame[] = [];
   private serial = 0;
   private operations = 0;
   constructor(
@@ -247,6 +257,14 @@ export class Interpreter {
       this.lastEvaluation = { expression: this.text(node), resolved, operands };
       return { value, source: { kind: "evaluation" } };
     }
+    if (t.isConditionalExpression(node))
+      // The chosen side keeps its own origin, so the value is seen travelling
+      // from where it really came from; the other side never runs.
+      return this.evaluate(
+        this.condition(node.test, { ternary: true })
+          ? node.consequent
+          : node.alternate,
+      );
     if (t.isUnaryExpression(node)) {
       const argument =
         node.operator === "typeof" &&
@@ -495,7 +513,7 @@ export class Interpreter {
   }
   private condition(
     node: t.Expression,
-    loop?: { loopId: string; loopKind: "while" | "for" },
+    loop?: { loopId: string; loopKind: LoopKind } | { ternary: true },
   ) {
     this.lastEvaluation = undefined;
     const evaluated = this.evaluate(node, true);
@@ -530,7 +548,11 @@ export class Interpreter {
       this.prepare(node.body);
       for (const statement of node.body) this.statement(statement);
     } catch (signal) {
-      stopped = !(signal instanceof ReturnSignal);
+      stopped = !(
+        signal instanceof ReturnSignal ||
+        signal instanceof BreakSignal ||
+        signal instanceof ContinueSignal
+      );
       throw signal;
     } finally {
       this.environments = this.environments.filter((e) => e !== block);
@@ -542,6 +564,34 @@ export class Interpreter {
           line: node.loc?.end.line ?? this.line(node),
         });
     }
+  }
+  private enterLoop(loopKind: LoopKind, conditionLine: number): LoopFrame {
+    const loop = {
+      loopId: `loop-${this.serial++}`,
+      loopKind,
+      conditionLine,
+      iteration: 0,
+    };
+    this.loops.push(loop);
+    return loop;
+  }
+  /** Runs one iteration's body. True when a break ended the loop. */
+  private loopBody(body: t.Statement): boolean {
+    try {
+      this.statement(body);
+    } catch (signal) {
+      if (signal instanceof BreakSignal) return true;
+      if (!(signal instanceof ContinueSignal)) throw signal;
+    }
+    return false;
+  }
+  private exitLoop(loop: LoopFrame, node: t.Statement, broke: boolean) {
+    this.emit({
+      type: "loop-exit",
+      line: node.loc?.end.line ?? this.line(node),
+      ...loop,
+      reason: broke ? "break" : "condition",
+    });
   }
   private statement(node: t.Statement): void {
     this.tick(node);
@@ -583,34 +633,64 @@ export class Interpreter {
       if (branch) this.statement(branch);
       return;
     }
-    if (t.isWhileStatement(node)) {
-      const loop = {
-        loopId: `loop-${this.serial++}`,
-        loopKind: "while" as const,
-        conditionLine: this.line(node.test),
-      };
-      let iteration = 0;
-      while (this.condition(node.test, loop)) {
-        this.emit({
-          type: "loop-body-enter",
-          line: this.bodyLine(node.body),
-          ...loop,
-          iteration: ++iteration,
-        });
-        this.statement(node.body);
-        this.emit({
-          type: "loop-back",
-          line: node.body.loc?.end.line ?? line,
-          ...loop,
-          iteration,
-        });
-      }
+    if (t.isBreakStatement(node) || t.isContinueStatement(node)) {
+      const breaking = t.isBreakStatement(node);
       this.emit({
-        type: "loop-exit",
-        line: node.loc?.end.line ?? line,
-        ...loop,
-        iteration,
+        type: breaking ? "loop-break" : "loop-continue",
+        line,
+        ...this.loops.at(-1)!,
       });
+      throw breaking ? new BreakSignal() : new ContinueSignal();
+    }
+    if (t.isWhileStatement(node)) {
+      const loop = this.enterLoop("while", this.line(node.test));
+      let broke = false;
+      try {
+        while (this.condition(node.test, loop)) {
+          this.emit({
+            type: "loop-body-enter",
+            line: this.bodyLine(node.body),
+            ...loop,
+            iteration: ++loop.iteration,
+          });
+          if ((broke = this.loopBody(node.body))) break;
+          this.emit({
+            type: "loop-back",
+            line: node.body.loc?.end.line ?? line,
+            ...loop,
+          });
+        }
+      } finally {
+        this.loops.pop();
+      }
+      this.exitLoop(loop, node, broke);
+      return;
+    }
+    if (t.isDoWhileStatement(node)) {
+      const loop = this.enterLoop("do-while", this.line(node.test));
+      let broke = false;
+      try {
+        do {
+          this.emit({
+            type: "loop-body-enter",
+            line: this.bodyLine(node.body),
+            ...loop,
+            iteration: ++loop.iteration,
+          });
+          if ((broke = this.loopBody(node.body))) break;
+          if (!this.condition(node.test, loop)) break;
+          // A do…while goes back to its body, not to a condition above it.
+          this.emit({
+            type: "loop-back",
+            line: this.line(node.test),
+            ...loop,
+            conditionLine: this.bodyLine(node.body),
+          });
+        } while (true);
+      } finally {
+        this.loops.pop();
+      }
+      this.exitLoop(loop, node, broke);
       return;
     }
     if (t.isForStatement(node)) {
@@ -623,14 +703,13 @@ export class Interpreter {
       );
       this.environment = scope;
       this.environments.push(scope);
-      const loop = {
-        loopId: `loop-${this.serial++}`,
-        loopKind: "for" as const,
-        conditionLine: node.test ? this.line(node.test) : line,
-      };
-      let iteration = 0;
+      const loop = this.enterLoop(
+        "for",
+        node.test ? this.line(node.test) : line,
+      );
+      let broke = false;
       try {
-        this.emit({ type: "loop-initialize", line, ...loop, iteration });
+        this.emit({ type: "loop-initialize", line, ...loop });
         if (node.init) {
           if (t.isVariableDeclaration(node.init)) {
             this.prepare([node.init]);
@@ -647,39 +726,34 @@ export class Interpreter {
               resolved: "true",
               result: true,
               operands: [],
-              ...loop,
+              loopId: loop.loopId,
+              loopKind: loop.loopKind,
             });
           this.emit({
             type: "loop-body-enter",
             line: this.bodyLine(node.body),
             ...loop,
-            iteration: ++iteration,
+            iteration: ++loop.iteration,
           });
-          this.statement(node.body);
+          if ((broke = this.loopBody(node.body))) break;
           this.emit({
             type: "loop-update",
             line: node.update ? this.line(node.update) : line,
             ...loop,
-            iteration,
           });
           if (node.update) this.evaluate(node.update);
           this.emit({
             type: "loop-back",
             line: node.body.loc?.end.line ?? line,
             ...loop,
-            iteration,
           });
         }
       } finally {
+        this.loops.pop();
         this.environments = this.environments.filter((e) => e !== scope);
         this.environment = previous;
       }
-      this.emit({
-        type: "loop-exit",
-        line: node.loc?.end.line ?? line,
-        ...loop,
-        iteration,
-      });
+      this.exitLoop(loop, node, broke);
       return;
     }
     if (t.isVariableDeclaration(node)) {

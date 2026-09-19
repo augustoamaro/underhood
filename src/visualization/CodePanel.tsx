@@ -6,7 +6,7 @@ import type { ExecutionEvent } from "../trace/events";
 
 function highlight(line: string): ReactNode[] {
   const pattern =
-    /(\/\/.*$|`(?:[^`\\]|\\.)*`|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:let|const|function|return|if|else|while|for|true|false|null|undefined|number|string|boolean)\b|\b\d+(?:\.\d+)?\b|\bconsole\b|\b[a-zA-Z_$][\w$]*(?=\s*\()|[+\-*/<>=!]+)/g;
+    /(\/\/.*$|`(?:[^`\\]|\\.)*`|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:let|const|function|return|if|else|while|for|do|break|continue|true|false|null|undefined|number|string|boolean)\b|\b\d+(?:\.\d+)?\b|\bconsole\b|\b[a-zA-Z_$][\w$]*(?=\s*\()|[+\-*/<>=!]+)/g;
   const parts: ReactNode[] = [];
   let last = 0;
   for (const match of line.matchAll(pattern)) {
@@ -19,7 +19,7 @@ function highlight(line: string): ReactNode[] {
         ? "syntax-string"
         : /^\d/.test(value)
           ? "syntax-number"
-          : /^(let|const|function|return|if|else|while|for)$/.test(value)
+          : /^(let|const|function|return|if|else|while|for|do|break|continue)$/.test(value)
             ? "syntax-keyword"
             : /^(true|false|null|undefined|number|string|boolean)$/.test(value)
               ? "syntax-literal"

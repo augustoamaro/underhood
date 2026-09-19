@@ -233,7 +233,10 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
           fromLabel: `End of iteration ${event.iteration}`,
           to: `code-${event.conditionLine}`,
           toArea: "code",
-          toLabel: "Check condition again",
+          toLabel:
+            event.loopKind === "do-while"
+              ? "Run the body again"
+              : "Check condition again",
           label: "execution",
           value: "↻",
           tone: "violet",

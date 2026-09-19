@@ -9,7 +9,11 @@ import {
   RotateCcw,
   Workflow,
 } from "lucide-react";
-import { formatValue, type ExecutionEvent } from "../trace/events";
+import {
+  formatValue,
+  type ExecutionEvent,
+  type LoopKind,
+} from "../trace/events";
 import { describeEvent } from "../trace/describeEvent";
 import { TemplateAssembly } from "./TemplateAssembly";
 
@@ -21,6 +25,8 @@ type LoopEvent = Extract<
       | "loop-body-enter"
       | "loop-update"
       | "loop-back"
+      | "loop-break"
+      | "loop-continue"
       | "loop-exit";
   }
 >;
@@ -32,7 +38,7 @@ export function ExecutionFlow({
 }: {
   event?: ExecutionEvent;
   loop?: ExecutionEvent;
-  loopKind?: "while" | "for";
+  loopKind?: LoopKind;
   speed: number;
 }) {
   const reduced = useReducedMotion();
@@ -56,7 +62,9 @@ export function ExecutionFlow({
   const loopStage =
     loop?.type === "condition" || loop?.type === "loop-back"
       ? "Condition"
-      : loop?.type === "loop-body-enter"
+      : loop?.type === "loop-body-enter" ||
+          loop?.type === "loop-break" ||
+          loop?.type === "loop-continue"
         ? "Body"
         : loop?.type === "loop-update"
           ? "Update"
@@ -68,7 +76,9 @@ export function ExecutionFlow({
   const stageList =
     loopKind === "for"
       ? ["Initialize", "Condition", "Body", "Update"]
-      : ["Condition", "Body", "Repeat"];
+      : loopKind === "do-while"
+        ? ["Body", "Condition", "Repeat"]
+        : ["Condition", "Body", "Repeat"];
   return (
     <section
       className="panel evaluation-panel"
@@ -356,9 +366,13 @@ export function ExecutionFlow({
           >
             <CornerUpLeft size={13} />
             <span>
-              {loopStage === "Exit"
-                ? "Condition is false. Exit loop."
-                : "back to condition"}
+              {loopStage !== "Exit"
+                ? loopKind === "do-while"
+                  ? "back to body"
+                  : "back to condition"
+                : loop?.type === "loop-exit" && loop.reason === "break"
+                  ? "break. Exit loop."
+                  : "Condition is false. Exit loop."}
             </span>
             <div />
           </div>

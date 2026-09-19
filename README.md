@@ -25,7 +25,7 @@ npm start          # Serve the production build
 
 ## Try it
 
-1. Select Variables, If / else, While loop, For loop, Functions, Input & conversion, or Template strings from the topbar.
+1. Select Variables, If / else, While loop, For loop, Break & continue, Functions, Input & conversion, or Template strings from the topbar.
 2. Press **Step** to advance exactly one semantic event. A line can produce several events: read, evaluate, assign, or output.
 3. Follow the **From → To** strip. The source lights up, a value cartridge travels along an orthogonal rail, then the destination reveals the received value. The connection stays visible afterward.
 4. Use **Previous** to restore an earlier state, including memory, scopes, stack, output, and input history. **Reset** starts a fresh run and clears recorded responses.
@@ -69,14 +69,14 @@ Source code
 - `src/components/ExecutionTimeline.tsx`: timeline and seeking, including traces that grow after an input.
 - `src/visualization/InputPanel.tsx`: simulated prompts and immutable input history.
 - `src/visualization/TemplateAssembly.tsx`: inserts evaluated operands between literal string segments.
-- `src/examples/examples.ts`: seven editable sample programs, including the input loop and accumulator.
+- `src/examples/examples.ts`: eight editable sample programs, including the input loop and accumulator.
 - `src/App.tsx`: composes the fixed HUD rows and the canvas between them.
 
 Each event has a source line and execution context. Values carry their origin (code, memory, expression, or returned value). Each trace step holds its own state snapshot; going backward selects an earlier snapshot instead of attempting to reverse arbitrary mutations. Playback only selects snapshots. When a prompt needs a new response, interpretation suspends. Submitting it regenerates the bounded trace using recorded answers; its existing prefix stays identical, and the cursor advances to the response event. No host JavaScript is executed.
 
 Functions are registered during context creation (hoisting), then their bodies execute only on calls. Calls push a frame; a separate entry event creates parameters. Returns move the value to the call site before the exit event pops the frame. The caller then consumes the result.
 
-Loops emit explicit body, update, return-to-condition, and exit events. The code indicator travels back to the condition, and the stage diagram explains the cycle.
+Loops emit explicit body, update, return-to-condition, and exit events. The code indicator travels back to the condition (or, for `do…while`, to the top of the body), and the stage diagram explains the cycle. `break` and `continue` are events of their own, and a loop's exit records whether the condition or a `break` ended it. A conditional expression shows its test as a condition, then only the chosen side runs and keeps its own origin.
 
 ## Supported MVP subset
 
@@ -89,7 +89,8 @@ The expression lab retains intermediate results and captured values in labeled s
 - Arithmetic `+ - * / % **`, comparisons `< <= > >=`, equality `=== !== == !=`
 - Logical short-circuit operators `&& || ??`; unary `! + - typeof void`
 - Assignment `= += -= *= /= %=` and prefix/postfix `++ --`
-- Blocks, `if / else`, `while`, and `for`
+- Blocks, `if / else`, `while`, `do…while`, and `for`
+- `break` and `continue` (without labels), and the conditional operator `test ? a : b`
 - Named synchronous function declarations, simple parameters, calls, and returns
 - `console.log`, including multiple arguments
 - Basic TypeScript primitive annotations, unions, type assertions, and non-null assertions
@@ -102,7 +103,7 @@ Block scoping, lexical function lookup, function hoisting, constant enforcement,
 
 The interpreter never uses `eval`, `new Function`, or native execution of the input. It cannot reach DOM, network, storage, imports, or host objects. `prompt()` is modeled inside the interpreter and input panel; it never calls `window.prompt`. `Number()` only converts supported primitive values. `console.log` writes only to the visualizer's modeled console. Validation checks unsupported constructs even inside unvisited branches.
 
-Arrays, objects, classes, `var`, destructuring, arrow functions, function values, callbacks, promises, asynchronous code, Web APIs, imports, and the event loop are deliberately outside the MVP. Unsupported syntax receives a clear error instead of falling back to native execution.
+Arrays, objects, classes, `var`, `switch`, labels, destructuring, arrow functions, function values, callbacks, promises, asynchronous code, Web APIs, imports, and the event loop are deliberately outside the MVP. Unsupported syntax receives a clear error instead of falling back to native execution.
 
 Budgets keep examples bounded: 20,000 source characters, 4,000 AST nodes, AST depth 80, 50,000 interpreter operations, 5,000 events, 40 call frames, and 4,096 characters per string value. A run that exceeds the event budget is reported as too long to show, not as an infinite loop, because the interpreter cannot tell the two apart. Output and input history are shared between consecutive snapshots until they change, which keeps long traces small. Failed programs record nothing after the failing step, show an error, and disable playback until edited. No partially successful trace is presented as a complete program.
 

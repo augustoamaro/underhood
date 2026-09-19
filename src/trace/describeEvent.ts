@@ -92,8 +92,8 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title: `${event.resolved} → ${event.result}`,
         detail: event.result
-          ? `The condition is true. ${event.loopId ? "The loop can run another iteration." : "Execution will follow the if branch."}`
-          : `The condition is false. ${event.loopId ? "Execution will leave the loop." : "Execution will skip the if branch."}`,
+          ? `The condition is true. ${event.ternary ? "The expression becomes the value before the colon." : event.loopId ? "The loop can run another iteration." : "Execution will follow the if branch."}`
+          : `The condition is false. ${event.ternary ? "The expression becomes the value after the colon." : event.loopId ? "Execution will leave the loop." : "Execution will skip the if branch."}`,
         label: "Check condition",
         tone: event.result ? "green" : "rose",
         route: ["Memory", "Condition", String(event.result)],
@@ -128,7 +128,9 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title: `Enter iteration ${event.iteration}.`,
         detail:
-          "The condition passed. Execute the statements inside the loop, in order.",
+          event.loopKind === "do-while" && event.iteration === 1
+            ? "A do…while loop runs its body once before it checks anything."
+            : "The condition passed. Execute the statements inside the loop, in order.",
         label: "Enter loop body",
         tone: "green",
         route: ["Condition", "Body"],
@@ -143,22 +145,61 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         route: ["Body", "Update"],
       };
     case "loop-back":
+      return event.loopKind === "do-while"
+        ? {
+            title: "Back to the top of the body.",
+            detail:
+              "The condition is true, so follow the execution arrow back up and run the body again.",
+            label: "Loop back",
+            tone: "violet",
+            route: ["Condition", "Body"],
+          }
+        : {
+            title: "Back to the condition.",
+            detail:
+              "Follow the execution arrow back up. JavaScript checks the condition again with the current values.",
+            label: "Loop back",
+            tone: "violet",
+            route: [event.loopKind === "for" ? "Update" : "Body", "Condition"],
+          };
+    case "loop-break":
       return {
-        title: "Back to the condition.",
+        title: "break: stop the loop now.",
         detail:
-          "Follow the execution arrow back up. JavaScript checks the condition again with the current values.",
-        label: "Loop back",
-        tone: "violet",
-        route: [event.loopKind === "for" ? "Update" : "Body", "Condition"],
-      };
-    case "loop-exit":
-      return {
-        title: "Leave the loop.",
-        detail: `The condition is false. The loop completed ${event.iteration} ${event.iteration === 1 ? "iteration" : "iterations"}; execution continues after it.`,
-        label: "Exit loop",
+          "The rest of the body is skipped and the condition is not checked again.",
+        label: "Break",
         tone: "rose",
-        route: ["Condition", "Next statement"],
+        route: ["Body", "After the loop"],
       };
+    case "loop-continue":
+      return {
+        title: "continue: skip to the next iteration.",
+        detail:
+          event.loopKind === "for"
+            ? "The rest of the body is skipped. The update still runs before the condition is checked."
+            : "The rest of the body is skipped. The condition decides whether another iteration runs.",
+        label: "Continue",
+        tone: "amber",
+        route: ["Body", event.loopKind === "for" ? "Update" : "Condition"],
+      };
+    case "loop-exit": {
+      const count = `${event.iteration} ${event.iteration === 1 ? "iteration" : "iterations"}`;
+      return event.reason === "break"
+        ? {
+            title: "Leave the loop.",
+            detail: `break ended the loop during iteration ${event.iteration}; execution continues after it.`,
+            label: "Exit loop",
+            tone: "rose",
+            route: ["break", "Next statement"],
+          }
+        : {
+            title: "Leave the loop.",
+            detail: `The condition is false. The loop completed ${count}; execution continues after it.`,
+            label: "Exit loop",
+            tone: "rose",
+            route: ["Condition", "Next statement"],
+          };
+    }
     case "console":
       return {
         title: `Send ${event.values.map(f).join(", ") || "an empty line"} to the console.`,

@@ -8,6 +8,7 @@ export type Source =
   | { kind: "return"; line: number };
 export type Evaluated = { value: Value; source: Source };
 export type Operand = Evaluated & { label: string };
+export type LoopKind = "while" | "for" | "do-while";
 export type LoopStage =
   "initialize" | "condition" | "body" | "update" | "back" | "exit";
 
@@ -58,7 +59,9 @@ type EventPayload =
       result: boolean;
       operands: Operand[];
       loopId?: string;
-      loopKind?: "while" | "for";
+      loopKind?: LoopKind;
+      /** The test of a `a ? b : c` expression rather than of a statement. */
+      ternary?: boolean;
     }
   | { type: "branch"; result: boolean; branch: "then" | "else" | "skip" }
   | {
@@ -67,11 +70,16 @@ type EventPayload =
         | "loop-body-enter"
         | "loop-update"
         | "loop-back"
+        | "loop-break"
+        | "loop-continue"
         | "loop-exit";
       loopId: string;
-      loopKind: "while" | "for";
+      loopKind: LoopKind;
       iteration: number;
+      /** Where execution goes next: the condition, or a do…while body. */
       conditionLine: number;
+      /** Only on loop-exit: a break leaves while the condition still holds. */
+      reason?: "condition" | "break";
     }
   | { type: "console"; values: Value[]; sources: Source[]; entryId: string }
   | { type: "function-declare"; name: string; variableId: string }

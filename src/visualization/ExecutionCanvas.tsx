@@ -20,7 +20,7 @@ import {
 } from "@xyflow/react";
 import { Focus, Maximize, Minus, Plus, RotateCcw, Move } from "lucide-react";
 import { useJourney } from "../animation/useJourney";
-import type { ExecutionEvent, RuntimeState } from "../trace/events";
+import type { ExecutionEvent, LoopKind, RuntimeState } from "../trace/events";
 import {
   CARD_WIDTH,
   CODE_WIDTH,
@@ -40,7 +40,7 @@ type Props = {
   state: RuntimeState;
   event?: ExecutionEvent;
   loop?: ExecutionEvent;
-  loopKind?: "while" | "for";
+  loopKind?: LoopKind;
   speed: number;
   focus: boolean;
   /** Source editor, rendered as a canvas card so it pans and zooms too. */

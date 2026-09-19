@@ -34,6 +34,15 @@ export const examples = [
     code: "for (let i = 0; i < 3; i++) {\n  console.log(i);\n}",
   },
   {
+    id: "break-continue",
+    name: "Break & continue",
+    filename: "skip-and-stop.js",
+    concept: "Skip a turn. Or stop the loop.",
+    description:
+      "Skip one iteration with continue, leave early with break, and pick a value with ? :.",
+    code: 'for (let n = 1; n <= 6; n++) {\n  if (n === 2) continue;\n  if (n === 5) break;\n\n  const kind = n % 2 === 0 ? "even" : "odd";\n  console.log(n, kind);\n}\n\nconsole.log("done");',
+  },
+  {
     id: "function",
     name: "Functions",
     filename: "functions.js",
