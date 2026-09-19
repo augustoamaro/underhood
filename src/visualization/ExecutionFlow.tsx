@@ -75,6 +75,7 @@ export function ExecutionFlow({
               ? "Exit"
               : "";
   const goingBack = loop?.type === "loop-back";
+  const cycleStart = loopKind === "for" ? 1 : 0;
   const iteration =
     loop && "iteration" in loop && loop.iteration > 0
       ? loop.iteration
@@ -375,32 +376,72 @@ export function ExecutionFlow({
             </span>
           )}
           <div className="loop-stages">
-            {stageList.map((stage, index) => (
-              <div className="loop-stage-pair" key={stage}>
+            {/* What runs once stays outside the cycle, as Exit does: a for
+                loop comes back to its condition, never to its initializer. */}
+            {stageList.slice(0, cycleStart).map((stage) => (
+              <div className="loop-stage-pair loop-lead" key={stage}>
                 <span
-                  className={`loop-stage ${(loopStage === stage && !goingBack) || (stage === "Repeat" && goingBack) ? "stage-active" : ""} ${goingBack || index < stageList.indexOf(loopStage) ? "stage-done" : ""}`}
+                  className={`loop-stage ${loopStage === stage && !goingBack ? "stage-active" : "stage-done"}`}
                 >
                   {stage}
                 </span>
-                {index < stageList.length - 1 && <ArrowRight size={12} />}
+                <ArrowRight size={12} />
               </div>
             ))}
-          </div>
-          <div
-            className={`loop-return ${loop?.type === "loop-back" ? "return-active" : ""}`}
-          >
-            <CornerUpLeft size={13} />
-            <span>
-              {loopStage !== "Exit"
-                ? loopKind === "do-while"
-                  ? "back to body"
-                  : "back to condition"
-                : loop?.type === "loop-exit" && loop.reason === "break"
-                  ? "break. Exit loop."
-                  : "Condition is false. Exit loop."}
+            <div className="loop-cycle">
+              {stageList.slice(cycleStart).map((stage, i, cycle) => {
+                const index = cycleStart + i;
+                return (
+                  <div className="loop-stage-pair" key={stage}>
+                    <span
+                      className={`loop-stage ${(loopStage === stage && !goingBack) || (stage === "Repeat" && goingBack) ? "stage-active" : ""} ${goingBack || index < stageList.indexOf(loopStage) ? "stage-done" : ""}`}
+                    >
+                      {stage}
+                    </span>
+                    {i < cycle.length - 1 && <ArrowRight size={12} />}
+                  </div>
+                );
+              })}
+              {/* The way back is drawn, not described: an arc from the last
+                  stage round to the first, carrying light when the loop
+                  repeats. */}
+              <svg
+                className="loop-arc"
+                viewBox="0 0 100 14"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  className="loop-arc-track"
+                  d="M 100 0 V 6 Q 100 13 96 13 H 4 Q 0 13 0 6 V 2"
+                  pathLength={100}
+                />
+                <path
+                  className="loop-arc-light"
+                  d="M 100 0 V 6 Q 100 13 96 13 H 4 Q 0 13 0 6 V 2"
+                  pathLength={100}
+                />
+              </svg>
+              <span className="loop-arc-head" aria-hidden="true" />
+            </div>
+            <span className="loop-exit-mark" aria-hidden="true">
+              <ArrowRight size={12} />
             </span>
-            <div />
+            <span
+              className={`loop-stage loop-exit-stage ${loopStage === "Exit" ? "stage-active" : ""}`}
+            >
+              Exit
+            </span>
           </div>
+          {loopStage === "Exit" && (
+            <p className="loop-verdict">
+              {loop?.type === "loop-exit" && loop.reason === "break"
+                ? "break ended the loop"
+                : loopKind === "for-of"
+                  ? "no entries left"
+                  : "the condition is false"}
+            </p>
+          )}
         </div>
       )}
     </section>

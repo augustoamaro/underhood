@@ -272,53 +272,100 @@
     transform: translateY(3px) scale(0.92);
   }
 }
-.loop-return {
+/* The way back: an arc under the stages, from the last one round to the
+   first, with its arrowhead entering the first stage from below. */
+.loop-flow {
+  position: relative;
+}
+.loop-stages {
+  position: relative;
+  z-index: 1;
+}
+.loop-cycle {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 5px;
-  max-width: 77%;
-  margin: 5px auto 0;
-  color: #6f7690;
-  font-size: 11px;
-  transition: color 0.2s;
+  gap: 6px;
+  padding-bottom: 18px;
 }
-.loop-return > div {
-  height: 6px;
-  flex: 1;
-  border-bottom: 1px solid #383d4f;
-  border-right: 1px solid #383d4f;
-  border-radius: 0 0 6px 0;
-  margin-bottom: 4px;
-  position: relative;
-  overflow: hidden;
-}
-/* Repeating: light runs along the way back, right to left. */
-.loop-returning .loop-return {
-  color: var(--violet);
-}
-.loop-returning .loop-return > div {
-  border-color: #a596fa;
-}
-.loop-returning .loop-return > div::after {
-  content: "";
+/* From under the middle of the last stage to under the middle of the first. */
+.loop-arc {
   position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #e2dbff, transparent);
-  background-size: 40% 100%;
-  background-repeat: no-repeat;
-  animation: loop-run calc(0.7s / var(--loop-speed, 1)) linear infinite;
+  left: 22px;
+  right: 22px;
+  bottom: 2px;
+  width: calc(100% - 44px);
+  height: 14px;
+  overflow: visible;
+}
+.loop-arc path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+}
+.loop-arc-track {
+  stroke: #343a4d;
+  stroke-width: 1.5;
+  transition: stroke 0.2s;
+}
+.loop-arc-light {
+  stroke: #e2dbff;
+  stroke-width: 2;
+  stroke-dasharray: 14 200;
+  stroke-dashoffset: 14;
+  opacity: 0;
+}
+.loop-arc-head {
+  position: absolute;
+  left: 18px;
+  bottom: 14px;
+  border: 4px solid transparent;
+  border-bottom: 5px solid #343a4d;
+  border-top: 0;
+  transition: border-color 0.2s;
+}
+/* Repeating: light runs the arc, right to left, into the first stage. */
+.loop-returning .loop-arc-track {
+  stroke: #8f7ff0;
+}
+.loop-returning .loop-arc-head {
+  border-bottom-color: #c2b3ff;
+}
+.loop-returning .loop-arc-light {
+  opacity: 1;
+  animation: loop-run calc(0.9s / var(--loop-speed, 1)) linear infinite;
 }
 @keyframes loop-run {
   from {
-    background-position: 140% 0;
+    stroke-dashoffset: 14;
   }
   to {
-    background-position: -40% 0;
+    stroke-dashoffset: -100;
   }
 }
+.loop-exit-mark,
+.loop-lead {
+  display: flex;
+  color: #4f566e;
+  padding-bottom: 18px;
+}
+.loop-stages > .loop-exit-stage {
+  margin-bottom: 18px;
+}
+.loop-exit-stage.stage-active {
+  color: #ffd0d8;
+  background: #f18c9d24;
+  border-color: #f18c9d80;
+  box-shadow: 0 0 14px #f18c9d40;
+}
+.loop-verdict {
+  margin: 4px 0 2px;
+  text-align: center;
+  font-size: 11px;
+  color: #f4b3be;
+}
 /* Finished: the loop is off. */
-.loop-finished .loop-stage {
+.loop-finished .loop-stage:not(.loop-exit-stage) {
   color: #5c6177;
   border-color: transparent;
   background: none;
@@ -328,14 +375,8 @@
   color: #8a8fa6;
   border-color: #343846;
 }
-.loop-finished .loop-return {
-  color: var(--rose);
-}
-.loop-finished .loop-return > div {
-  border-color: #f18c9d59;
-}
 @media (prefers-reduced-motion: reduce) {
-  .loop-returning .loop-return > div::after,
+  .loop-returning .loop-arc-light,
   .loop-count {
     animation: none;
   }
@@ -373,9 +414,6 @@
   color: #9299ad;
 }
 .loop-stage {
-  font-size: 11px;
-}
-.loop-return {
   font-size: 11px;
 }
 .evaluation-stage {
@@ -510,4 +548,11 @@
 .execution-canvas .evaluation-stage {
   min-height: 0;
   overflow: visible;
+}
+
+.loop-finished .loop-arc-track {
+  stroke: #2a2e3c;
+}
+.loop-finished .loop-arc-head {
+  border-bottom-color: #2a2e3c;
 }
