@@ -1,0 +1,121 @@
+# Underhood
+
+An interactive JavaScript / TypeScript execution visualizer. Follow values as they move between source code, memory, the expression lab, function contexts, the call stack, and console output.
+
+Built with **Next.js App Router, React, TypeScript, Tailwind CSS, React Flow, Framer Motion, and Babel Parser**. The interpreter is framework independent and runs locally. No credentials, backend, or external services are required.
+
+## Run locally
+
+Requires Node.js 20.9 or newer.
+
+```sh
+npm install
+npm run dev
+```
+
+Open the URL printed by Next.js (normally `http://localhost:3000`). If the port is already occupied, Next.js chooses another available port. The current development session uses **http://localhost:3001**.
+
+```sh
+npm test           # Interpreter behavior and safety regressions
+npm run typecheck  # Strict TypeScript
+npm run lint       # React / Next.js checks
+npm run build      # Production build
+npm start          # Serve the production build
+```
+
+## Try it
+
+1. Select Variables, If / else, While loop, For loop, Functions, Input & conversion, or Template strings from the topbar.
+2. Press **Step** to advance exactly one semantic event. A line can produce several events: read, evaluate, assign, or output.
+3. Follow the **From → To** strip. The source lights up, a value cartridge travels along an orthogonal rail, then the destination reveals the received value. The connection stays visible afterward.
+4. Use **Previous** to restore an earlier state, including memory, scopes, stack, output, and input history. **Reset** starts a fresh run and clears recorded responses.
+5. Use **Replay step** to watch the current transfer again without advancing, and **Focus path** to dim unrelated panels. **Play** waits for every delivery and calculation; **Pause** freezes the packet too. Change speed to 0.5×, 1×, 1.5×, or 2×.
+6. Select the pencil to paste your own code. **Apply code** parses it and prepares a fresh trace; it does not run arbitrary JavaScript.
+7. Select a timeline mark to inspect a particular event.
+8. When `prompt()` is reached, answer in **Program input**. **Send** returns a string (even for digits); **Cancel** returns `null`. `Number(...)` shows a separate conversion event. Playback waits for your response. **Previous** and **Replay** reuse recorded responses; **Change inputs** starts over.
+9. Drag execution cards by their titles, or drag the canvas background to pan. Use **+ / −** (or pinch) to zoom, **Fit all cards** to frame the entire scene, and **Focus active cards** to frame the current origin and destination. **Reset card positions** restores the layout without restarting execution.
+
+The source editor has its own column and independent scrolling. Editing gives it extra width. Memory, expression evaluation, stack, and console are movable React Flow cards. Controls, program inputs, explanations, and the timeline sit outside the canvas. On narrow screens the source pane sits above the execution workspace. The active origin and destination stay illuminated, while Focus path darkens unrelated cards. Rails route around card boundaries instead of across their contents, and update when cards move or the viewport changes.
+
+Keyboard: **Space** plays or pauses, **→** steps forward, **←** goes back, **R** resets. In the editor, **Tab** inserts two spaces and **Ctrl/Cmd + Enter** applies changes. Shortcuts are inactive while typing, using the guide, or focusing a canvas card; arrow keys reposition focused cards.
+
+The interface follows the system's reduced-motion preference. The state and explanatory text remain available when movement is disabled.
+
+## Architecture
+
+```text
+Source code
+  → Babel Parser + explicit syntax validation
+  → AST interpreter + lexical environments
+  → ordered semantic events + independent state snapshots
+  → playback cursor
+  → React panels + event-driven Framer Motion transfers
+```
+
+- `src/parser/parseCode.ts`: parses JS and TypeScript, validates the supported AST subset before execution, and supplies line-aware errors.
+- `src/interpreter/environment.ts`: lexical binding lookup, initialization, constants, and function environments.
+- `src/interpreter/evaluateExpression.ts`: primitive operator semantics.
+- `src/interpreter/interpreter.ts`: statements, expressions, loops, calls, returns, execution budgets, and immutable trace snapshots.
+- `src/trace/events.ts`: discriminated event types, primitive values, provenance, stack/context snapshots, and the initial state.
+- `src/trace/describeEvent.ts`: concise educational explanations derived from events.
+- `src/animation/animationController.ts`: maps semantic events and value origins to spatial transfers. No example-specific animation logic.
+- `src/animation/useJourney.tsx`: one pausable, speed-aware clock shared by moving packets, destination values, calculation results, and autoplay. Previous and timeline seeking restore snapshots immediately.
+- `src/animation/railGeometry.ts`: orthogonal routing and distance-based interpolation; a packet follows the exact path drawn by its connecting rail.
+- `src/animation/panelRouting.ts`: obstacle-aware paths around card boundaries, constrained to the canvas for transfers between canvas cards.
+- `src/visualization/ExecutionCanvas.tsx`: movable React Flow cards, zoom, pan, focus controls, and source/destination lighting. Layout changes never change interpreter state.
+- `src/visualization/`: code, memory, expression lab, call stack, console, and a shared moving-value overlay.
+- `src/hooks/useExecutionSession.ts`: recorded inputs, trace generation, playback cursor, pause/resume, reset, and keyboard shortcuts.
+- `src/components/ExecutionTimeline.tsx`: timeline and seeking, including traces that grow after an input.
+- `src/visualization/InputPanel.tsx`: simulated prompts and immutable input history.
+- `src/visualization/TemplateAssembly.tsx`: inserts evaluated operands between literal string segments.
+- `src/examples/examples.ts`: seven editable sample programs, including the input loop and accumulator.
+- `src/App.tsx`: composes the source editor and execution workspace.
+
+Each event has a source line and execution context. Values carry their origin (code, memory, expression, or returned value). Each trace step holds its own state snapshot; going backward selects an earlier snapshot instead of attempting to reverse arbitrary mutations. Playback only selects snapshots. When a prompt needs a new response, interpretation suspends. Submitting it regenerates the bounded trace using recorded answers; its existing prefix stays identical, and the cursor advances to the response event. No host JavaScript is executed.
+
+Functions are registered during context creation (hoisting), then their bodies execute only on calls. Calls push a frame; a separate entry event creates parameters. Returns move the value to the call site before the exit event pops the frame. The caller then consumes the result.
+
+Loops emit explicit body, update, return-to-condition, and exit events. The code indicator travels back to the condition, and the stage diagram explains the cycle.
+
+## Supported MVP subset
+
+The expression lab retains intermediate results and captured values in labeled source registers. If a side effect has already changed a variable, the renderer routes the earlier value from its saved copy rather than from a live cell containing a different value.
+
+- `let` / `const` declarations and reassignment of mutable bindings
+- Numbers, strings, booleans, `null`, `undefined`, `NaN`, and `Infinity`
+- Template strings, escaped text and ordered `${…}` interpolation
+- Whitelisted `Number()` conversion and modeled `prompt(message, defaultValue)` input (string response or `null` cancellation)
+- Arithmetic `+ - * / % **`, comparisons `< <= > >=`, equality `=== !== == !=`
+- Logical short-circuit operators `&& || ??`; unary `! + - typeof void`
+- Assignment `= += -= *= /= %=` and prefix/postfix `++ --`
+- Blocks, `if / else`, `while`, and `for`
+- Named synchronous function declarations, simple parameters, calls, and returns
+- `console.log`, including multiple arguments
+- Basic TypeScript primitive annotations, unions, type assertions, and non-null assertions
+
+TypeScript annotations are erased for interpretation. **This is not a TypeScript type checker.** The UI intentionally exposes semantic actions, not VM bytecode or real heap addresses.
+
+Block scoping, lexical function lookup, function hoisting, constant enforcement, and temporal dead zone errors are included to keep the supported examples accurate. Advanced scope and recursion teaching are not a product feature of this MVP.
+
+## Boundaries
+
+The interpreter never uses `eval`, `new Function`, or native execution of the input. It cannot reach DOM, network, storage, imports, or host objects. `prompt()` is modeled inside the interpreter and input panel; it never calls `window.prompt`. `Number()` only converts supported primitive values. `console.log` writes only to the visualizer's modeled console. Validation checks unsupported constructs even inside unvisited branches.
+
+Arrays, objects, classes, `var`, destructuring, arrow functions, function values, callbacks, promises, asynchronous code, Web APIs, imports, and the event loop are deliberately outside the MVP. Unsupported syntax receives a clear error instead of falling back to native execution.
+
+Budgets keep examples bounded: 20,000 source characters, 4,000 AST nodes, AST depth 80, 10,000 interpreter operations, 1,000 events, 40 call frames, and 4,096 characters per string value. Failed programs show an error and disable playback until edited. No partially successful trace is presented as a complete program.
+
+## Validation
+
+The automated suite checks values, independent snapshots, both branches, block lifetime and shadowing, constant reassignment, short circuiting, loops and iteration counts, bounded execution, function arguments/returns, nested early returns, hoisting, lexical lookup, TypeScript input, unsupported syntax, expression provenance, recorded input suspension/resumption, conversion, interpolation, and both reported sample programs.
+
+Browser verification uses the project's [browser-harness instructions](AGENTS.md). It covers real controls, value transfers, console restoration, function frames, edited programs, error states, playback speeds, help, and responsive layout.
+
+## References
+
+- [Next.js installation](https://nextjs.org/docs/app/getting-started/installation)
+- [Babel Parser](https://babeljs.io/docs/babel-parser)
+- [Motion for React](https://motion.dev/docs/react-animation)
+- [React Flow](https://reactflow.dev/learn)
+
+For deployment to Vercel, installing the CLI with `npm i -g vercel` enables `vercel env pull`, `vercel deploy`, and `vercel logs`. Deployment is not required to run this MVP.

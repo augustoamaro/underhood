@@ -1,0 +1,63 @@
+export const examples = [
+  {
+    id: "variable",
+    name: "Variables",
+    filename: "variables.js",
+    concept: "A place for every value",
+    description: "Create a variable, then watch its value change.",
+    code: "let score = 10;\nscore = 20;",
+  },
+  {
+    id: "if",
+    name: "If / else",
+    filename: "decisions.js",
+    concept: "One condition. Two paths.",
+    description:
+      "Read a value, test a condition, and follow the chosen branch.",
+    code: 'const age = 20;\n\nif (age >= 18) {\n  console.log("adult");\n} else {\n  console.log("minor");\n}',
+  },
+  {
+    id: "while",
+    name: "While loop",
+    filename: "while-loop.js",
+    concept: "A little loop, made visible.",
+    description:
+      "Follow a value from memory to the console, one iteration at a time.",
+    code: "let i = 0;\n\nwhile (i < 3) {\n  console.log(i);\n  i++;\n}",
+  },
+  {
+    id: "for",
+    name: "For loop",
+    filename: "for-loop.js",
+    concept: "Four stages. One loop.",
+    description: "Initialize, compare, execute, update. Then come back around.",
+    code: "for (let i = 0; i < 3; i++) {\n  console.log(i);\n}",
+  },
+  {
+    id: "function",
+    name: "Functions",
+    filename: "functions.js",
+    concept: "Into a function. Back with a value.",
+    description:
+      "Watch arguments become parameters and a result return to its caller.",
+    code: "function sum(a, b) {\n  const total = a + b;\n  return total;\n}\n\nconst result = sum(2, 3);\n\nconsole.log(result);",
+  },
+  {
+    id: "input",
+    name: "Input & conversion",
+    filename: "input-loop.ts",
+    concept: "Your input becomes a value.",
+    description:
+      "Answer a prompt, convert its text to a number, and follow the loop.",
+    code: 'const valorInicial = Number(prompt("Digite o valor inicial: "));\nconst valorFinal = Number(prompt("Digite o valor final: "));\nconst incremento = Number(prompt("Digite o incremento"));\n\nlet i: number = valorInicial;\n\nwhile (i <= valorFinal) {\n  console.log(i);\n  i += incremento;\n}',
+  },
+  {
+    id: "template",
+    name: "Template strings",
+    filename: "accumulator.ts",
+    concept: "Values become part of a string.",
+    description: "Insert values into text while accumulating a running total.",
+    code: "let i: number = 6;\nlet acumulador: number = 0;\n\nwhile (i <= 100) {\n  console.log(`${acumulador} + ${i} = ${acumulador + i}`);\n  acumulador = acumulador + i;\n  i += 2;\n}\n\nconsole.log(`Resultado final: ${acumulador}`);",
+  },
+] as const;
+export type Example = (typeof examples)[number];

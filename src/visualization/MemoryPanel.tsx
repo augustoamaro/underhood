@@ -1,0 +1,190 @@
+"use client";
+import { useLayoutEffect, useRef } from "react";
+import { useJourney } from "../animation/useJourney";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Box, Braces, Database, LockKeyhole } from "lucide-react";
+import {
+  formatValue,
+  valueType,
+  type ExecutionEvent,
+  type RuntimeState,
+} from "../trace/events";
+
+export function MemoryPanel({
+  state,
+  event,
+  speed,
+}: {
+  state: RuntimeState;
+  event?: ExecutionEvent;
+  speed: number;
+}) {
+  const reduced = useReducedMotion();
+  const journey = useJourney();
+  const scroll = useRef<HTMLDivElement>(null);
+  const total = state.contexts.reduce((n, c) => n + c.variables.length, 0);
+  const activeId =
+    event && "variableId" in event ? event.variableId : undefined;
+  useLayoutEffect(() => {
+    const container = scroll.current;
+    if (!container || !event) return;
+    const target =
+      event.type === "function-enter"
+        ? [...container.querySelectorAll<HTMLElement>(".function-context")].at(
+            -1,
+          )
+        : activeId
+          ? [...container.querySelectorAll<HTMLElement>("[data-anchor]")].find(
+              (element) => element.dataset.anchor === `memory-${activeId}`,
+            )
+          : undefined;
+    if (!target) return;
+    const box = target.getBoundingClientRect(),
+      view = container.getBoundingClientRect();
+    // Keep the destination visible before the flight overlay measures its position.
+    if (box.bottom > view.bottom - 12)
+      container.scrollTop += box.bottom - view.bottom + 12;
+    else if (box.top < view.top + 12)
+      container.scrollTop -= view.top - box.top + 12;
+  }, [event, activeId]);
+  return (
+    <section
+      className="panel memory-panel"
+      aria-label="Execution contexts and memory"
+      data-testid="memory-panel"
+    >
+      <div className="panel-heading">
+        <h2>
+          <Database size={15} /> Execution context{" "}
+          <span className="heading-muted">/ memory</span>
+        </h2>
+        <span className="count-badge">{total}</span>
+      </div>
+      <div className="memory-scroll" ref={scroll}>
+        <AnimatePresence initial={false}>
+          {state.contexts.map((context) => (
+            <motion.div
+              layout={!reduced}
+              key={context.id}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ x: 50, opacity: 0 }}
+              transition={{ duration: reduced ? 0 : 0.3 / speed }}
+              className={`context-card ${context.kind === "function" ? "function-context" : ""}`}
+            >
+              <div className="context-title">
+                <span>
+                  {context.kind === "function" ? (
+                    <Braces size={13} />
+                  ) : (
+                    <Box size={13} />
+                  )}{" "}
+                  {context.name}
+                </span>
+                <span className="context-kind">
+                  {context.kind === "global"
+                    ? "Global scope"
+                    : context.kind === "function"
+                      ? "Function scope"
+                      : "Block scope"}
+                </span>
+              </div>
+              {context.variables.length === 0 ? (
+                <div className="memory-empty">
+                  <div className="empty-memory-slot">
+                    <span>name</span>
+                    <span className="empty-value">value</span>
+                  </div>
+                  <p>Variables will find a home here.</p>
+                </div>
+              ) : (
+                <div className="variables">
+                  <AnimatePresence initial={false}>
+                    {context.variables.map((variable) => {
+                      const changed = activeId === variable.id;
+                      const updating = event?.type === "assign" && changed;
+                      const arrived = journey.received(`memory-${variable.id}`);
+                      const shownValue = arrived
+                        ? variable.value
+                        : updating
+                          ? event.previousValue
+                          : undefined;
+                      return (
+                        <motion.div
+                          layout={!reduced}
+                          className={`variable-row ${changed ? "variable-active" : ""}`}
+                          key={variable.id}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ x: 24, opacity: 0 }}
+                          transition={{ duration: reduced ? 0 : 0.35 / speed }}
+                        >
+                          <span className="variable-kind" title={variable.kind}>
+                            {variable.kind === "const" ? (
+                              <LockKeyhole size={12} />
+                            ) : variable.kind === "function" ? (
+                              "ƒ"
+                            ) : variable.kind === "parameter" ? (
+                              "arg"
+                            ) : (
+                              "let"
+                            )}
+                          </span>
+                          <code className="variable-name">{variable.name}</code>
+                          <span className="variable-connector" />
+                          {updating && arrived && (
+                            <motion.span
+                              className="previous-value"
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                            >
+                              {formatValue(event.previousValue)} <span>→</span>
+                            </motion.span>
+                          )}
+                          <motion.div
+                            className={`value-chip value-${variable.kind === "function" ? "function" : valueType(variable.value)} ${!arrived ? "value-awaiting" : ""}`}
+                            data-anchor={`memory-${variable.id}`}
+                            animate={
+                              changed && arrived && !reduced
+                                ? { scale: [1, 1, 1.12, 1] }
+                                : { scale: 1 }
+                            }
+                            transition={{
+                              duration: 0.9 / speed,
+                              times: [0, 0.5, 0.8, 1],
+                            }}
+                            key={`${variable.id}-${arrived}-${formatValue(variable.value)}`}
+                            data-delivered={arrived}
+                          >
+                            <span>
+                              {!arrived && !updating ? (
+                                <span className="empty-slot">···</span>
+                              ) : variable.kind === "function" ? (
+                                shownValue
+                              ) : (
+                                formatValue(shownValue)
+                              )}
+                            </span>
+                          </motion.div>
+                          <span className="variable-type">
+                            {variable.kind === "function"
+                              ? "function"
+                              : valueType(variable.value)}
+                          </span>
+                        </motion.div>
+                      );
+                    })}
+                  </AnimatePresence>
+                </div>
+              )}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+      <div className="panel-note">
+        <span className="mini-dot violet-dot" /> A name stays put. Its value can
+        change.
+      </div>
+    </section>
+  );
+}

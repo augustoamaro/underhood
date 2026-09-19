@@ -1,0 +1,166 @@
+export type Value = string | number | boolean | null | undefined;
+export type BindingKind = "let" | "const" | "parameter" | "function";
+export type Source =
+  | { kind: "code"; line: number }
+  | { kind: "memory"; id: string }
+  | { kind: "input"; id: string }
+  | { kind: "evaluation" }
+  | { kind: "return"; line: number };
+export type Evaluated = { value: Value; source: Source };
+export type Operand = Evaluated & { label: string };
+export type LoopStage =
+  "initialize" | "condition" | "body" | "update" | "back" | "exit";
+
+type EventPayload =
+  | {
+      type: "input-request";
+      requestId: string;
+      message: string;
+      defaultValue: string;
+    }
+  | { type: "input-response"; requestId: string; value: string | null }
+  | {
+      type: "interpolate";
+      expression: string;
+      segments: string[];
+      operands: Operand[];
+      value: string;
+    }
+  | {
+      type: "declare";
+      name: string;
+      value: Value;
+      kind: BindingKind;
+      variableId: string;
+      source: Source;
+    }
+  | { type: "read"; name: string; value: Value; variableId: string }
+  | {
+      type: "assign";
+      operator: string;
+      name: string;
+      previousValue: Value;
+      value: Value;
+      variableId: string;
+      source: Source;
+    }
+  | {
+      type: "evaluate";
+      expression: string;
+      resolved: string;
+      value: Value;
+      operands: Operand[];
+    }
+  | {
+      type: "condition";
+      expression: string;
+      resolved: string;
+      result: boolean;
+      operands: Operand[];
+      loopId?: string;
+      loopKind?: "while" | "for";
+    }
+  | { type: "branch"; result: boolean; branch: "then" | "else" | "skip" }
+  | {
+      type:
+        | "loop-initialize"
+        | "loop-body-enter"
+        | "loop-update"
+        | "loop-back"
+        | "loop-exit";
+      loopId: string;
+      loopKind: "while" | "for";
+      iteration: number;
+      conditionLine: number;
+    }
+  | { type: "console"; values: Value[]; sources: Source[]; entryId: string }
+  | { type: "function-declare"; name: string; variableId: string }
+  | {
+      type: "function-call";
+      name: string;
+      args: Value[];
+      sources: Source[];
+      frameId: string;
+    }
+  | {
+      type: "function-enter";
+      name: string;
+      params: {
+        name: string;
+        value: Value;
+        variableId: string;
+        source: Source;
+      }[];
+      frameId: string;
+    }
+  | {
+      type: "return";
+      functionName: string;
+      value: Value;
+      source: Source;
+      callerLine: number;
+    }
+  | { type: "function-exit"; name: string; frameId: string; callerLine: number }
+  | { type: "scope-exit"; name: string }
+  | { type: "complete" };
+export type ExecutionEvent = EventPayload & {
+  id: number;
+  line: number;
+  contextId: string;
+};
+export type EventInput = EventPayload & { line: number; contextId?: string };
+
+export type VariableSnapshot = {
+  id: string;
+  name: string;
+  value: Value;
+  kind: BindingKind;
+};
+export type ContextSnapshot = {
+  id: string;
+  name: string;
+  kind: "global" | "function" | "block";
+  variables: VariableSnapshot[];
+};
+export type StackFrame = {
+  id: string;
+  name: string;
+  label: string;
+  callerLine: number;
+};
+export type ConsoleEntry = { id: string; values: Value[]; line: number };
+export type InputRequest = {
+  id: string;
+  index: number;
+  message: string;
+  defaultValue: string;
+  line: number;
+};
+export type InputEntry = InputRequest & { value?: string | null };
+export type InterpreterOptions = { inputs?: readonly (string | null)[] };
+export type RuntimeState = {
+  contexts: ContextSnapshot[];
+  stack: StackFrame[];
+  console: ConsoleEntry[];
+  inputs: InputEntry[];
+};
+export type TraceStep = { event: ExecutionEvent; state: RuntimeState };
+export type Trace = {
+  steps: TraceStep[];
+  error?: { message: string; line?: number };
+  pendingInput?: InputRequest;
+};
+export const initialState: RuntimeState = {
+  contexts: [{ id: "global", name: "Global", kind: "global", variables: [] }],
+  stack: [{ id: "global", name: "global", label: "global()", callerLine: 1 }],
+  console: [],
+  inputs: [],
+};
+export function formatValue(value: Value): string {
+  if (typeof value === "string") return JSON.stringify(value);
+  if (Object.is(value, -0)) return "-0";
+  return String(value);
+}
+export function valueType(value: Value): string {
+  return value === null ? "null" : typeof value;
+}

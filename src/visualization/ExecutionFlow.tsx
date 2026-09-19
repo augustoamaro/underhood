@@ -1,0 +1,369 @@
+"use client";
+import { useJourney } from "../animation/useJourney";
+import { motion, useReducedMotion } from "framer-motion";
+import {
+  ArrowDown,
+  ArrowRight,
+  CornerUpLeft,
+  GitBranch,
+  RotateCcw,
+  Workflow,
+} from "lucide-react";
+import { formatValue, type ExecutionEvent } from "../trace/events";
+import { describeEvent } from "../trace/describeEvent";
+import { TemplateAssembly } from "./TemplateAssembly";
+
+type LoopEvent = Extract<
+  ExecutionEvent,
+  {
+    type:
+      | "loop-initialize"
+      | "loop-body-enter"
+      | "loop-update"
+      | "loop-back"
+      | "loop-exit";
+  }
+>;
+export function ExecutionFlow({
+  event,
+  loop,
+  loopKind,
+  speed,
+}: {
+  event?: ExecutionEvent;
+  loop?: ExecutionEvent;
+  loopKind?: "while" | "for";
+  speed: number;
+}) {
+  const reduced = useReducedMotion();
+  const journey = useJourney();
+  const description = describeEvent(event);
+  const isExpression =
+    event?.type === "condition" || event?.type === "evaluate";
+  const isUpdate =
+    event?.type === "assign" &&
+    (event.operator === "++" || event.operator === "--");
+  const registers = journey.transfers.filter(
+    (t) => t.fromArea === "evaluation" && t.from !== "evaluation-after",
+  );
+  const value =
+    event &&
+    ("value" in event
+      ? event.value
+      : event.type === "condition"
+        ? event.result
+        : undefined);
+  const loopStage =
+    loop?.type === "condition" || loop?.type === "loop-back"
+      ? "Condition"
+      : loop?.type === "loop-body-enter"
+        ? "Body"
+        : loop?.type === "loop-update"
+          ? "Update"
+          : loop?.type === "loop-initialize"
+            ? "Initialize"
+            : loop?.type === "loop-exit"
+              ? "Exit"
+              : "";
+  const stageList =
+    loopKind === "for"
+      ? ["Initialize", "Condition", "Body", "Update"]
+      : ["Condition", "Body", "Repeat"];
+  return (
+    <section
+      className="panel evaluation-panel"
+      aria-label="Expression evaluator"
+    >
+      <div className="panel-heading">
+        <h2>
+          <Workflow size={15} /> Expression lab
+        </h2>
+        <span className="subtle-label">Live evaluation</span>
+      </div>
+      {registers.length > 0 && (
+        <div className="value-registers">
+          <span className="register-heading">
+            Values ready to use <span>saved copies</span>
+          </span>
+          <div className="register-cells">
+            {registers.map((t) => (
+              <div className="register-cell" key={t.from}>
+                <span>{t.fromLabel}</span>
+                <code data-anchor={t.from}>{formatValue(t.value)}</code>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="evaluation-stage">
+        <motion.div
+          key={event?.id ?? "ready"}
+          className="evaluation-content"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 / speed }}
+        >
+          {!event ? (
+            <>
+              <div className="waiting-expression">
+                <span className="operand-placeholder">a</span>
+                <span className="operator-placeholder">+</span>
+                <span className="operand-placeholder">b</span>
+                <ArrowRight size={19} />
+                <span className="result-placeholder">?</span>
+              </div>
+              <p>See expressions come together.</p>
+              <span className="evaluation-hint">
+                Values in. Understanding out.
+              </span>
+            </>
+          ) : event.type === "interpolate" ? (
+            <TemplateAssembly event={event} />
+          ) : event.type === "input-response" ? (
+            <>
+              <span className="expression-source">
+                prompt() returns {event.value === null ? "null" : "a string"}
+              </span>
+              <code
+                className="big-value tone-blue"
+                data-anchor="evaluation-input"
+              >
+                {journey.received("evaluation-input")
+                  ? formatValue(event.value)
+                  : "···"}
+              </code>
+              <span className="evaluation-hint">
+                {event.value === null
+                  ? "Cancel returns null."
+                  : "Digits are still text until converted with Number()."}
+              </span>
+            </>
+          ) : isExpression ? (
+            <>
+              <div className="expression-source">{event.expression}</div>
+              <div className="operands">
+                {event.operands.map((operand, i) => (
+                  <div className="operand-group" key={i}>
+                    <span className="operand-label">{operand.label}</span>
+                    <motion.span
+                      data-anchor={`operand-${i}`}
+                      className={`operand-token ${!journey.received(`operand-${i}`) ? "value-awaiting" : ""}`}
+                      data-delivered={journey.received(`operand-${i}`)}
+                      initial={{ scale: reduced ? 1 : 0.85 }}
+                      animate={{ scale: 1 }}
+                    >
+                      {journey.received(`operand-${i}`)
+                        ? formatValue(operand.value)
+                        : "···"}
+                    </motion.span>
+                  </div>
+                ))}
+              </div>
+              <div className="resolved-expression">
+                {journey.delivered === journey.transfers.length
+                  ? event.resolved
+                  : "Collecting operands…"}
+              </div>
+              <ArrowDown size={17} className="evaluation-arrow" />
+              <motion.div
+                className={`evaluation-result tone-${event.type === "condition" ? (event.result ? "green" : "rose") : "blue"}`}
+                initial={{ scale: reduced ? 1 : 0.8 }}
+                animate={{ scale: 1 }}
+                transition={{ delay: reduced ? 0 : 0.3 / speed }}
+              >
+                {journey.settled ? (
+                  event.type === "condition" ? (
+                    String(event.result)
+                  ) : (
+                    formatValue(event.value)
+                  )
+                ) : (
+                  <span className="pending-result">
+                    {journey.phase === "resolve"
+                      ? "Evaluating…"
+                      : "Waiting for values"}
+                  </span>
+                )}
+              </motion.div>
+            </>
+          ) : event.type === "read" ? (
+            <>
+              <span className="expression-source">Reading from memory</span>
+              <div className="read-expression">
+                <span className="read-name">{event.name}</span>
+                <ArrowRight size={23} />
+                <span
+                  data-anchor="evaluation-read"
+                  className={`big-value tone-blue ${!journey.received("evaluation-read") ? "value-awaiting" : ""}`}
+                >
+                  {journey.received("evaluation-read")
+                    ? formatValue(event.value)
+                    : "···"}
+                </span>
+              </div>
+              <span className="evaluation-hint">
+                A copy of the value is ready to use.
+              </span>
+            </>
+          ) : event.type === "assign" ? (
+            <>
+              <span className="expression-source">
+                {event.name}{" "}
+                {isUpdate
+                  ? event.operator === "++"
+                    ? "+ 1"
+                    : "− 1"
+                  : "← new value"}
+              </span>
+              <div className="update-expression">
+                <span className="old-big-value" data-anchor="evaluation-before">
+                  {journey.received("evaluation-before")
+                    ? formatValue(event.previousValue)
+                    : "···"}
+                </span>
+                <ArrowRight size={26} />
+                <span
+                  className="big-value tone-amber"
+                  data-anchor={isUpdate ? "evaluation-after" : undefined}
+                >
+                  {(
+                    isUpdate
+                      ? journey.delivered > 0
+                      : journey.received(`memory-${event.variableId}`)
+                  )
+                    ? formatValue(event.value)
+                    : "···"}
+                </span>
+              </div>
+              <span className="evaluation-hint">Same variable. New value.</span>
+            </>
+          ) : event.type === "function-enter" ? (
+            <>
+              <span className="expression-source">
+                {event.name}() parameters
+              </span>
+              <div className="parameter-preview">
+                {event.params.map((p) => (
+                  <span key={p.name}>
+                    <code>{p.name}</code>
+                    <ArrowDown size={14} />
+                    <b>{formatValue(p.value)}</b>
+                  </span>
+                ))}
+              </div>
+              <span className="evaluation-hint">
+                Each argument becomes a local parameter.
+              </span>
+            </>
+          ) : event.type === "function-call" ? (
+            <>
+              <span className="expression-source">Calling a function</span>
+              <div className="call-expression">
+                {event.name}
+                <span>({event.args.map(formatValue).join(", ")})</span>
+              </div>
+              <span className="evaluation-hint">
+                The caller waits. A new context begins.
+              </span>
+            </>
+          ) : event.type === "return" ? (
+            <>
+              <span className="expression-source">
+                {event.functionName}() → caller
+              </span>
+              <div className="return-expression">
+                <CornerUpLeft size={25} />
+                <span className="big-value tone-amber">
+                  {formatValue(event.value)}
+                </span>
+              </div>
+              <span className="evaluation-hint">
+                This value travels back to the call site.
+              </span>
+            </>
+          ) : event.type === "declare" ? (
+            <>
+              <span className="expression-source">
+                Create a {event.kind === "const" ? "constant" : "variable"}
+              </span>
+              <div className="declaration-expression">
+                <span>{event.name}</span>
+                <span className="equals">=</span>
+                <span className="big-value tone-violet">
+                  {formatValue(value)}
+                </span>
+              </div>
+              <span className="evaluation-hint">
+                A name gives this value a home.
+              </span>
+            </>
+          ) : event.type === "console" ? (
+            <>
+              <span className="expression-source">console.log</span>
+              <div className="output-expression">
+                {event.values.map(formatValue).join(" ") || "empty line"}
+                <ArrowRight size={22} />
+              </div>
+              <span className="evaluation-hint">
+                The value becomes visible output.
+              </span>
+            </>
+          ) : (
+            <>
+              <div className={`semantic-icon tone-${description.tone}`}>
+                {event.type === "loop-back" ? (
+                  <RotateCcw size={29} />
+                ) : event.type === "branch" ? (
+                  <GitBranch size={29} />
+                ) : event.type === "complete" ? (
+                  <span>✓</span>
+                ) : (
+                  <Workflow size={29} />
+                )}
+              </div>
+              <div className="semantic-label">{description.label}</div>
+              <span className="evaluation-hint">
+                {event.type === "loop-body-enter"
+                  ? `Iteration ${(event as LoopEvent).iteration}`
+                  : event.type === "complete"
+                    ? "Every value accounted for."
+                    : description.route.join(" → ")}
+              </span>
+            </>
+          )}
+        </motion.div>
+      </div>
+      {loopKind && (
+        <div
+          className={`loop-flow ${loopStage === "Exit" ? "loop-finished" : ""}`}
+          aria-label={`${loopKind} loop stages`}
+        >
+          <div className="loop-stages">
+            {stageList.map((stage, index) => (
+              <div className="loop-stage-pair" key={stage}>
+                <span
+                  className={`loop-stage ${loopStage === stage || (stage === "Repeat" && loop?.type === "loop-back") ? "stage-active" : ""}`}
+                >
+                  {stage}
+                </span>
+                {index < stageList.length - 1 && <ArrowRight size={12} />}
+              </div>
+            ))}
+          </div>
+          <div
+            className={`loop-return ${loop?.type === "loop-back" ? "return-active" : ""}`}
+          >
+            <CornerUpLeft size={13} />
+            <span>
+              {loopStage === "Exit"
+                ? "Condition is false. Exit loop."
+                : "back to condition"}
+            </span>
+            <div />
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

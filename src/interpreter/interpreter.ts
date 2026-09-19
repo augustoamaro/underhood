@@ -1,0 +1,703 @@
+import * as t from "@babel/types";
+import { parseCode, InterpreterError, unsupported } from "../parser/parseCode";
+import { Environment } from "./environment";
+import { binaryOperation } from "./evaluateExpression";
+import {
+  formatValue,
+  type Evaluated,
+  type EventInput,
+  type Operand,
+  type RuntimeState,
+  type Trace,
+  type TraceStep,
+  type Value,
+  type InputRequest,
+  type InterpreterOptions,
+} from "../trace/events";
+
+class ReturnSignal {
+  constructor(public result: Evaluated) {}
+}
+class InputSignal {}
+
+export class Interpreter {
+  private steps: TraceStep[] = [];
+  private global = new Environment("global", "Global", "global");
+  private environment = this.global;
+  private environments = [this.global];
+  private stack: RuntimeState["stack"] = [
+    { id: "global", name: "global", label: "global()", callerLine: 1 },
+  ];
+  private console: RuntimeState["console"] = [];
+  private inputs: RuntimeState["inputs"] = [];
+  private pendingInput?: InputRequest;
+  private serial = 0;
+  private operations = 0;
+  constructor(
+    private code: string,
+    private options: InterpreterOptions = {},
+  ) {}
+  run(): Trace {
+    try {
+      const ast = parseCode(this.code);
+      this.prepare(ast.program.body);
+      for (const statement of ast.program.body) this.statement(statement);
+      this.emit({ type: "complete", line: this.steps.at(-1)?.event.line ?? 1 });
+      return { steps: this.steps };
+    } catch (error) {
+      if (error instanceof InputSignal)
+        return { steps: this.steps, pendingInput: this.pendingInput };
+      const e = error as InterpreterError;
+      return { steps: this.steps, error: { message: e.message, line: e.line } };
+    }
+  }
+  private line(node: t.Node) {
+    return node.loc?.start.line ?? 1;
+  }
+  private bodyLine(node: t.Statement) {
+    return this.line(
+      t.isBlockStatement(node) && node.body.length ? node.body[0] : node,
+    );
+  }
+  private text(node: t.Node) {
+    return this.code.slice(node.start ?? 0, node.end ?? 0);
+  }
+  private tick(node: t.Node) {
+    if (++this.operations > 10_000)
+      throw new InterpreterError(
+        "Execution limit reached. Check for an infinite loop or use a smaller example.",
+        this.line(node),
+      );
+  }
+  private snapshot(): RuntimeState {
+    return {
+      contexts: this.environments
+        .map((e) => e.snapshot())
+        .filter((e) => e.kind !== "block" || e.variables.length > 0),
+      stack: this.stack.map((s) => ({ ...s })),
+      console: this.console.map((e) => ({ ...e, values: [...e.values] })),
+      inputs: this.inputs.map((e) => ({ ...e })),
+    };
+  }
+  private emit(event: EventInput) {
+    if (this.steps.length >= 1_000)
+      throw new InterpreterError(
+        "Execution limit reached (1,000 events). Check for an infinite loop or use a smaller example.",
+        event.line,
+      );
+    if ("value" in event) this.checkValue(event.value, event.line);
+    this.steps.push({
+      event: {
+        ...event,
+        id: this.steps.length + 1,
+        contextId: event.contextId ?? this.environment.id,
+      },
+      state: this.snapshot(),
+    });
+  }
+  private prepare(statements: t.Statement[]) {
+    for (const statement of statements) {
+      if (t.isVariableDeclaration(statement))
+        for (const declaration of statement.declarations) {
+          if (!t.isIdentifier(declaration.id)) unsupported(declaration);
+          this.environment.reserve(
+            declaration.id.name,
+            statement.kind as "let" | "const",
+            this.line(declaration),
+          );
+        }
+      if (t.isFunctionDeclaration(statement) && statement.id) {
+        const name = statement.id.name;
+        const binding = this.environment.registerFunction(
+          name,
+          statement,
+          this.line(statement),
+        );
+        this.emit({
+          type: "function-declare",
+          name,
+          variableId: binding.id,
+          line: this.line(statement),
+        });
+      }
+    }
+  }
+  private read(node: t.Identifier): Evaluated {
+    if (
+      ["undefined", "NaN", "Infinity"].includes(node.name) &&
+      !this.hasBinding(node.name)
+    ) {
+      return {
+        value:
+          node.name === "undefined"
+            ? undefined
+            : node.name === "NaN"
+              ? NaN
+              : Infinity,
+        source: { kind: "code", line: this.line(node) },
+      };
+    }
+    const binding = this.environment.resolve(node.name, this.line(node));
+    if (binding.kind === "function") unsupported(node, "functions as values");
+    this.emit({
+      type: "read",
+      line: this.line(node),
+      name: node.name,
+      value: binding.value,
+      variableId: binding.id,
+    });
+    return { value: binding.value, source: { kind: "memory", id: binding.id } };
+  }
+  private hasBinding(name: string) {
+    let e: Environment | undefined = this.environment;
+    while (e) {
+      if (e.bindings.has(name)) return true;
+      e = e.parent;
+    }
+    return false;
+  }
+  private checkValue(value: Value, line: number) {
+    if (typeof value === "string" && value.length > 4096)
+      throw new InterpreterError(
+        "Value size limit reached (4,096 characters). Use a smaller string.",
+        line,
+      );
+  }
+  private evaluate(node: t.Node, suppress = false): Evaluated {
+    const result = this.evaluateNode(node, suppress);
+    this.checkValue(result.value, this.line(node));
+    return result;
+  }
+  private evaluateNode(node: t.Node, suppress = false): Evaluated {
+    this.tick(node);
+    const line = this.line(node);
+    if (
+      t.isNumericLiteral(node) ||
+      t.isStringLiteral(node) ||
+      t.isBooleanLiteral(node)
+    )
+      return { value: node.value, source: { kind: "code", line } };
+    if (t.isNullLiteral(node))
+      return { value: null, source: { kind: "code", line } };
+    if (t.isTemplateLiteral(node)) {
+      const segments = node.quasis.map((q) => q.value.cooked ?? q.value.raw);
+      const operands: Operand[] = [];
+      let value = segments[0];
+      for (let i = 0; i < node.expressions.length; i++) {
+        const expression = node.expressions[i];
+        const result = this.evaluate(expression);
+        operands.push({ ...result, label: this.text(expression) });
+        value += String(result.value) + segments[i + 1];
+        this.checkValue(value, line);
+      }
+      this.emit({
+        type: "interpolate",
+        line,
+        expression: this.text(node),
+        segments,
+        operands,
+        value,
+      });
+      return { value, source: { kind: "evaluation" } };
+    }
+    if (t.isIdentifier(node)) return this.read(node);
+    if (
+      t.isTSAsExpression(node) ||
+      t.isTSTypeAssertion(node) ||
+      t.isTSNonNullExpression(node)
+    )
+      return this.evaluate(node.expression, suppress);
+    if (t.isBinaryExpression(node) || t.isLogicalExpression(node)) {
+      const left = this.evaluate(node.left);
+      let right: Evaluated | undefined;
+      let value: Value;
+      if (
+        t.isLogicalExpression(node) &&
+        ((node.operator === "&&" && !left.value) ||
+          (node.operator === "||" && !!left.value) ||
+          (node.operator === "??" && left.value != null))
+      )
+        value = left.value;
+      else {
+        right = this.evaluate(node.right);
+        value = t.isLogicalExpression(node)
+          ? right.value
+          : binaryOperation(node.operator, left.value, right.value);
+      }
+      const operands: Operand[] = [
+        { ...left, label: this.text(node.left) },
+        ...(right ? [{ ...right, label: this.text(node.right) }] : []),
+      ];
+      const resolved = `${formatValue(left.value)} ${node.operator} ${right ? formatValue(right.value) : "(skipped)"}`;
+      if (!suppress)
+        this.emit({
+          type: "evaluate",
+          line,
+          expression: this.text(node),
+          resolved,
+          value,
+          operands,
+        });
+      this.lastEvaluation = { expression: this.text(node), resolved, operands };
+      return { value, source: { kind: "evaluation" } };
+    }
+    if (t.isUnaryExpression(node)) {
+      const argument =
+        node.operator === "typeof" &&
+        t.isIdentifier(node.argument) &&
+        !this.hasBinding(node.argument.name) &&
+        !["undefined", "NaN", "Infinity"].includes(node.argument.name)
+          ? { value: undefined, source: { kind: "code" as const, line } }
+          : this.evaluate(node.argument);
+      const value =
+        node.operator === "!"
+          ? !argument.value
+          : node.operator === "-"
+            ? -Number(argument.value)
+            : node.operator === "+"
+              ? Number(argument.value)
+              : node.operator === "typeof"
+                ? typeof argument.value
+                : undefined;
+      const detail = {
+        expression: this.text(node),
+        resolved: `${node.operator} ${formatValue(argument.value)}`,
+        operands: [{ ...argument, label: this.text(node.argument) }],
+      };
+      this.lastEvaluation = detail;
+      if (!suppress) this.emit({ type: "evaluate", line, ...detail, value });
+      return { value, source: { kind: "evaluation" } };
+    }
+    if (t.isUpdateExpression(node)) {
+      if (!t.isIdentifier(node.argument)) unsupported(node);
+      const old = this.read(node.argument);
+      const previousValue = old.value;
+      const value = Number(previousValue) + (node.operator === "++" ? 1 : -1);
+      const binding = this.environment.assign(node.argument.name, value, line);
+      this.emit({
+        type: "assign",
+        operator: node.operator,
+        line,
+        name: binding.name,
+        previousValue,
+        value,
+        variableId: binding.id,
+        source: old.source,
+      });
+      return {
+        value: node.prefix ? value : Number(previousValue),
+        source: { kind: "memory", id: binding.id },
+      };
+    }
+    if (t.isAssignmentExpression(node)) {
+      if (!t.isIdentifier(node.left)) unsupported(node);
+      const old = node.operator === "=" ? undefined : this.read(node.left);
+      const result = this.evaluate(node.right);
+      const value =
+        node.operator === "="
+          ? result.value
+          : binaryOperation(node.operator[0], old?.value, result.value);
+      if (old) {
+        this.emit({
+          type: "evaluate",
+          line,
+          expression: this.text(node),
+          resolved: `${formatValue(old.value)} ${node.operator[0]} ${formatValue(result.value)}`,
+          value,
+          operands: [
+            { ...old, label: this.text(node.left) },
+            { ...result, label: this.text(node.right) },
+          ],
+        });
+      }
+      const previousValue = this.environment.resolve(
+        node.left.name,
+        line,
+      ).value;
+      const binding = this.environment.assign(node.left.name, value, line);
+      this.emit({
+        type: "assign",
+        operator: node.operator,
+        line,
+        name: binding.name,
+        previousValue,
+        value,
+        variableId: binding.id,
+        source: old ? { kind: "evaluation" } : result.source,
+      });
+      return { value, source: { kind: "memory", id: binding.id } };
+    }
+    if (t.isCallExpression(node)) {
+      if (t.isMemberExpression(node.callee)) {
+        const args = node.arguments.map((a) => this.evaluate(a));
+        const entryId = `log-${this.serial++}`;
+        this.console.push({
+          id: entryId,
+          values: args.map((a) => a.value),
+          line,
+        });
+        this.emit({
+          type: "console",
+          line,
+          values: args.map((a) => a.value),
+          sources: args.map((a) => a.source),
+          entryId,
+        });
+        return { value: undefined, source: { kind: "code", line } };
+      }
+      if (t.isIdentifier(node.callee) && !this.hasBinding(node.callee.name)) {
+        if (node.callee.name === "Number" || node.callee.name === "prompt")
+          return this.callBuiltin(node, node.callee.name);
+      }
+      if (t.isIdentifier(node.callee))
+        return this.callFunction(node, node.callee.name);
+    }
+    return unsupported(node);
+  }
+  private lastEvaluation?: {
+    expression: string;
+    resolved: string;
+    operands: Operand[];
+  };
+  private callBuiltin(
+    call: t.CallExpression,
+    name: "Number" | "prompt",
+  ): Evaluated {
+    const line = this.line(call);
+    const args = call.arguments.map((arg) => this.evaluate(arg));
+    if (name === "Number") {
+      const value = args.length ? Number(args[0].value) : 0;
+      this.emit({
+        type: "evaluate",
+        line,
+        expression: this.text(call),
+        resolved: `Number(${args.length ? formatValue(args[0].value) : ""})`,
+        value,
+        operands: args.length
+          ? [{ ...args[0], label: this.text(call.arguments[0]) }]
+          : [],
+      });
+      return { value, source: { kind: "evaluation" } };
+    }
+    const request: InputRequest = {
+      id: `input-${this.inputs.length}`,
+      index: this.inputs.length,
+      message: args[0]?.value === undefined ? "" : String(args[0].value),
+      defaultValue: args[1]?.value === undefined ? "" : String(args[1].value),
+      line,
+    };
+    this.inputs.push({ ...request });
+    this.emit({
+      type: "input-request",
+      line,
+      requestId: request.id,
+      message: request.message,
+      defaultValue: request.defaultValue,
+    });
+    if (request.index >= (this.options.inputs?.length ?? 0)) {
+      this.pendingInput = request;
+      throw new InputSignal();
+    }
+    const value = this.options.inputs![request.index];
+    this.checkValue(value, line);
+    this.inputs[request.index].value = value;
+    this.emit({ type: "input-response", line, requestId: request.id, value });
+    return { value, source: { kind: "input", id: request.id } };
+  }
+  private callFunction(call: t.CallExpression, name: string): Evaluated {
+    const line = this.line(call);
+    const fn = this.environment.getFunction(name, line);
+    if (this.stack.length >= 40)
+      throw new InterpreterError(
+        "Call stack limit reached (40 frames). Check the function’s stopping condition.",
+        line,
+      );
+    const args = call.arguments.map((a) => this.evaluate(a));
+    const frameId = `call-${this.serial++}`;
+    this.stack.push({
+      id: frameId,
+      name,
+      label: `${name}(${args.map((a) => formatValue(a.value)).join(", ")})`,
+      callerLine: line,
+    });
+    this.emit({
+      type: "function-call",
+      line,
+      name,
+      args: args.map((a) => a.value),
+      sources: args.map((a) => a.source),
+      frameId,
+    });
+    const previous = this.environment;
+    const scope = new Environment(
+      frameId,
+      `${name}()`,
+      "function",
+      fn.environment,
+    );
+    this.environment = scope;
+    this.environments.push(scope);
+    const params = fn.node.params.map((p, i) => {
+      if (!t.isIdentifier(p)) return unsupported(p);
+      const arg = args[i] ?? {
+        value: undefined,
+        source: { kind: "code" as const, line },
+      };
+      const binding = scope.initialize(p.name, arg.value, "parameter", line);
+      return {
+        name: p.name,
+        value: arg.value,
+        source: arg.source,
+        variableId: binding.id,
+      };
+    });
+    this.emit({
+      type: "function-enter",
+      line: this.line(fn.node),
+      name,
+      params,
+      frameId,
+    });
+    let result: Evaluated = {
+      value: undefined,
+      source: { kind: "code", line: fn.node.body.loc?.end.line ?? line },
+    };
+    try {
+      this.prepare(fn.node.body.body);
+      for (const statement of fn.node.body.body) this.statement(statement);
+      this.emit({
+        type: "return",
+        line: fn.node.body.loc?.end.line ?? line,
+        functionName: name,
+        value: undefined,
+        source: result.source,
+        callerLine: line,
+      });
+    } catch (signal) {
+      if (signal instanceof ReturnSignal) result = signal.result;
+      else throw signal;
+    } finally {
+      this.environments = this.environments.filter((e) => e !== scope);
+      this.environment = previous;
+      this.stack.pop();
+    }
+    this.emit({ type: "function-exit", line, name, frameId, callerLine: line });
+    return { value: result.value, source: { kind: "return", line } };
+  }
+  private condition(
+    node: t.Expression,
+    loop?: { loopId: string; loopKind: "while" | "for" },
+  ) {
+    this.lastEvaluation = undefined;
+    const evaluated = this.evaluate(node, true);
+    const last = this.lastEvaluation as
+      { expression: string; resolved: string; operands: Operand[] } | undefined;
+    const detail = last?.expression === this.text(node) ? last : undefined;
+    this.emit({
+      type: "condition",
+      line: this.line(node),
+      expression: this.text(node),
+      resolved: detail?.resolved ?? formatValue(evaluated.value),
+      operands: detail?.operands ?? [{ ...evaluated, label: this.text(node) }],
+      result: !!evaluated.value,
+      ...loop,
+    });
+    return !!evaluated.value;
+  }
+  private block(node: t.BlockStatement) {
+    const previous = this.environment;
+    const block = new Environment(
+      `block-${this.serial++}`,
+      `Block · line ${this.line(node)}`,
+      "block",
+      previous,
+    );
+    this.environment = block;
+    this.environments.push(block);
+    try {
+      this.prepare(node.body);
+      for (const statement of node.body) this.statement(statement);
+    } finally {
+      this.environments = this.environments.filter((e) => e !== block);
+      this.environment = previous;
+      if (block.bindings.size && !this.pendingInput)
+        this.emit({
+          type: "scope-exit",
+          name: block.name,
+          line: node.loc?.end.line ?? this.line(node),
+        });
+    }
+  }
+  private statement(node: t.Statement): void {
+    this.tick(node);
+    const line = this.line(node);
+    if (t.isEmptyStatement(node)) return;
+    if (t.isFunctionDeclaration(node)) return; // Registered during context creation (hoisting).
+    if (t.isReturnStatement(node)) {
+      const result: Evaluated = node.argument
+        ? this.evaluate(node.argument)
+        : { value: undefined, source: { kind: "code", line } };
+      const frame = this.stack.at(-1)!;
+      this.emit({
+        type: "return",
+        line,
+        functionName: frame.name,
+        value: result.value,
+        source: result.source,
+        callerLine: frame.callerLine,
+      });
+      throw new ReturnSignal(result);
+    }
+    if (t.isExpressionStatement(node)) {
+      this.evaluate(node.expression);
+      return;
+    }
+    if (t.isBlockStatement(node)) {
+      this.block(node);
+      return;
+    }
+    if (t.isIfStatement(node)) {
+      const result = this.condition(node.test);
+      const branch = result ? node.consequent : node.alternate;
+      this.emit({
+        type: "branch",
+        line: branch ? this.bodyLine(branch) : line,
+        result,
+        branch: result ? "then" : branch ? "else" : "skip",
+      });
+      if (branch) this.statement(branch);
+      return;
+    }
+    if (t.isWhileStatement(node)) {
+      const loop = {
+        loopId: `loop-${this.serial++}`,
+        loopKind: "while" as const,
+        conditionLine: this.line(node.test),
+      };
+      let iteration = 0;
+      while (this.condition(node.test, loop)) {
+        this.emit({
+          type: "loop-body-enter",
+          line: this.bodyLine(node.body),
+          ...loop,
+          iteration: ++iteration,
+        });
+        this.statement(node.body);
+        this.emit({
+          type: "loop-back",
+          line: node.body.loc?.end.line ?? line,
+          ...loop,
+          iteration,
+        });
+      }
+      this.emit({
+        type: "loop-exit",
+        line: node.loc?.end.line ?? line,
+        ...loop,
+        iteration,
+      });
+      return;
+    }
+    if (t.isForStatement(node)) {
+      const previous = this.environment;
+      const scope = new Environment(
+        `for-${this.serial++}`,
+        `For loop · line ${line}`,
+        "block",
+        previous,
+      );
+      this.environment = scope;
+      this.environments.push(scope);
+      const loop = {
+        loopId: `loop-${this.serial++}`,
+        loopKind: "for" as const,
+        conditionLine: node.test ? this.line(node.test) : line,
+      };
+      let iteration = 0;
+      try {
+        this.emit({ type: "loop-initialize", line, ...loop, iteration });
+        if (node.init) {
+          if (t.isVariableDeclaration(node.init)) {
+            this.prepare([node.init]);
+            this.statement(node.init);
+          } else this.evaluate(node.init);
+        }
+        while (node.test ? this.condition(node.test, loop) : true) {
+          this.tick(node);
+          if (!node.test)
+            this.emit({
+              type: "condition",
+              line,
+              expression: "no condition",
+              resolved: "true",
+              result: true,
+              operands: [],
+              ...loop,
+            });
+          this.emit({
+            type: "loop-body-enter",
+            line: this.bodyLine(node.body),
+            ...loop,
+            iteration: ++iteration,
+          });
+          this.statement(node.body);
+          this.emit({
+            type: "loop-update",
+            line: node.update ? this.line(node.update) : line,
+            ...loop,
+            iteration,
+          });
+          if (node.update) this.evaluate(node.update);
+          this.emit({
+            type: "loop-back",
+            line: node.body.loc?.end.line ?? line,
+            ...loop,
+            iteration,
+          });
+        }
+      } finally {
+        this.environments = this.environments.filter((e) => e !== scope);
+        this.environment = previous;
+      }
+      this.emit({
+        type: "loop-exit",
+        line: node.loc?.end.line ?? line,
+        ...loop,
+        iteration,
+      });
+      return;
+    }
+    if (t.isVariableDeclaration(node)) {
+      for (const declaration of node.declarations) {
+        if (!t.isIdentifier(declaration.id)) unsupported(declaration);
+        const result: Evaluated = declaration.init
+          ? this.evaluate(declaration.init)
+          : { value: undefined, source: { kind: "code", line } };
+        const kind = node.kind as "let" | "const";
+        const binding = this.environment.initialize(
+          declaration.id.name,
+          result.value,
+          kind,
+          line,
+        );
+        this.emit({
+          type: "declare",
+          line,
+          name: binding.name,
+          value: result.value,
+          kind,
+          variableId: binding.id,
+          source: result.source,
+        });
+      }
+      return;
+    }
+    unsupported(node);
+  }
+}
+export function interpret(
+  code: string,
+  options: InterpreterOptions = {},
+): Trace {
+  return new Interpreter(code, options).run();
+}
