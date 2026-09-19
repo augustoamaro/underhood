@@ -46,6 +46,25 @@ describe("execution budget", () => {
     expect(before).toHaveLength(1);
     expect(steps[next].state.console).toHaveLength(2);
   });
+  it("copies a box only when it changes, even in the longest array loop", () => {
+    const trace = interpret(
+      "const xs = [];\nconst other = [1, 2, 3];\nfor (let i = 0; i < 100; i++) {\n  xs.push(i);\n}",
+    );
+    expect(trace.error).toBeUndefined();
+    const copies = (id: string) =>
+      new Set(
+        trace.steps.flatMap((s) => s.state.heap.filter((o) => o.id === id)),
+      ).size;
+    // A box nobody writes to is one object for the whole trace.
+    expect(copies("#2")).toBe(1);
+    // The one that grows is copied per write, not per step.
+    const writes = trace.steps.filter(
+      (s) => s.event.type === "property-write",
+    ).length;
+    expect(writes).toBeGreaterThanOrEqual(100);
+    expect(copies("#1")).toBeLessThanOrEqual(writes + 1);
+    expect(trace.steps.length).toBeGreaterThan(copies("#1") * 3);
+  });
   it("records an answered prompt without rewriting earlier snapshots", () => {
     const trace = interpret('const a = prompt("A");\nconsole.log(a);', {
       inputs: ["x"],
