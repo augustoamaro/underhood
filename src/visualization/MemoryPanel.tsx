@@ -1,5 +1,6 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
+import { Dust, turnToDust } from "./Dust";
 import { useJourney } from "../animation/useJourney";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Box, Braces, Database, Link2, LockKeyhole } from "lucide-react";
@@ -79,7 +80,7 @@ export function MemoryPanel({
               key={context.id}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ x: 50, opacity: 0 }}
+              exit={reduced ? { opacity: 0 } : turnToDust}
               transition={{ duration: reduced ? 0 : 0.3 / speed }}
               className={`context-card ${context.kind === "function" ? "function-context" : ""} ${context.kind === "closure" ? "closure-context" : ""}`}
               data-linked={linked !== undefined && linked === context.id}
@@ -88,6 +89,7 @@ export function MemoryPanel({
               }
               onPointerLeave={() => setLinked(undefined)}
             >
+              <Dust />
               <div className="context-title">
                 <span>
                   {context.kind === "closure" ? (
@@ -143,9 +145,10 @@ export function MemoryPanel({
                           key={variable.id}
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
-                          exit={{ x: 24, opacity: 0 }}
+                          exit={reduced ? { opacity: 0 } : turnToDust}
                           transition={{ duration: reduced ? 0 : 0.35 / speed }}
                         >
+                          <Dust />
                           <span className="variable-kind" title={variable.kind}>
                             {variable.kind === "const" ? (
                               <LockKeyhole size={12} />

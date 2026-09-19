@@ -481,3 +481,30 @@ body {
 .hud-top .error-banner {
   margin: 0 16px 12px;
 }
+
+/* Dust: what a value leaves behind when it stops existing. */
+.dust {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: visible;
+}
+.dust i {
+  position: absolute;
+  border-radius: 1px;
+  background: currentColor;
+  color: #cfc8ee;
+}
+.context-card,
+.variable-row,
+.heap-object {
+  position: relative;
+}
+/* While something turns to dust its content is wiped left to right; the
+   grains are not content, and escape the wipe. */
+.context-card > :not(.dust),
+.variable-row > :not(.dust),
+.heap-object > :not(.dust) {
+  clip-path: inset(0 0 0 var(--wipe, 0%));
+}
