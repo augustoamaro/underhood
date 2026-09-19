@@ -43,6 +43,15 @@ export const examples = [
     code: 'for (let n = 1; n <= 6; n++) {\n  if (n === 2) continue;\n  if (n === 5) break;\n\n  const kind = n % 2 === 0 ? "even" : "odd";\n  console.log(n, kind);\n}\n\nconsole.log("done");',
   },
   {
+    id: "reference",
+    name: "Value vs reference",
+    filename: "one-box-two-names.js",
+    concept: "Two names. One box.",
+    description:
+      "Copy a number and you get a second number. Copy an array and you get a second arrow to the same array.",
+    code: "let a = 1;\nlet b = a;\nb = 2;\n\nconst list = [1, 2];\nconst same = list;\nsame[2] = 3;\n\nconsole.log(a, b);\nconsole.log(list, list === same);",
+  },
+  {
     id: "function",
     name: "Functions",
     filename: "functions.js",

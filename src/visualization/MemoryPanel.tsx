@@ -4,6 +4,7 @@ import { useJourney } from "../animation/useJourney";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Box, Braces, Database, Link2, LockKeyhole } from "lucide-react";
 import {
+  isReference,
   formatValue,
   valueType,
   type ExecutionEvent,
@@ -170,8 +171,13 @@ export function MemoryPanel({
                             </motion.span>
                           )}
                           <motion.div
-                            className={`value-chip value-${variable.kind === "function" ? "function" : valueType(variable.value)} ${!arrived ? "value-awaiting" : ""}`}
+                            className={`value-chip value-${variable.kind === "function" ? "function" : valueType(variable.value, state.heap)} ${!arrived ? "value-awaiting" : ""}`}
                             data-anchor={`memory-${variable.id}`}
+                            data-ref-to={
+                              isReference(variable.value)
+                                ? variable.value.id
+                                : undefined
+                            }
                             role="button"
                             tabIndex={0}
                             title="Where did this value come from?"
@@ -214,7 +220,7 @@ export function MemoryPanel({
                             <span className="variable-type">
                               {variable.kind === "function"
                                 ? "function"
-                                : valueType(variable.value)}
+                                : valueType(variable.value, state.heap)}
                             </span>
                           )}
                         </motion.div>

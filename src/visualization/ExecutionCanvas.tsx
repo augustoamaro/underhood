@@ -32,6 +32,7 @@ import {
   CARD_WIDTH,
   CODE_WIDTH,
   INPUT_HEIGHT,
+  arranged,
   layoutFor,
   layouts,
   settle,
@@ -57,6 +58,8 @@ type Props = {
   onExplain: (variableId: string) => void;
   /** Present only for programs that call prompt(). */
   inputPanel?: ReactNode;
+  /** Present only for programs that create arrays or objects. */
+  heapPanel?: ReactNode;
   awaitingInput: boolean;
   editing: boolean;
 };
@@ -140,6 +143,8 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
         p.codePanel
       ) : data.area === "input" ? (
         p.inputPanel
+      ) : data.area === "heap" ? (
+        p.heapPanel
       ) : data.area === "memory" ? (
         <MemoryPanel
           state={p.state}
@@ -249,17 +254,19 @@ function CanvasScene(p: Props) {
   const [layout, setLayout] = useState<LayoutKind>("grid");
   const hasInput = useRef(false);
   const showInput = !!p.inputPanel;
+  const showHeap = !!p.heapPanel;
+  const hasHeap = useRef(false);
   const value = useMemo(() => p, [p]);
   function arrange() {
     const box = canvas.current?.getBoundingClientRect();
     const kind = box
-      ? layoutFor(box.width, box.height, hasInput.current)
+      ? layoutFor(box.width, box.height, hasInput.current, hasHeap.current)
       : "grid";
     setLayout(kind);
     setNodes((nodes) =>
       nodes.map((n) => ({
         ...n,
-        position: layouts[kind].positions[n.data.area],
+        position: arranged(kind, hasHeap.current).positions[n.data.area],
       })),
     );
     requestAnimationFrame(() => {
@@ -272,8 +279,9 @@ function CanvasScene(p: Props) {
   const arrangeLatest = useRef(arrange);
   useEffect(() => {
     hasInput.current = showInput;
+    hasHeap.current = showHeap;
     arrangeLatest.current();
-  }, [showInput]);
+  }, [showInput, showHeap]);
   // Following: on a phone only one card is legible at a time, so the camera
   // frames the origin and then travels with the value to its destination. It
   // is on by default only where the whole scene cannot be read at once.
@@ -352,7 +360,9 @@ function CanvasScene(p: Props) {
               hidden: !showInput,
               style: { width: CARD_WIDTH, height: INPUT_HEIGHT },
             }
-          : n,
+          : n.id === "heap"
+            ? { ...n, hidden: !showHeap }
+            : n,
     );
     // Cards grow with their content; whatever sits below makes room. While a
     // card is being dragged the layout stays still under the pointer.
@@ -372,7 +382,7 @@ function CanvasScene(p: Props) {
         ? n
         : { ...n, position: { x: n.position.x, y: y[n.id] } },
     );
-  }, [nodes, p.editing, showInput, layout]);
+  }, [nodes, p.editing, showInput, showHeap, layout]);
   // Rails follow cards that were moved out of the way.
   const settled = shown.map((n) => n.position.y).join();
   useEffect(() => {

@@ -27,8 +27,10 @@ a reference), so it is where a visualizer pays off.
 Each native method has to be modeled by hand, because no host JavaScript ever
 runs. The list grows gradually.
 
-The design is in `docs/heap-design.md`. Steps H1 to H4 are in progress or
-planned there. **Classes (H5: `class`, `constructor`, `new`, methods, `extends`)
+The design is in `docs/heap-design.md`. **H1 is done** (model, Heap card,
+arrows, literals, property reads and writes). H2 (array methods without
+callbacks, `for…of`), H3 (`map` / `filter` / `reduce`) and H4 (methods, `this`,
+destructuring, spread) are next, in that order. **Classes (H5: `class`, `constructor`, `new`, methods, `extends`)
 were left out on purpose**, to be decided once H4 is in use.
 
 ### 2. Asynchrony (large, independent of the heap)

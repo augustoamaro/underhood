@@ -1,5 +1,5 @@
 export type CardArea =
-  "input" | "code" | "memory" | "evaluation" | "stack" | "console";
+  "input" | "code" | "memory" | "evaluation" | "stack" | "console" | "heap";
 export type LayoutKind = "grid" | "row";
 export type Layout = {
   positions: Record<CardArea, { x: number; y: number }>;
@@ -15,6 +15,7 @@ export const layouts: Record<LayoutKind, Layout> = {
       evaluation: { x: 955, y: 35 },
       stack: { x: 510, y: 495 },
       console: { x: 955, y: 495 },
+      heap: { x: 1400, y: 35 },
     },
     codeHeight: 690,
   },
@@ -26,6 +27,7 @@ export const layouts: Record<LayoutKind, Layout> = {
       evaluation: { x: 955, y: 35 },
       stack: { x: 1400, y: 35 },
       console: { x: 1400, y: 315 },
+      heap: { x: 1845, y: 35 },
     },
     codeHeight: 510,
   },
@@ -35,15 +37,45 @@ export const CODE_WIDTH = 430;
 export const INPUT_HEIGHT = 320;
 const cardHeights: Record<Exclude<CardArea, "code">, number> = {
   input: INPUT_HEIGHT,
+  heap: 400,
   memory: 335,
   evaluation: 400,
   stack: 230,
   console: 230,
 };
-/** The input card only exists for programs that call prompt(). */
-export function layoutBounds(layout: Layout, hasInput = false) {
+const COLUMN = 445;
+/**
+ * References are arrows from memory into the heap, so the heap sits right
+ * beside memory and everything that was there moves one column over. An arrow
+ * that had to cross another card would be read as touching it.
+ */
+export function arranged(kind: LayoutKind, hasHeap: boolean): Layout {
+  const base = layouts[kind];
+  if (!hasHeap) return base;
+  const heapX = base.positions.evaluation.x;
+  const positions = Object.fromEntries(
+    (Object.keys(base.positions) as CardArea[]).map((area) => {
+      const at = base.positions[area];
+      return [
+        area,
+        area === "heap"
+          ? { x: heapX, y: 35 }
+          : at.x >= heapX
+            ? { x: at.x + COLUMN, y: at.y }
+            : at,
+      ];
+    }),
+  ) as Layout["positions"];
+  return { ...base, positions };
+}
+/** The input and heap cards only exist for programs that need them. */
+export function layoutBounds(
+  layout: Layout,
+  hasInput = false,
+  hasHeap = false,
+) {
   const areas = (Object.keys(layout.positions) as CardArea[]).filter(
-    (area) => hasInput || area !== "input",
+    (area) => (hasInput || area !== "input") && (hasHeap || area !== "heap"),
   );
   const boxes = areas.map((area) => ({
     ...layout.positions[area],
@@ -63,10 +95,11 @@ export function layoutFor(
   width: number,
   height: number,
   hasInput = false,
+  hasHeap = false,
 ): LayoutKind {
   if (width <= 0 || height <= 0) return "grid";
   const fit = (kind: LayoutKind) => {
-    const bounds = layoutBounds(layouts[kind], hasInput);
+    const bounds = layoutBounds(arranged(kind, hasHeap), hasInput, hasHeap);
     return Math.min(width / bounds.width, height / bounds.height);
   };
   return fit("row") > fit("grid") ? "row" : "grid";

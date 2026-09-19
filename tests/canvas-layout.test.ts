@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  arranged,
   CARD_GAP,
   layoutBounds,
   layoutFor,
@@ -25,6 +26,26 @@ describe("canvas layout", () => {
     expect(withInput).toBeGreaterThan(without);
     expect(layoutBounds(layouts.grid).boxes).toHaveLength(5);
     expect(layoutBounds(layouts.grid, true).boxes).toHaveLength(6);
+  });
+  it("puts the heap beside memory, moving the rest one column over", () => {
+    for (const kind of ["grid", "row"] as const) {
+      const plain = arranged(kind, false).positions;
+      const withHeap = arranged(kind, true).positions;
+      expect(withHeap.heap.x).toBe(plain.evaluation.x);
+      expect(withHeap.heap.x).toBeGreaterThan(withHeap.memory.x);
+      expect(withHeap.evaluation.x).toBeGreaterThan(withHeap.heap.x);
+      expect(withHeap.memory).toEqual(plain.memory);
+      const boxes = layoutBounds(arranged(kind, true), true, true).boxes;
+      for (const a of boxes)
+        for (const b of boxes)
+          if (a !== b)
+            expect(
+              a.x + a.width <= b.x ||
+                b.x + b.width <= a.x ||
+                a.y + a.height <= b.y ||
+                b.y + b.height <= a.y,
+            ).toBe(true);
+    }
   });
   it("never stacks cards on top of each other", () => {
     for (const layout of Object.values(layouts)) {

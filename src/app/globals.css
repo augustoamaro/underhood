@@ -17,6 +17,7 @@
 @import "./styles/12-timeline.css";
 @import "./styles/13-help.css";
 @import "./styles/14-dialogs.css";
+@import "./styles/15-heap.css";
 
 @theme inline {
   --font-sans: "Inter Variable", sans-serif;

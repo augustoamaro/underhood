@@ -28,12 +28,15 @@ import { explainValue } from "./trace/explain";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { CodePanel } from "./visualization/CodePanel";
 import { MovingValue } from "./visualization/MovingValue";
+import { ReferenceArrows } from "./visualization/ReferenceArrows";
+import { HeapPanel } from "./visualization/HeapPanel";
 import { InputPanel } from "./visualization/InputPanel";
 import { useExecutionSession } from "./hooks/useExecutionSession";
 import { ExecutionCanvas } from "./visualization/ExecutionCanvas";
 import { ExecutionTimeline } from "./components/ExecutionTimeline";
 
-const startingExample = examples[2];
+// The app opens on the idea people find hardest: one box, two names.
+const startingExample = examples.find((e) => e.id === "reference")!;
 function subscribeToHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
@@ -352,6 +355,11 @@ export default function App() {
                   />
                 ) : undefined
               }
+              heapPanel={
+                trace.steps.some((s) => s.state.heap.length > 0) ? (
+                  <HeapPanel heap={state.heap} />
+                ) : undefined
+              }
               codePanel={
                 <CodePanel
                   code={code}
@@ -411,6 +419,7 @@ export default function App() {
                 }
               />
             </div>
+            {!editing && <ReferenceArrows revision={`${revision}-${index}`} />}
             {!editing && <MovingValue key={`${revision}-${index}`} />}
           </main>
           <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} />

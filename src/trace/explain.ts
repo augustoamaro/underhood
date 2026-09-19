@@ -73,6 +73,37 @@ export function explainValue(
         fromSource(event.source, event.value, at - 1);
       return;
     }
+    if (source.kind === "heap") {
+      const { id, key } = source;
+      if (key !== undefined) {
+        const read = findBack(
+          before,
+          (e) =>
+            e.type === "property-read" && e.objectId === id && e.key === key,
+        );
+        if (read >= 0) visit(read);
+        // Who put it there: the last write to that entry, or the literal.
+        const from = read >= 0 ? read - 1 : before;
+        const write = findBack(
+          from,
+          (e) =>
+            e.type === "property-write" && e.objectId === id && e.key === key,
+        );
+        if (write >= 0) {
+          if (!visit(write)) return;
+          const event = steps[write].event;
+          if (event.type === "property-write")
+            fromSource(event.source, event.value, write - 1);
+          return;
+        }
+      }
+      const born = findBack(
+        before,
+        (e) => e.type === "heap-allocate" && e.objectId === id,
+      );
+      if (born >= 0) visit(born);
+      return;
+    }
     if (source.kind === "input") {
       const at = findBack(
         before,

@@ -1,0 +1,100 @@
+/* Heap card: the boxes that references point to. */
+.execution-canvas .heap-panel {
+  height: auto;
+  min-height: 400px;
+  max-height: 760px;
+  display: flex;
+  flex-direction: column;
+}
+.heap-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  scrollbar-width: thin;
+}
+.heap-empty {
+  margin: auto;
+  max-width: 26ch;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.heap-object {
+  border: 1px solid #3a4a63;
+  border-radius: 6px;
+  background: #182030;
+  transition: opacity 0.2s;
+}
+.heap-object.value-awaiting {
+  opacity: 0.35;
+}
+.heap-object-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-bottom: 1px solid #2b3a52;
+  font-size: 11px;
+  color: #9db0cf;
+}
+.heap-object-title code {
+  font: 12px var(--mono);
+  color: #cfe0fb;
+}
+.heap-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px;
+}
+.heap-key {
+  font: 12px var(--mono);
+  color: #d5d7e3;
+}
+.heap-length .heap-key,
+.heap-length .value-chip {
+  color: var(--muted);
+  font-size: 11px;
+}
+.heap-length {
+  border-top: 1px dashed #2b3a52;
+}
+/* A reference is an address, not a value. */
+.value-chip.value-array,
+.value-chip.value-object {
+  color: #cfe0fb;
+  border-color: #3a4a63;
+  background: #182030;
+}
+/* Permanent arrows from every reference to its box. */
+.reference-arrows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 7;
+  pointer-events: none;
+  overflow: visible;
+}
+.reference-arrows path {
+  fill: none;
+  stroke: #6f8fc4;
+  stroke-width: 1.5;
+  opacity: 0.75;
+  transition:
+    opacity 0.15s,
+    stroke 0.15s;
+}
+.reference-arrows path[data-faded="true"] {
+  opacity: 0.18;
+}
+.reference-arrows path[data-hot="true"] {
+  stroke: #cfe0fb;
+  stroke-width: 2;
+  opacity: 1;
+}

@@ -72,7 +72,7 @@ export function ConsolePanel({
                     {journey.received(`console-${entry.id}-${index}`)
                       ? typeof value === "string"
                         ? value
-                        : formatValue(value)
+                        : (entry.previews?.[index] ?? formatValue(value))
                       : "···"}{" "}
                   </span>
                 ))}

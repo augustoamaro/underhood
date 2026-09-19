@@ -1,6 +1,7 @@
 import {
   formatValue,
   isFunctionValue,
+  isReference,
   type RuntimeState,
   type Value,
 } from "./events";
@@ -8,7 +9,10 @@ import {
 export type Change = { kind: "created" | "changed" | "removed"; text: string };
 
 const same = (a: Value, b: Value) =>
-  isFunctionValue(a) && isFunctionValue(b) ? a.id === b.id : Object.is(a, b);
+  (isFunctionValue(a) && isFunctionValue(b)) ||
+  (isReference(a) && isReference(b))
+    ? a.id === b.id
+    : Object.is(a, b);
 
 /**
  * The difference between two states, in a learner's words. A step can move
@@ -50,10 +54,40 @@ export function describeChanges(
   for (const frame of before.stack)
     if (!remaining.has(frame.id))
       changes.push({ kind: "removed", text: `stack − ${frame.label}` });
+  const boxes = new Map(before.heap.map((o) => [o.id, o]));
+  for (const object of after.heap) {
+    const old = boxes.get(object.id);
+    boxes.delete(object.id);
+    if (!old) {
+      changes.push({
+        kind: "created",
+        text: `heap + ${object.id} ${formatValue({ kind: "ref", id: object.id }, after.heap)}`,
+      });
+      continue;
+    }
+    if (old === object) continue; // shared copy: untouched
+    const previous = new Map(old.entries.map((e) => [e.key, e.value]));
+    for (const entry of object.entries)
+      if (!previous.has(entry.key))
+        changes.push({
+          kind: "created",
+          text: `${object.id}[${entry.key}] = ${formatValue(entry.value)}`,
+        });
+      else if (!same(previous.get(entry.key), entry.value))
+        changes.push({
+          kind: "changed",
+          text: `${object.id}[${entry.key}]: ${formatValue(previous.get(entry.key))} → ${formatValue(entry.value)}`,
+        });
+  }
+  if (boxes.size)
+    changes.push({
+      kind: "removed",
+      text: `${[...boxes.keys()].join(", ")} unreachable, released`,
+    });
   for (const entry of after.console.slice(before.console.length))
     changes.push({
       kind: "created",
-      text: `console + ${entry.values.map((v) => formatValue(v)).join(" ") || "empty line"}`,
+      text: `console + ${entry.values.map((v, i) => entry.previews?.[i] ?? formatValue(v)).join(" ") || "empty line"}`,
     });
   return changes;
 }

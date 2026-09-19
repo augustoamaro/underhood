@@ -25,7 +25,7 @@ npm start          # Serve the production build
 
 ## Try it
 
-1. Select Variables, If / else, While loop, For loop, Break & continue, Functions, Try / catch, Closures, Input & conversion, or Template strings from the topbar.
+1. The app opens on **Value vs reference**. Select it again, or Variables, If / else, While loop, For loop, Break & continue, Functions, Try / catch, Closures, Input & conversion, or Template strings from the topbar.
 2. Press **Step** to advance exactly one semantic event. A line can produce several events: read, evaluate, assign, or output.
 3. Follow the **From → To** strip. The source lights up, a value cartridge travels along an orthogonal rail, then the destination reveals the received value. The connection stays visible afterward.
 4. Use **Previous** to restore an earlier state, including memory, scopes, stack, output, and input history. **Reset** starts a fresh run and clears recorded responses.
@@ -70,11 +70,12 @@ Source code
 - `src/visualization/`: code, memory, expression lab, call stack, console, and a shared moving-value overlay.
 - `src/hooks/useExecutionSession.ts`: recorded inputs, trace generation, playback cursor, pause/resume, reset, and keyboard shortcuts.
 - `src/components/ExecutionTimeline.tsx`: timeline and seeking, including traces that grow after an input.
+- `src/visualization/HeapPanel.tsx` and `ReferenceArrows.tsx`: the boxes, and the permanent arrows from every reference to its box. The heap sits beside memory so that no arrow has to cross another card.
 - `src/visualization/InputPanel.tsx`: simulated prompts and immutable input history.
 - `src/components/ShortcutsDialog.tsx`: the keyboard shortcuts list, opened from the header or with **?**.
 - `src/components/PromptDialog.tsx`: the modal that collects a `prompt()` answer. Escape cancels, which returns `null`, as `window.prompt` does.
 - `src/visualization/TemplateAssembly.tsx`: inserts evaluated operands between literal string segments.
-- `src/examples/examples.ts`: ten editable sample programs, including the input loop and accumulator.
+- `src/examples/examples.ts`: eleven editable sample programs, including the input loop and accumulator.
 - `src/App.tsx`: composes the fixed HUD rows and the canvas between them.
 - `src/app/styles/`: one stylesheet per area of the interface, imported in order by `globals.css`. A rule lives in the file of the element it styles; scoped overrides of shared pieces (panels, headings, buttons) stay in `00-base.css` so rules competing for one element keep their order.
 
@@ -92,6 +93,7 @@ The expression lab retains intermediate results and captured values in labeled s
 
 - `let` / `const` declarations and reassignment of mutable bindings; `var`, hoisted to its function as `undefined` and announced there
 - Numbers, strings, booleans, `null`, `undefined`, `NaN`, and `Infinity`
+- Arrays and objects, in the **Heap**: literals, `xs[i]`, `o.key`, `o["key"]`, writes to them (including `+=` and `++`), `length`, identity with `===`, and `typeof`. A variable holds a reference (`→ #1`), drawn as a permanent arrow to the object's box; copying a variable copies the arrow, not the box. Objects that nothing references any more leave the heap. Methods (`push`, `map`, …) are the next step and are not here yet
 - Template strings, escaped text and ordered `${…}` interpolation
 - Whitelisted `Number()` conversion and modeled `prompt(message, defaultValue)` input (string response or `null` cancellation)
 - Arithmetic `+ - * / % **`, comparisons `< <= > >=`, equality `=== !== == !=`
@@ -115,7 +117,7 @@ Block scoping, lexical function lookup, function hoisting, constant enforcement,
 
 The interpreter never uses `eval`, `new Function`, or native execution of the input. It cannot reach DOM, network, storage, imports, or host objects. `prompt()` is modeled inside the interpreter and input panel; it never calls `window.prompt`. `Number()` only converts supported primitive values. `console.log` writes only to the visualizer's modeled console. Validation checks unsupported constructs even inside unvisited branches.
 
-Arrays, objects, classes, `this`, `new`, labels, `Error` objects, destructuring, rest and spread, promises, asynchronous code, Web APIs, imports, and the event loop are deliberately outside the MVP. Unsupported syntax receives a clear error instead of falling back to native execution.
+Array and object methods, spread, destructuring, classes, `this`, `new`, labels, `Error` objects, destructuring, rest and spread, promises, asynchronous code, Web APIs, imports, and the event loop are deliberately outside the MVP. Unsupported syntax receives a clear error instead of falling back to native execution.
 
 Budgets keep examples bounded: 20,000 source characters, 4,000 AST nodes, AST depth 80, 50,000 interpreter operations, 5,000 events, 40 call frames, and 4,096 characters per string value. A run that exceeds the event budget is reported as too long to show, not as an infinite loop, because the interpreter cannot tell the two apart. Output and input history are shared between consecutive snapshots until they change, which keeps long traces small. Failed programs record nothing after the failing step, show an error, and disable playback until edited. No partially successful trace is presented as a complete program.
 

@@ -53,6 +53,23 @@ describe("why does this variable hold this value?", () => {
       "input-response@1",
     ]);
   });
+  it("walks through the heap: the entry that was read, and who wrote it", () => {
+    expect(
+      chain("const xs = [1, 2];\nxs[1] = 7;\nconst n = xs[1];", "n"),
+    ).toEqual(["declare@3", "property-read@3", "property-write@2"]);
+    expect(chain("const xs = [1, 2];\nconst n = xs[0];", "n")).toEqual([
+      "declare@2",
+      "property-read@2",
+      "heap-allocate@1",
+    ]);
+    // A reference leads back to the moment its box was created.
+    expect(chain("const a = [1];\nconst b = a;", "b")).toEqual([
+      "declare@2",
+      "read@2",
+      "declare@1",
+      "heap-allocate@1",
+    ]);
+  });
   it("stays finite in a long loop", () => {
     const steps = chain(
       "let t = 0;\nfor (let i = 0; i < 50; i++) {\n  t = t + i;\n}",
