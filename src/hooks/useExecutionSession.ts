@@ -14,6 +14,7 @@ export function useExecutionSession(
   helpOpen: boolean,
   breakpoints: ReadonlySet<number>,
   predicting: boolean,
+  mode: "js" | "react" = "js",
 ) {
   const [inputs, setInputs] = useState<(string | null)[]>([]);
   const [index, setIndex] = useState(-1);
@@ -27,7 +28,10 @@ export function useExecutionSession(
   const [asking, setAsking] = useState<number>();
   const [asked, setAsked] = useState<ReadonlySet<number>>(new Set());
   const [score, setScore] = useState({ right: 0, total: 0 });
-  const trace = useMemo(() => interpret(code, { inputs }), [code, inputs]);
+  const trace = useMemo(
+    () => interpret(code, { inputs, mode }),
+    [code, inputs, mode],
+  );
   const step = trace.steps[index];
   const event = step?.event;
   const journey = useJourneyClock(

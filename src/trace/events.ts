@@ -13,11 +13,32 @@ export type ClassValue = {
   name: string;
   params: string[];
 };
+/** What a JSX expression is: a description of something to show, kept in a
+    table of its own so a list of <li> does not flood the heap. */
+export type ElementValue = { kind: "element"; id: string; tag: string };
+/** The two modes never mix: React mode has JSX, hooks and a page. */
+export type Mode = "js" | "react";
+/** A mounted component, as the Components card shows it. */
+export type TreeNode = {
+  id: string;
+  name: string;
+  props: { name: string; value: Value }[];
+  children: TreeNode[];
+};
+/** The simulated page. Text is a node of its own, tagged "#text". */
+export type DomNode = {
+  id: string;
+  tag: string;
+  attributes: { name: string; value: string }[];
+  text?: string;
+  children: DomNode[];
+};
 export type Primitive = string | number | boolean | null | undefined;
 /** Arrays and objects live in the heap; a variable only holds the way there.
     Two references are the same object when their ids match. */
 export type Reference = { kind: "ref"; id: string };
-export type Value = Primitive | FunctionValue | ClassValue | Reference;
+export type Value =
+  Primitive | FunctionValue | ClassValue | ElementValue | Reference;
 export type HeapObject = {
   id: string;
   type: "array" | "object";
@@ -28,6 +49,11 @@ export type HeapObject = {
 };
 export function isReference(value: Value): value is Reference {
   return typeof value === "object" && value !== null && value.kind === "ref";
+}
+export function isElementValue(value: Value): value is ElementValue {
+  return (
+    typeof value === "object" && value !== null && value.kind === "element"
+  );
 }
 export function isClassValue(value: Value): value is ClassValue {
   return typeof value === "object" && value !== null && value.kind === "class";
@@ -221,6 +247,26 @@ type EventPayload =
       moved?: boolean;
     }
   | {
+      /** A component runs: the first time, or because something changed. */
+      type: "render";
+      instanceId: string;
+      name: string;
+      reason: "mount";
+    }
+  | {
+      /** JSX became an element: a description, not yet a thing on the page. */
+      type: "element";
+      tag: string;
+      value: ElementValue;
+    }
+  | {
+      /** Commit: a node appears on the page, with the text it holds. */
+      type: "dom-create";
+      nodeId: string;
+      tag: string;
+      text: string;
+    }
+  | {
       /** A function stepped aside at `await`, leaving the stack free. */
       type: "await";
       name: string;
@@ -278,13 +324,18 @@ export type InputRequest = {
   line: number;
 };
 export type InputEntry = InputRequest & { value?: string | null };
-export type InterpreterOptions = { inputs?: readonly (string | null)[] };
+export type InterpreterOptions = {
+  inputs?: readonly (string | null)[];
+  mode?: Mode;
+};
 export type RuntimeState = {
   contexts: ContextSnapshot[];
   stack: StackFrame[];
   console: ConsoleEntry[];
   inputs: InputEntry[];
   heap: HeapObject[];
+  /** React mode only: the mounted components and the simulated page. */
+  react?: { tree: TreeNode[]; dom: DomNode[] };
   /** Virtual time, and the work the event loop still has to do. */
   clock: { now: number; microtasks: Waiting[]; timers: Waiting[] };
 };
@@ -335,6 +386,7 @@ export function formatValue(value: Value, heap?: HeapObject[]): string {
       : `${object.className ? `${object.className} ` : ""}{${entries}}`;
   }
   if (isClassValue(value)) return `class ${value.name}`;
+  if (isElementValue(value)) return `<${value.tag}>`;
   if (isFunctionValue(value))
     return `ƒ ${value.name || "anonymous"}(${value.params.join(", ")})`;
   if (typeof value === "string") return JSON.stringify(value);
@@ -348,7 +400,9 @@ export function valueType(value: Value, heap?: HeapObject[]): string {
     ? "null"
     : isClassValue(value)
       ? "class"
-      : isFunctionValue(value)
-        ? "function"
-        : typeof value;
+      : isElementValue(value)
+        ? "element"
+        : isFunctionValue(value)
+          ? "function"
+          : typeof value;
 }

@@ -71,7 +71,7 @@ export function binaryOperation(
 }
 /** String conversion as the interpreter models it. */
 export function asText(value: Value): string {
-  return isFunctionValue(value) || isReference(value)
+  return typeof value === "object" && value !== null
     ? formatValue(value)
     : String(value);
 }

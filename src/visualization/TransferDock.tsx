@@ -4,9 +4,11 @@ import {
   ArrowRight,
   Boxes,
   Braces,
+  Component,
   Crosshair,
   Database,
   FileCode2,
+  Globe,
   Layers,
   MessageSquare,
   MoveRight,
@@ -32,6 +34,8 @@ const icons = {
   input: MessageSquare,
   heap: Boxes,
   loop: Timer,
+  components: Component,
+  browser: Globe,
 };
 export function transferValue(transfer: Transfer) {
   return transfer.label === "function" ||

@@ -158,5 +158,24 @@ export const examples = [
     description: "Insert values into text while accumulating a running total.",
     code: "let i: number = 6;\nlet acumulador: number = 0;\n\nwhile (i <= 100) {\n  console.log(`${acumulador} + ${i} = ${acumulador + i}`);\n  acumulador = acumulador + i;\n  i += 2;\n}\n\nconsole.log(`Resultado final: ${acumulador}`);",
   },
+  {
+    id: "react-first",
+    mode: "react",
+    name: "First render",
+    filename: "App.jsx",
+    concept: "Components run first. Then the page changes.",
+    description:
+      "Two components render, and only then does React touch the browser.",
+    code: 'function Titulo({ texto }) {\n  return <h1 className="titulo">{texto}</h1>;\n}\n\nfunction App() {\n  const nome = "Ana";\n  return (\n    <div>\n      <Titulo texto={"Olá, " + nome} />\n      <p>Você tem {2 + 1} recados.</p>\n    </div>\n  );\n}\n\nrender(<App />);',
+  },
+  {
+    id: "react-list",
+    mode: "react",
+    name: "Props & lists",
+    filename: "Lista.jsx",
+    concept: "One component, called once per item.",
+    description: "A list built with map: each item is a component with props.",
+    code: 'function Item({ nome, preco }) {\n  return (\n    <li>\n      {nome}: <strong>R$ {preco}</strong>\n    </li>\n  );\n}\n\nfunction App() {\n  const itens = [\n    { nome: "café", preco: 8 },\n    { nome: "pão", preco: 5 },\n  ];\n  return (\n    <ul>\n      {itens.map((item) => (\n        <Item key={item.nome} nome={item.nome} preco={item.preco} />\n      ))}\n    </ul>\n  );\n}\n\nrender(<App />);',
+  },
 ] as const;
 export type Example = (typeof examples)[number];

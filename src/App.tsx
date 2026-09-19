@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import { version } from "../package.json";
 import { describeChanges } from "./trace/changes";
-import { encodeProgram, programFromHash } from "./share";
+import { encodeProgram, modeFromHash, programFromHash } from "./share";
+import { ComponentsPanel } from "./visualization/ComponentsPanel";
+import { BrowserPanel } from "./visualization/BrowserPanel";
 import { initialState } from "./trace/events";
 import { examples } from "./examples/examples";
 import { JourneyContext } from "./animation/useJourney";
@@ -43,7 +45,13 @@ function subscribeToHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
 }
+type Mode = "js" | "react";
+const modeOf = (e: (typeof examples)[number]): Mode =>
+  "mode" in e ? e.mode : "js";
 export default function App() {
+  // Two modes, never mixed: each has its parser, its examples and its cards.
+  const [mode, setMode] = useState<Mode>("js");
+  const listed = examples.filter((e) => modeOf(e) === mode);
   const [exampleId, setExampleId] = useState<string>(startingExample.id);
   const [code, setCode] = useState<string>(startingExample.code);
   const [draft, setDraft] = useState<string>(startingExample.code);
@@ -98,6 +106,7 @@ export default function App() {
     helpOpen || shortcutsOpen,
     breakpoints,
     predicting,
+    mode,
   );
   // A shared link carries its program in the fragment, which never leaves the
   // browser. The server renders without it; the client then sees the real one.
@@ -110,6 +119,8 @@ export default function App() {
   if (hash !== appliedHash) {
     setAppliedHash(hash);
     const program = programFromHash(hash);
+    const linked = modeFromHash(hash);
+    if (linked && linked !== mode) setMode(linked);
     if (program !== undefined && program !== code) {
       setCode(program);
       setDraft(program);
@@ -119,7 +130,7 @@ export default function App() {
     }
   }
   async function shareProgram() {
-    const url = `${window.location.origin}${window.location.pathname}#code=${encodeProgram(code)}`;
+    const url = `${window.location.origin}${window.location.pathname}#${mode === "react" ? "react" : "code"}=${encodeProgram(code)}`;
     window.history.replaceState(null, "", url);
     try {
       await navigator.clipboard.writeText(url);
@@ -143,6 +154,21 @@ export default function App() {
   // Postponing lasts only while that prompt is waiting: reset, stepping back
   // or a new run must bring the dialog back.
   if (!pendingInput && postponedPrompt) setPostponedPrompt(undefined);
+  function chooseMode(next: Mode) {
+    if (next === mode) return;
+    const first =
+      next === "js"
+        ? startingExample
+        : examples.find((e) => modeOf(e) === next)!;
+    setMode(next);
+    setExampleId(first.id);
+    setCode(first.code);
+    setDraft(first.code);
+    setEditing(false);
+    setBreakpoints(new Set());
+    window.history.replaceState(null, "", window.location.pathname);
+    reset();
+  }
   function chooseExample(id: string) {
     const selected = examples.find((e) => e.id === id);
     if (!selected) return;
@@ -189,10 +215,29 @@ export default function App() {
               <span>
                 underhood<span className="brand-period">.</span>
               </span>
-              <span className="brand-badge">JS</span>
+              <span className="brand-badge">
+                {mode === "react" ? "JSX" : "JS"}
+              </span>
             </Link>
             <div className="header-divider" />
             <span className="header-caption">JavaScript, made visible.</span>
+            <div className="mode-switch" role="group" aria-label="Mode">
+              {(
+                [
+                  ["js", "JS · TS"],
+                  ["react", "React"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={mode === value}
+                  onClick={() => chooseMode(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <Menu
               className="example-menu"
               label="Explore an example"
@@ -202,7 +247,7 @@ export default function App() {
                 ...(exampleId === "custom"
                   ? [{ value: "custom", label: "Custom code" }]
                   : []),
-                ...examples.map((e) => ({
+                ...listed.map((e) => ({
                   value: e.id as string,
                   label: e.name,
                   hint: e.concept,
@@ -362,6 +407,16 @@ export default function App() {
               stepsPanel={
                 <StepsPanel steps={trace.steps} index={index} onSeek={seek} />
               }
+              componentsPanel={
+                mode === "react" ? (
+                  <ComponentsPanel tree={state.react?.tree ?? []} />
+                ) : undefined
+              }
+              browserPanel={
+                mode === "react" ? (
+                  <BrowserPanel dom={state.react?.dom ?? []} />
+                ) : undefined
+              }
               loopPanel={
                 trace.steps.some(
                   (s) =>
@@ -382,9 +437,11 @@ export default function App() {
                   draft={draft}
                   filename={
                     example?.filename ??
-                    (/\b(number|string|boolean)\b/.test(code)
-                      ? "playground.ts"
-                      : "playground.js")
+                    (mode === "react"
+                      ? "playground.jsx"
+                      : /\b(number|string|boolean)\b/.test(code)
+                        ? "playground.ts"
+                        : "playground.js")
                   }
                   editing={editing}
                   event={event}

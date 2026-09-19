@@ -119,7 +119,7 @@ own `try` can catch it.
 
 `for await` and generators are refused, each by name.
 
-### 5. React mode (designed, not started)
+### 5. React mode (R1 of 4 done)
 
 A second mode behind a **JS · TS / React** selector, never mixed with the
 first: its own parser settings (JSX breaks TypeScript's `<T>value`), its own
@@ -132,6 +132,13 @@ are, so Previous, Replay and share links keep working.
 
 The design, the phases (R1 to R4, each with its "done when") and a guide for
 whoever continues are in `docs/react-design.md`.
+
+Done so far, R1: the selector, `#react=` links, the parser per mode, JSX as
+elements (children, fragments, conditionals, lists), the render phase (every
+component runs first, as an ordinary call) and the commit phase (one node per
+step into the Browser card), the Components card, and two examples. Next, R2:
+`useState`, clicks recorded like `prompt()` answers, re-render and the
+difference committed.
 
 ### Probably never
 

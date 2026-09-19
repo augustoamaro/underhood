@@ -193,3 +193,125 @@
   font-size: 11px;
   color: var(--muted);
 }
+
+/* React mode: the mode switch, the component tree and the page. */
+.mode-switch {
+  display: flex;
+  border: 1px solid #343846;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.mode-switch button {
+  padding: 5px 11px;
+  border: 0;
+  background: transparent;
+  font: 12px var(--sans);
+  color: #9d9cb3;
+  cursor: pointer;
+}
+.mode-switch button[aria-pressed="true"] {
+  background: #a596fa1f;
+  color: #e1dff0;
+}
+.execution-canvas .components-panel,
+.execution-canvas .browser-panel {
+  height: auto;
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+}
+.components-body {
+  flex: 1;
+  padding: 12px 14px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.component-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.component-tree .component-tree {
+  margin: 6px 0 0 12px;
+  padding-left: 12px;
+  border-left: 1px solid #2b3a52;
+}
+.component-tree li + li {
+  margin-top: 6px;
+}
+.component-node {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border: 1px solid #3b344f;
+  border-radius: 5px;
+  background: #1d1b29;
+}
+.component-name {
+  font: 12px var(--mono);
+  color: #d6c8fb;
+}
+.component-prop {
+  font: 11px var(--mono);
+  color: #9d9cb3;
+}
+.component-prop b {
+  margin-left: 5px;
+  font-weight: 400;
+  color: #d5d7e3;
+}
+.browser-address {
+  padding: 2px 9px;
+  border: 1px solid #2e3540;
+  border-radius: 10px;
+  font: 10px var(--mono);
+  color: #73788a;
+}
+/* A page inside the app: light, like the browser it stands for. */
+.browser-page {
+  flex: 1;
+  margin: 10px;
+  padding: 14px 16px;
+  border-radius: 5px;
+  background: #f6f5f1;
+  color: #1c1c22;
+  font: 14px/1.5 var(--sans);
+  overflow: auto;
+}
+.browser-page h1 {
+  font-size: 20px;
+  margin: 0 0 8px;
+}
+.browser-page h2,
+.browser-page h3 {
+  font-size: 16px;
+  margin: 0 0 6px;
+}
+.browser-page p {
+  margin: 0 0 8px;
+}
+.browser-page ul,
+.browser-page ol {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  list-style: disc;
+}
+.browser-page ol {
+  list-style: decimal;
+}
+.browser-page button,
+.browser-page input {
+  font: inherit;
+  padding: 4px 10px;
+  border: 1px solid #b9b7ae;
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+}
+.browser-blank {
+  color: #8d8b84;
+  font-size: 12px;
+}

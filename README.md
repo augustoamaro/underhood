@@ -129,6 +129,23 @@ TypeScript annotations are erased for interpretation. **This is not a TypeScript
 
 Block scoping, lexical function lookup, function hoisting, constant enforcement, and temporal dead zone errors are included to keep the supported examples accurate. Advanced scope and recursion teaching are not a product feature of this MVP.
 
+## React mode
+
+A **JS · TS / React** selector in the header switches the parser, the examples
+and the cards; the two modes never mix (with JSX on, TypeScript's `<T>value`
+stops parsing, so JS·TS never has it). React programs share as `#react=` links.
+
+So far (R1 of the plan in `docs/react-design.md`): JSX evaluates to an element,
+a description kept outside the heap; `render(<App />)` runs the **render
+phase**, where every component is called like any function with its props, and
+only then the **commit phase**, which creates the page one node per step in a
+**Browser** card drawn from a simulated DOM. A **Components** card shows who
+rendered whom and with which props. Children, fragments, `&&` / `? :` and
+lists from `map` work; a tutorial's `import … from "react"`, `export default`
+and `createRoot(…).render(…)` are accepted. Tags and attributes outside a
+short list (`style`, `href`, `iframe`…) are refused by name. State, events
+and effects are the next phases.
+
 ## Boundaries
 
 The interpreter never uses `eval`, `new Function`, or native execution of the input. It cannot reach DOM, network, storage, imports, or host objects. `prompt()` is modeled inside the interpreter and input panel; it never calls `window.prompt`. The conversions, `Math`, `Number` and the methods of text and numbers are tables of named operations on primitive values; a program cannot reach anything that is not in them, and may declare those names for itself. `JSON` hands the host only plain data copied out of the heap, and copies what it parses back into new boxes. A name JavaScript has and the visualizer lacks (`Date`, `document`) is reported as missing, and no `catch` can hide that. `console.log` writes only to the visualizer's modeled console. Validation checks unsupported constructs even inside unvisited branches.

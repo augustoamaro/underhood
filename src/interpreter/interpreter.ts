@@ -18,9 +18,12 @@ import {
 import {
   formatValue,
   isClassValue,
+  isElementValue,
   isFunctionValue,
   isReference,
   type ClassValue,
+  type DomNode,
+  type ElementValue,
   type FunctionValue,
   type HeapObject,
   type Reference,
@@ -31,6 +34,7 @@ import {
   type RuntimeState,
   type Source,
   type Trace,
+  type TreeNode,
   type TraceStep,
   type Value,
   type InputRequest,
@@ -51,6 +55,43 @@ type Call = t.CallExpression | t.OptionalCallExpression;
 type Member = t.MemberExpression | t.OptionalMemberExpression;
 /** Where an optional chain stopped: the null or undefined a `?.` met. */
 type Stop = { stopped: Evaluated; link: t.Node };
+/** What one JSX expression described: kept in a table, not in the heap. */
+type ElementRecord = {
+  type: string | FunctionValue;
+  tag: string;
+  key?: string;
+  props: [string, Value][];
+  children: (ElementValue | string | number)[];
+  node: t.Node;
+};
+/** The description once every component in it has run. */
+type Rendered =
+  | { kind: "text"; text: string }
+  | { kind: "host"; record: ElementRecord; children: Rendered[] }
+  | { kind: "component"; children: Rendered[] };
+/** What may appear on the simulated page; everything else is refused by name. */
+const TAGS = new Set(
+  "div span p h1 h2 h3 ul ol li button input label strong em section".split(
+    " ",
+  ),
+);
+const ATTRIBUTES = new Set(
+  "className id type value placeholder checked disabled".split(" "),
+);
+const LISTENERS = new Set(["onClick", "onChange"]);
+/** JSX text as React reads it: lines trimmed, empty ones dropped, joined. */
+function jsxText(raw: string): string {
+  const lines = raw.split(/\r\n|\n|\r/);
+  return lines
+    .map((line, i) => {
+      let text = line.replace(/\t/g, " ");
+      if (i > 0) text = text.replace(/^ +/, "");
+      if (i < lines.length - 1) text = text.replace(/ +$/, "");
+      return text;
+    })
+    .filter((line, i) => line || (lines.length === 1 && i === 0))
+    .join(" ");
+}
 /** What a function paused at `await` hands to whoever is driving it. */
 type Pause = { awaited: Value; name: string; node: t.Node };
 /**
@@ -218,6 +259,11 @@ export class Interpreter {
     run: () => void;
   }[] = [];
   private clockCopy?: RuntimeState["clock"];
+  // React mode: what JSX described, the mounted components, and the page.
+  private elements = new Map<string, ElementRecord>();
+  private reactTree: TreeNode[] = [];
+  private reactDom: DomNode[] = [];
+  private reactCopy?: RuntimeState["react"];
   // What each promise box knows: its state, its value, and who is waiting.
   private promises = new Map<
     string,
@@ -247,8 +293,24 @@ export class Interpreter {
     this.random = drawsFor(this.code);
     let parsed = false;
     try {
-      const ast = parseCode(this.code);
+      const ast = parseCode(this.code, this.options.mode);
       parsed = true;
+      // A tutorial's imports and exports mean nothing here: what is exported
+      // is simply declared, and what is imported already exists.
+      if (this.options.mode === "react")
+        ast.program.body = ast.program.body.flatMap((s): t.Statement[] =>
+          t.isImportDeclaration(s)
+            ? []
+            : t.isExportDefaultDeclaration(s)
+              ? t.isFunctionDeclaration(s.declaration)
+                ? [s.declaration]
+                : []
+              : t.isExportNamedDeclaration(s)
+                ? s.declaration
+                  ? [s.declaration as t.Statement]
+                  : []
+                : [s],
+        );
       this.hoistVars(ast.program.body);
       this.prepare(ast.program.body);
       for (const statement of ast.program.body)
@@ -343,6 +405,13 @@ export class Interpreter {
       }))),
       inputs: (this.inputsCopy ??= this.inputs.map((e) => ({ ...e }))),
       heap: this.heapSnapshot(),
+      react:
+        this.options.mode === "react"
+          ? (this.reactCopy ??= {
+              tree: structuredClone(this.reactTree),
+              dom: structuredClone(this.reactDom),
+            })
+          : undefined,
       clock: (this.clockCopy ??= {
         now: this.now,
         microtasks: this.microtasks.map((m) => ({ id: m.id, label: m.label })),
@@ -633,6 +702,230 @@ export class Interpreter {
     };
     if (record.state === "pending") record.reactions.push(reaction);
     else this.scheduleReaction(record, reaction, step.value.node);
+  }
+  // ---- React mode ------------------------------------------------------
+  /** JSX is an expression; its value describes what should be on the page. */
+  private *jsx(node: t.JSXElement | t.JSXFragment): Run<Evaluated> {
+    const line = this.line(node);
+    let type: ElementRecord["type"] = "fragment";
+    let tag = "";
+    let key: string | undefined;
+    const props: [string, Value][] = [];
+    if (t.isJSXElement(node)) {
+      const name = node.openingElement.name as t.JSXIdentifier;
+      tag = name.name;
+      if (/^[a-z]/.test(tag)) type = tag;
+      else {
+        // A capital letter means a component: a name looked up like any other.
+        const held = this.read({
+          ...t.identifier(tag),
+          ...name,
+          type: "Identifier",
+        } as t.Identifier).value;
+        if (!isFunctionValue(held))
+          throw new InterpreterError(
+            `<${tag}> is not a component: ${tag} is ${formatValue(held, this.heapSnapshot())}.`,
+            line,
+          );
+        type = held;
+      }
+      for (const attribute of node.openingElement
+        .attributes as t.JSXAttribute[]) {
+        const value: Value = !attribute.value
+          ? true
+          : t.isStringLiteral(attribute.value)
+            ? attribute.value.value
+            : t.isJSXExpressionContainer(attribute.value) &&
+                !t.isJSXEmptyExpression(attribute.value.expression)
+              ? (yield* this.evaluate(attribute.value.expression)).value
+              : undefined;
+        const attributeName = (attribute.name as t.JSXIdentifier).name;
+        if (attributeName === "key") key = this.toText(value);
+        else props.push([attributeName, value]);
+      }
+    }
+    const children: ElementRecord["children"] = [];
+    const add = (value: Value): void => {
+      if (typeof value === "string" || typeof value === "number")
+        children.push(value);
+      else if (isElementValue(value)) children.push(value);
+      else if (value == null || typeof value === "boolean") return;
+      else {
+        const box = isReference(value) ? this.heap.get(value.id) : undefined;
+        // An array of elements, as .map() gives, is each of them in turn.
+        if (box?.type === "array")
+          return [...box.entries.values()].forEach(add);
+        throw new InterpreterError(
+          `${formatValue(value, this.heapSnapshot())} is not valid as a React child. Show one of its values instead.`,
+          line,
+        );
+      }
+    };
+    for (const child of node.children) {
+      if (t.isJSXText(child)) {
+        const text = jsxText(child.value);
+        if (text) children.push(text);
+      } else if (t.isJSXExpressionContainer(child)) {
+        if (!t.isJSXEmptyExpression(child.expression))
+          add((yield* this.evaluate(child.expression)).value);
+      } else if (t.isJSXElement(child) || t.isJSXFragment(child))
+        add((yield* this.jsx(child)).value);
+    }
+    const value: ElementValue = {
+      kind: "element",
+      id: `element-${this.serial++}`,
+      tag: tag || "fragment",
+    };
+    this.elements.set(value.id, { type, tag, key, props, children, node });
+    if (tag) this.emit({ type: "element", line, tag, value }, node);
+    return { value, source: { kind: "evaluation" } };
+  }
+  /** render(<App />): every component runs first; only then the page changes. */
+  private *reactRender(call: t.CallExpression): Run<Evaluated> {
+    const line = this.line(call);
+    const given = call.arguments[0]
+      ? (yield* this.evaluate(call.arguments[0])).value
+      : undefined;
+    if (!isElementValue(given))
+      throw new InterpreterError(
+        `render() needs an element, like render(<App />); it got ${formatValue(given, this.heapSnapshot())}.`,
+        line,
+      );
+    const rendered = yield* this.renderChild(given, this.reactTree);
+    this.commit(rendered, this.reactDom, 0);
+    return { value: undefined, source: { kind: "code", line } };
+  }
+  /** The render phase: call each component and keep what it describes. */
+  private *renderChild(
+    child: ElementValue | string | number,
+    tree: TreeNode[],
+  ): Run<Rendered[]> {
+    if (!isElementValue(child)) return [{ kind: "text", text: String(child) }];
+    const record = this.elements.get(child.id)!;
+    const below: Rendered[] = [];
+    if (typeof record.type === "string") {
+      for (const c of record.children)
+        below.push(...(yield* this.renderChild(c, tree)));
+      if (record.type === "fragment") return below;
+      if (!TAGS.has(record.type))
+        return unsupported(
+          record.node,
+          `<${record.type}> on the page; the tags here are ${[...TAGS].join(", ")}`,
+        );
+      for (const [name] of record.props)
+        if (!ATTRIBUTES.has(name) && !LISTENERS.has(name))
+          return unsupported(record.node, `the ${name} attribute`);
+      return [{ kind: "host", record, children: below }];
+    }
+    // A component: its props are one object, children among them.
+    const props = [...record.props];
+    if (record.children.length === 1)
+      props.push(["children", record.children[0]]);
+    else if (record.children.length > 1)
+      props.push([
+        "children",
+        this.allocate(
+          "array",
+          record.children.map((c, i): [string, Value] => [String(i), c]),
+          record.node,
+        ).value,
+      ]);
+    const instance: TreeNode = {
+      id: `instance-${this.serial++}`,
+      name: record.tag,
+      props: props.map(([name, value]) => ({ name, value })),
+      children: [],
+    };
+    tree.push(instance);
+    this.reactCopy = undefined;
+    this.emit(
+      {
+        type: "render",
+        line: this.line(record.node),
+        instanceId: instance.id,
+        name: record.tag,
+        reason: "mount",
+      },
+      record.node,
+    );
+    const bag = this.allocate("object", props, record.node, {
+      id: "",
+      name: "props",
+      environment: this.environment,
+      methods: new Map(),
+      fields: [],
+    });
+    const answer = yield* this.callFunction(
+      record.node as unknown as Call,
+      record.type,
+      [bag],
+    );
+    const out: Rendered[] = [];
+    const show = (value: Value): (ElementValue | string | number)[] =>
+      typeof value === "string" ||
+      typeof value === "number" ||
+      isElementValue(value)
+        ? [value]
+        : [];
+    for (const c of show(answer.value))
+      out.push(...(yield* this.renderChild(c, instance.children)));
+    return [{ kind: "component", children: out }];
+  }
+  /** The commit phase: make the page match, one node per step. */
+  private commit(
+    rendered: Rendered[],
+    container: DomNode[],
+    at: number,
+  ): number {
+    let index = at;
+    for (const item of rendered) {
+      if (item.kind === "component") {
+        index = this.commit(item.children, container, index);
+        continue;
+      }
+      if (item.kind === "text") {
+        container.splice(index++, 0, {
+          id: `dom-${this.serial++}`,
+          tag: "#text",
+          attributes: [],
+          text: item.text,
+          children: [],
+        });
+        continue;
+      }
+      const node: DomNode = {
+        id: `dom-${this.serial++}`,
+        tag: item.record.tag,
+        attributes: item.record.props
+          .filter(([name]) => ATTRIBUTES.has(name))
+          .map(([name, value]) => ({
+            name: name === "className" ? "class" : name,
+            value: this.toText(value),
+          })),
+        children: [],
+      };
+      container.splice(index++, 0, node);
+      // Its own text arrives with it; the elements inside come one by one.
+      const texts = item.children.filter((c) => c.kind === "text");
+      this.commit(texts, node.children, 0);
+      this.reactCopy = undefined;
+      this.emit(
+        {
+          type: "dom-create",
+          line: this.line(item.record.node),
+          nodeId: node.id,
+          tag: node.tag,
+          text: texts.map((c) => (c.kind === "text" ? c.text : "")).join(""),
+        },
+        item.record.node,
+      );
+      let inner = 0;
+      for (const c of item.children) {
+        if (c.kind === "text") inner++;
+        else inner = this.commit([c], node.children, inner);
+      }
+    }
+    return index;
   }
   // ---- the event loop -------------------------------------------------
   private touchedClock() {
@@ -2576,7 +2869,7 @@ export class Interpreter {
   }
   /** What a native operation sees: a box, a function or a class as text. */
   private primitive(value: Value): Primitive {
-    return isReference(value) || isFunctionValue(value) || isClassValue(value)
+    return typeof value === "object" && value !== null
       ? this.toText(value)
       : value;
   }
@@ -2800,6 +3093,21 @@ export class Interpreter {
           };
       }
       return { value: undefined, source: { kind: "code", line } };
+    }
+    if (t.isJSXElement(node) || t.isJSXFragment(node))
+      return yield* this.jsx(node);
+    if (this.options.mode === "react" && t.isCallExpression(node)) {
+      const callee = node.callee;
+      const direct =
+        t.isIdentifier(callee, { name: "render" }) &&
+        !this.hasBinding("render");
+      // createRoot(document.getElementById("root")).render(<App />)
+      const viaRoot =
+        t.isMemberExpression(callee) &&
+        t.isIdentifier(callee.property, { name: "render" }) &&
+        t.isCallExpression(callee.object) &&
+        t.isIdentifier(callee.object.callee, { name: "createRoot" });
+      if (direct || viaRoot) return yield* this.reactRender(node);
     }
     if (t.isAwaitExpression(node)) {
       const awaited = yield* this.evaluate(node.argument);

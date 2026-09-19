@@ -23,6 +23,14 @@ export function decodeProgram(encoded: string): string | undefined {
   }
 }
 export function programFromHash(hash: string): string | undefined {
-  const match = /^#code=(.*)$/.exec(hash);
+  const match = /^#(?:code|react)=(.*)$/.exec(hash);
   return match ? decodeProgram(match[1]) : undefined;
+}
+/** `#code=` is JS·TS and `#react=` is React: a link never opens in the wrong mode. */
+export function modeFromHash(hash: string): "js" | "react" | undefined {
+  return hash.startsWith("#react=")
+    ? "react"
+    : hash.startsWith("#code=")
+      ? "js"
+      : undefined;
 }

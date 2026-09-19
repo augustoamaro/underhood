@@ -395,6 +395,33 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           "Call stack",
         ],
       };
+    case "render":
+      return {
+        title: `Render ${event.name}: call it like any function.`,
+        detail:
+          "A component is a function. React calls it with its props and keeps what it returns: a description of what should be on the page. Nothing is on the page yet.",
+        label: "Render component",
+        tone: "violet",
+        route: ["React", event.name],
+      };
+    case "element":
+      return {
+        title: `<${event.tag}> becomes an element.`,
+        detail:
+          "JSX is not HTML. It is an expression, and its value is a small description: which tag or component, which props, which children. The page has not changed.",
+        label: "Create element",
+        tone: "blue",
+        route: ["JSX", "Element"],
+      };
+    case "dom-create":
+      return {
+        title: `Commit: create <${event.tag}> in the browser${event.text ? `, saying ${JSON.stringify(event.text)}` : ""}.`,
+        detail:
+          "Every component has rendered, so React knows the whole description. Now it makes the page match it, one node at a time.",
+        label: "Create node",
+        tone: "green",
+        route: ["Components", "Browser"],
+      };
     case "await":
       return {
         title: `${event.name}() waits here, for ${f(event.value)}.`,

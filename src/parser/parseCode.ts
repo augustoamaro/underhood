@@ -109,16 +109,38 @@ const binary = new Set([
   "in",
   "instanceof",
 ]);
-export function parseCode(code: string): t.File {
+/** Imports a tutorial starts with; they are accepted and mean nothing here. */
+const reactImports = new Set(["react", "react-dom", "react-dom/client"]);
+const jsxNodes = [
+  "JSXElement",
+  "JSXFragment",
+  "JSXOpeningElement",
+  "JSXClosingElement",
+  "JSXOpeningFragment",
+  "JSXClosingFragment",
+  "JSXIdentifier",
+  "JSXAttribute",
+  "JSXText",
+  "JSXExpressionContainer",
+  "JSXEmptyExpression",
+  "ImportDeclaration",
+  "ImportSpecifier",
+  "ImportDefaultSpecifier",
+  "ExportDefaultDeclaration",
+  "ExportNamedDeclaration",
+];
+export function parseCode(code: string, mode: "js" | "react" = "js"): t.File {
   if (code.length > 20_000)
     throw new InterpreterError(
       "This program is too large. Keep examples under 20,000 characters.",
     );
   let ast: t.File;
   try {
+    // The two modes never share a parser: with JSX on, TypeScript's <T>value
+    // stops being valid, so the JS·TS mode must not have it.
     ast = parse(code, {
-      sourceType: "script",
-      plugins: ["typescript"],
+      sourceType: mode === "react" ? "module" : "script",
+      plugins: mode === "react" ? ["typescript", "jsx"] : ["typescript"],
       errorRecovery: false,
     });
   } catch (error) {
@@ -132,6 +154,25 @@ export function parseCode(code: string): t.File {
         "This program is too complex. Try a smaller example.",
         node.loc?.start.line,
       );
+    if (mode === "react") {
+      if (t.isImportDeclaration(node) && !reactImports.has(node.source.value))
+        unsupported(
+          node,
+          `importing "${node.source.value}"; only react and react-dom can be imported here, and they need no import at all`,
+        );
+      if (t.isJSXSpreadAttribute(node)) unsupported(node, "{...props} in JSX");
+      if (t.isJSXMemberExpression(node) || t.isJSXNamespacedName(node))
+        unsupported(node, "tags with a dot or a colon in their name");
+    }
+    if (mode === "react" && jsxNodes.includes(node.type)) {
+      for (const key of t.VISITOR_KEYS[node.type] ?? []) {
+        const child = (node as unknown as Record<string, unknown>)[key];
+        for (const n of Array.isArray(child) ? child : [child])
+          if (n && typeof n === "object" && "type" in n)
+            validate(n as t.Node, node, depth + 1);
+      }
+      return;
+    }
     if (t.isClassExpression(node))
       unsupported(node, "class expressions: give the class a name, class X {}");
     if (
@@ -282,6 +323,7 @@ export function parseCode(code: string): t.File {
     "prompt",
     "setTimeout",
     "clearTimeout",
+    ...(mode === "react" ? ["render", "createRoot"] : []),
   ]);
   const callable = new Set([
     "Super",

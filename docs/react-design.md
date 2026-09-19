@@ -1,6 +1,8 @@
 # React mode
 
-Design for review, written on 2026-09-19. Nothing here is built yet. It is
+Design written on 2026-09-19. **R1 is built** (mode selector, `#react=`
+links, JSX, the first render, the Components and Browser cards); R2 to R4 are
+not. It is
 also a handoff: whoever builds it (a person or another agent) should be able to
 start from this file alone. The last section says how this repo is worked on.
 

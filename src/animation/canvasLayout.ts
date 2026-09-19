@@ -7,7 +7,9 @@ export type CardArea =
   | "stack"
   | "console"
   | "heap"
-  | "loop";
+  | "loop"
+  | "components"
+  | "browser";
 export type LayoutKind = "grid" | "row";
 export type Layout = {
   positions: Record<CardArea, { x: number; y: number }>;
@@ -27,6 +29,9 @@ export const layouts: Record<LayoutKind, Layout> = {
       console: { x: 955, y: 495 },
       heap: { x: 1400, y: 35 },
       loop: { x: 1400, y: 495 },
+      // React mode: what rendered, and the page, right of everything else.
+      components: { x: 1845, y: 35 },
+      browser: { x: 1845, y: 495 },
     },
     codeHeight: 690,
   },
@@ -42,6 +47,8 @@ export const layouts: Record<LayoutKind, Layout> = {
       console: { x: 1400, y: 315 },
       heap: { x: 1845, y: 35 },
       loop: { x: 1845, y: 315 },
+      components: { x: 2290, y: 35 },
+      browser: { x: 2290, y: 315 },
     },
     codeHeight: 510,
   },
@@ -64,6 +71,8 @@ const cardHeights: Record<Exclude<CardArea, "code">, number> = {
   stack: 230,
   console: 230,
   loop: 330,
+  components: 400,
+  browser: 330,
 };
 const COLUMN = 445;
 /**
@@ -72,6 +81,35 @@ const COLUMN = 445;
  * that had to cross another card would be read as touching it.
  */
 export function arranged(
+  kind: LayoutKind,
+  hasHeap: boolean,
+  hasSteps = true,
+  hasLoop = false,
+  hasReact = false,
+): Layout {
+  const plain = arrangedPlain(kind, hasHeap, hasSteps, hasLoop);
+  if (!hasReact) return plain;
+  // React mode: what rendered and the page sit right beside the code, and
+  // everything else moves one column over.
+  const column = plain.positions.memory.x;
+  const positions = Object.fromEntries(
+    (Object.keys(plain.positions) as CardArea[]).map((area) => {
+      const at = plain.positions[area];
+      return [
+        area,
+        area === "components"
+          ? { x: column, y: 35 }
+          : area === "browser"
+            ? { x: column, y: kind === "grid" ? 495 : 455 }
+            : at.x >= column
+              ? { x: at.x + COLUMN, y: at.y }
+              : at,
+      ];
+    }),
+  ) as Layout["positions"];
+  return { ...plain, positions };
+}
+function arrangedPlain(
   kind: LayoutKind,
   hasHeap: boolean,
   hasSteps = true,
@@ -128,6 +166,8 @@ export function layoutBounds(
       (hasInput || area !== "input") &&
       (hasHeap || area !== "heap") &&
       (hasLoop || area !== "loop") &&
+      area !== "components" &&
+      area !== "browser" &&
       (hasSteps || area !== "steps"),
   );
   const boxes = areas.map((area) => ({

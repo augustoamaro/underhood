@@ -14,7 +14,9 @@ export type Area =
   | "console"
   | "input"
   | "heap"
-  | "loop";
+  | "loop"
+  | "components"
+  | "browser";
 export const areaLabels: Record<Area, string> = {
   code: "Source code",
   memory: "Memory",
@@ -24,6 +26,8 @@ export const areaLabels: Record<Area, string> = {
   input: "Program input",
   heap: "Heap",
   loop: "Event loop",
+  components: "Components",
+  browser: "Browser",
 };
 export type Transfer = {
   from: string;
