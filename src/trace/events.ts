@@ -155,7 +155,14 @@ type EventPayload =
       objectType: HeapObject["type"];
       value: Reference;
     }
-  | { type: "property-read"; objectId: string; key: string; value: Value }
+  | {
+      type: "property-read";
+      objectId: string;
+      key: string;
+      value: Value;
+      /** The code that reads it (`xs[1]`), when a program line does. */
+      expression?: string;
+    }
   | {
       type: "property-write";
       objectId: string;
@@ -183,7 +190,9 @@ type EventPayload =
     }
   | { type: "finally" }
   | { type: "switch-break" }
-  | { type: "complete" };
+  | { type: "complete" }
+  /** The program's own error ended it here: nothing after this line runs. */
+  | { type: "error"; message: string };
 export type ExecutionEvent = EventPayload & {
   id: number;
   line: number;
@@ -244,7 +253,16 @@ export type RuntimeState = {
 export type TraceStep = { event: ExecutionEvent; state: RuntimeState };
 export type Trace = {
   steps: TraceStep[];
-  error?: { message: string; line?: number };
+  /**
+   * "runtime": the program failed while it ran; its steps lead up to the
+   * failure and end on an "error" step. "syntax": it never ran. "limit": the
+   * visualizer cannot show it (unsupported syntax, or a budget ran out).
+   */
+  error?: {
+    message: string;
+    line?: number;
+    kind: "runtime" | "syntax" | "limit";
+  };
   pendingInput?: InputRequest;
 };
 export const initialState: RuntimeState = {

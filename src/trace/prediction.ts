@@ -31,13 +31,20 @@ export function predictionFor(event?: ExecutionEvent): Prediction | undefined {
     case "interpolate":
       return isFunctionValue(event.value) || isReference(event.value)
         ? undefined
-        : { kind: "value", expression: event.expression, answer: event.value };
+        : {
+            // An answer that is true or false is a choice, as for an if.
+            kind: typeof event.value === "boolean" ? "boolean" : "value",
+            expression: event.expression,
+            answer: event.value,
+          };
     case "property-read":
       return isFunctionValue(event.value) || isReference(event.value)
         ? undefined
         : {
-            kind: "value",
-            expression: `${event.objectId}[${event.key}]`,
+            kind: typeof event.value === "boolean" ? "boolean" : "value",
+            // The code that reads it, when there is some; a read a method
+            // makes on its own is named by the box.
+            expression: event.expression ?? `${event.objectId}[${event.key}]`,
             answer: event.value,
           };
     case "assign":

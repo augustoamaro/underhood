@@ -79,13 +79,16 @@ describe("execution budget", () => {
 });
 
 describe("failed programs", () => {
-  it("emits nothing after the step that failed", () => {
+  it("emits nothing after the step that failed but the error itself", () => {
     const trace = interpret("let a = 1;\n{\n  let b = 2;\n  b = c;\n}");
     expect(trace.error?.message).toMatch(/'c' is not defined/);
     expect(trace.steps.map((s) => s.event.type)).toEqual([
       "declare",
       "declare",
+      "error",
     ]);
+    // The error step keeps the state of the moment it happened.
+    expect(trace.steps[2].state).toBe(trace.steps[1].state);
   });
   it("still closes a block scope when a function returns from inside it", () => {
     const trace = interpret(

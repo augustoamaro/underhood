@@ -4,6 +4,7 @@ import { interpret } from "../interpreter/interpreter";
 import { initialState } from "../trace/events";
 import { entersBreakpoint, nextBreakpoint } from "../trace/breakpoints";
 import { predictionFor } from "../trace/prediction";
+import { activeLoop } from "../trace/loops";
 import { useJourneyClock } from "../animation/useJourney";
 
 /** Playback owns the cursor and recorded inputs; the editor only supplies source. */
@@ -40,13 +41,16 @@ export function useExecutionSession(
   const state = step?.state ?? initialState;
   const atEnd = index >= trace.steps.length - 1;
   const pendingInput = atEnd ? trace.pendingInput : undefined;
-  const canNext = !atEnd && !trace.error && !editing;
-  const done = event?.type === "complete";
+  // A program that fails on its own can still be watched up to its error;
+  // one that cannot run (a syntax error, a visualizer limit) cannot.
+  const blocked = !!trace.error && trace.error.kind !== "runtime";
+  const canNext = !atEnd && !blocked && !editing;
+  const done = event?.type === "complete" || event?.type === "error";
   const hasInput = trace.steps.some((s) => s.event.type === "input-request");
-  const loop = trace.steps
-    .slice(0, index + 1)
-    .map((s) => s.event)
-    .findLast((e) => "loopId" in e && e.loopId);
+  const loop = useMemo(
+    () => activeLoop(trace.steps, index),
+    [trace.steps, index],
+  );
   const loopKind = loop && "loopKind" in loop ? loop.loopKind : undefined;
 
   const mustAsk = useCallback(
@@ -90,7 +94,7 @@ export function useExecutionSession(
     setRevision((r) => r + 1);
   }, []);
   const togglePlay = useCallback(() => {
-    if (trace.error || editing) return;
+    if (blocked || editing) return;
     if (playing) {
       setMotionPaused(true);
       setPlaying(false);
@@ -108,7 +112,7 @@ export function useExecutionSession(
     }
     setPlaying(true);
   }, [
-    trace.error,
+    blocked,
     editing,
     pendingInput,
     journey.settled,
@@ -149,7 +153,7 @@ export function useExecutionSession(
   ]);
   const breakpointAhead = nextBreakpoint(trace.steps, index, breakpoints);
   function runToBreakpoint() {
-    if (breakpointAhead !== undefined && !editing && !trace.error)
+    if (breakpointAhead !== undefined && !editing && !blocked)
       seek(breakpointAhead);
   }
   function answerPrediction(outcome: "right" | "wrong" | "skipped") {
@@ -234,6 +238,7 @@ export function useExecutionSession(
   }, [togglePlay, next, previous, reset, helpOpen, editing]);
   return {
     trace,
+    blocked,
     index,
     playing,
     setPlaying,

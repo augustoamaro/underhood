@@ -42,7 +42,11 @@ describe("throw, try, catch, finally", () => {
     const trace = interpret('let a = 1;\nthrow "unhandled";');
     expect(trace.error).toMatchObject({ line: 2 });
     expect(trace.error?.message).toMatch(/Uncaught "unhandled"/);
-    expect(trace.steps.at(-1)?.event.type).toBe("throw");
+    // The throw is shown, then the program stops on the error.
+    expect(trace.steps.map((s) => s.event.type).slice(-2)).toEqual([
+      "throw",
+      "error",
+    ]);
   });
   it("catches the interpreter's own runtime errors too", () => {
     expect(

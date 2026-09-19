@@ -349,6 +349,14 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         tone: "violet",
         route: ["Block", "Parent context"],
       };
+    case "error":
+      return {
+        title: "The program stops here, with an error.",
+        detail: `${event.message} JavaScript gives up on this line, so nothing after it runs. The steps before it show how the program got here.`,
+        label: "Program error",
+        tone: "rose",
+        route: [`Line ${event.line}`, "Stop"],
+      };
     case "complete":
       return {
         title: "That’s the whole story.",

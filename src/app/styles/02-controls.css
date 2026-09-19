@@ -60,6 +60,9 @@
 .status-dot.is-playing {
   box-shadow: 0 0 0 4px #78d4b013;
 }
+.status-dot.is-error {
+  background: var(--rose);
+}
 .step-counter {
   font: 11px var(--sans);
   margin-left: 16px;

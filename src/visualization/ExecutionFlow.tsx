@@ -8,6 +8,7 @@ import {
   ArrowRight,
   CornerUpLeft,
   GitBranch,
+  OctagonX,
   RotateCcw,
   Workflow,
 } from "lucide-react";
@@ -355,6 +356,8 @@ export function ExecutionFlow({
                   <GitBranch size={29} />
                 ) : event.type === "complete" ? (
                   <span>✓</span>
+                ) : event.type === "error" ? (
+                  <OctagonX size={29} />
                 ) : (
                   <Workflow size={29} />
                 )}
@@ -365,6 +368,8 @@ export function ExecutionFlow({
                   `Iteration ${(event as LoopEvent).iteration}`
                 ) : event.type === "complete" ? (
                   "Every value accounted for."
+                ) : event.type === "error" ? (
+                  "Nothing after this line runs."
                 ) : (
                   <Arrowed>{description.route.join(" → ")}</Arrowed>
                 )}

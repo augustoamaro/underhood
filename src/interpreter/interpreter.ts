@@ -158,8 +158,10 @@ export class Interpreter {
   private random = drawsFor("");
   run(): Trace {
     this.random = drawsFor(this.code);
+    let parsed = false;
     try {
       const ast = parseCode(this.code);
+      parsed = true;
       this.hoistVars(ast.program.body);
       this.prepare(ast.program.body);
       for (const statement of ast.program.body) this.statement(statement);
@@ -168,16 +170,37 @@ export class Interpreter {
     } catch (error) {
       if (error instanceof InputSignal)
         return { steps: this.steps, pendingInput: this.pendingInput };
-      if (error instanceof ThrowSignal)
-        return {
-          steps: this.steps,
-          error: {
-            message: `Uncaught ${formatValue(error.value)}. Nothing caught what this line threw.`,
-            line: error.line,
-          },
-        };
       const e = error as InterpreterError;
-      return { steps: this.steps, error: { message: e.message, line: e.line } };
+      const failure =
+        error instanceof ThrowSignal
+          ? {
+              message: `Uncaught ${formatValue(error.value)}. Nothing caught what this line threw.`,
+              line: error.line,
+            }
+          : { message: e.message, line: e.line };
+      if (error instanceof ToolLimitError)
+        return { steps: this.steps, error: { ...failure, kind: "limit" } };
+      if (!parsed)
+        return { steps: this.steps, error: { ...failure, kind: "syntax" } };
+      // The program's own error: its steps lead up to it, and the last one
+      // shows where it stopped, in the state of that moment (still inside the
+      // call that failed), not after everything unwound.
+      const last = this.steps.at(-1);
+      const line = failure.line ?? last?.event.line ?? 1;
+      this.steps.push({
+        event: {
+          type: "error",
+          line,
+          message: failure.message,
+          id: this.steps.length + 1,
+          contextId: last?.event.contextId ?? "global",
+        },
+        state: last?.state ?? this.snapshot(),
+      });
+      return {
+        steps: this.steps,
+        error: { ...failure, line, kind: "runtime" },
+      };
     }
   }
   private line(node: t.Node) {
@@ -515,6 +538,7 @@ export class Interpreter {
         objectId: object.id,
         key,
         value,
+        expression: this.text(node),
       },
       node,
     );

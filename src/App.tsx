@@ -61,6 +61,7 @@ export default function App() {
   const example = examples.find((e) => e.id === exampleId);
   const {
     trace,
+    blocked,
     index,
     playing,
     setPlaying,
@@ -271,7 +272,7 @@ export default function App() {
                     onPredict={() => setPredicting((on) => !on)}
                     score={score}
                     onSpeed={setSpeed}
-                    disabled={!!trace.error || editing}
+                    disabled={blocked || editing}
                     done={done}
                     waitingForInput={
                       !!pendingInput && journey.settled && !playing
@@ -279,22 +280,24 @@ export default function App() {
                   />
                   <div className="execution-status">
                     <span
-                      className={`status-dot ${playing ? "is-playing" : event?.type === "complete" ? "is-complete" : ""}`}
+                      className={`status-dot ${playing ? "is-playing" : event?.type === "complete" ? "is-complete" : event?.type === "error" ? "is-error" : ""}`}
                     />
                     <span>
                       {editing
                         ? "Editing code"
-                        : trace.error
+                        : blocked
                           ? "Check your code"
-                          : pendingInput
-                            ? "Waiting for input"
-                            : playing
-                              ? "Running"
-                              : event?.type === "complete"
-                                ? "Complete"
-                                : index >= 0
-                                  ? "Paused"
-                                  : "Ready when you are"}
+                          : event?.type === "error"
+                            ? "Stopped with an error"
+                            : pendingInput
+                              ? "Waiting for input"
+                              : playing
+                                ? "Running"
+                                : event?.type === "complete"
+                                  ? "Complete"
+                                  : index >= 0
+                                    ? "Paused"
+                                    : "Ready when you are"}
                     </span>
                     <span className="step-counter">
                       <b>{String(index + 1).padStart(2, "0")}</b> /{" "}
@@ -310,13 +313,17 @@ export default function App() {
                   onReplay={replayStep}
                 />
               </div>
-              {trace.error && (
+              {/* A program that cannot run says so at once. One that fails on
+                its own says so when the learner reaches the failure. */}
+              {trace.error && (blocked || event?.type === "error") && (
                 <div className="error-banner" role="alert">
                   <AlertCircle size={18} />
                   <div>
                     <b>
                       {trace.error.line ? `Line ${trace.error.line}: ` : ""}
-                      Cannot visualize this program
+                      {blocked
+                        ? "Cannot visualize this program"
+                        : "The program stopped with an error"}
                     </b>
                     <p>{trace.error.message}</p>
                   </div>
@@ -372,7 +379,11 @@ export default function App() {
                   editing={editing}
                   event={event}
                   speed={speed}
-                  errorLine={trace.error?.line}
+                  errorLine={
+                    blocked || event?.type === "error"
+                      ? trace.error?.line
+                      : undefined
+                  }
                   breakpoints={breakpoints}
                   steps={trace.steps}
                   index={index}
@@ -396,7 +407,7 @@ export default function App() {
               <ExecutionTimeline
                 trace={trace}
                 index={index}
-                disabled={editing || !!trace.error}
+                disabled={editing || blocked}
                 onSeek={seek}
                 legend={
                   <div className="value-legend">
