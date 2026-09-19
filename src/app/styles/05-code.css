@@ -292,3 +292,15 @@
   box-shadow: none;
   background: #edbd7a2e;
 }
+
+/* The way back up a loop, drawn in the gutter of the code card itself. */
+.loop-rail {
+  position: absolute;
+  left: 3px;
+  width: 9px;
+  border: 1.5px solid var(--violet);
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+  z-index: 1;
+  pointer-events: none;
+}

@@ -655,3 +655,17 @@
   background: #232a36;
   color: #d5e0f3;
 }
+
+/* Arrival: the packet has nowhere further to go and dissolves into its
+   destination, instead of blinking out. */
+.rail-packet.packet-dissolving {
+  animation: packet-dissolve 0.34s ease-in forwards;
+}
+@keyframes packet-dissolve {
+  to {
+    opacity: 0;
+    scale: 0.72;
+    filter: blur(7px);
+    box-shadow: 0 0 0 10px transparent;
+  }
+}

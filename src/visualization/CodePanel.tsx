@@ -198,6 +198,31 @@ export function CodePanel(p: Props) {
                 transition={{ duration: reduced ? 0 : 0.28 / p.speed }}
               />
             )}
+            {p.event?.type === "loop-back" && activeLine && (
+              // The way back up: a thin bracket in the gutter, drawn from the
+              // closing brace to the line execution returns to.
+              <motion.div
+                className="loop-rail"
+                key={`rail-${p.event.id}`}
+                style={{
+                  top: (activeLine - 1) * 32 + 32,
+                  height: (p.event.line - activeLine) * 32,
+                }}
+                initial={
+                  reduced
+                    ? false
+                    : { clipPath: "inset(100% 0 0 0)", opacity: 1 }
+                }
+                animate={{
+                  clipPath: "inset(0% 0 0 0)",
+                  opacity: [1, 1, 0.35],
+                }}
+                transition={{
+                  duration: 1.1 / p.speed,
+                  times: [0, 0.7, 1],
+                }}
+              />
+            )}
             {activeLine && (
               <motion.div
                 className="execution-arrow"

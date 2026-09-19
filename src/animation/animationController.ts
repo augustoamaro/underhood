@@ -286,23 +286,7 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
           tone: "amber",
         },
       ];
-    case "loop-back":
-      return [
-        {
-          from: `code-${event.line}`,
-          fromArea: "code",
-          fromLabel: `End of iteration ${event.iteration}`,
-          to: `code-${event.conditionLine}`,
-          toArea: "code",
-          toLabel:
-            event.loopKind === "do-while"
-              ? "Run the body again"
-              : "Check condition again",
-          label: "execution",
-          value: "↻",
-          tone: "violet",
-        },
-      ];
+    // Going back up a loop moves no value: the code card shows it, in its gutter.
     default:
       return [];
   }

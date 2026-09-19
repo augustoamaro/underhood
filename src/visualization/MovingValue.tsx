@@ -104,9 +104,11 @@ function RailPacket({
         {received ? <Check size={11} /> : "2"}
       </div>
       {!journey.reduced &&
-        (journey.phase === "source" || journey.phase === "travel") && (
+        (journey.phase === "source" ||
+          journey.phase === "travel" ||
+          journey.phase === "receive") && (
           <motion.div
-            className={`rail-packet ${journey.phase === "source" ? "packet-docked" : ""}`}
+            className={`rail-packet ${journey.phase === "source" ? "packet-docked" : ""} ${journey.phase === "receive" ? "packet-dissolving" : ""}`}
             style={{ x, y }}
           >
             <span className="packet-grip" />

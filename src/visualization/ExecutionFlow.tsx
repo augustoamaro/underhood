@@ -1,4 +1,5 @@
 "use client";
+import type { CSSProperties } from "react";
 import { useJourney } from "../animation/useJourney";
 import { motion, useReducedMotion } from "framer-motion";
 import {
@@ -73,6 +74,11 @@ export function ExecutionFlow({
             : loop?.type === "loop-exit"
               ? "Exit"
               : "";
+  const goingBack = loop?.type === "loop-back";
+  const iteration =
+    loop && "iteration" in loop && loop.iteration > 0
+      ? loop.iteration
+      : undefined;
   const stageList =
     loopKind === "for"
       ? ["Initialize", "Condition", "Body", "Update"]
@@ -349,14 +355,20 @@ export function ExecutionFlow({
       </div>
       {loopKind && (
         <div
-          className={`loop-flow ${loopStage === "Exit" ? "loop-finished" : ""}`}
+          className={`loop-flow ${loopStage === "Exit" ? "loop-finished" : ""} ${goingBack ? "loop-returning" : ""}`}
+          style={{ "--loop-speed": speed } as CSSProperties}
           aria-label={`${loopKind} loop stages`}
         >
+          {iteration !== undefined && (
+            <span className="loop-count" key={iteration}>
+              iteration {iteration}
+            </span>
+          )}
           <div className="loop-stages">
             {stageList.map((stage, index) => (
               <div className="loop-stage-pair" key={stage}>
                 <span
-                  className={`loop-stage ${loopStage === stage || (stage === "Repeat" && loop?.type === "loop-back") ? "stage-active" : ""}`}
+                  className={`loop-stage ${(loopStage === stage && !goingBack) || (stage === "Repeat" && goingBack) ? "stage-active" : ""} ${goingBack || index < stageList.indexOf(loopStage) ? "stage-done" : ""}`}
                 >
                   {stage}
                 </span>
