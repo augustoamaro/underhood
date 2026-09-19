@@ -1,5 +1,5 @@
 "use client";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useJourney } from "../animation/useJourney";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Box, Braces, Database, Link2, LockKeyhole } from "lucide-react";
@@ -19,6 +19,7 @@ export function MemoryPanel({
   event?: ExecutionEvent;
   speed: number;
 }) {
+  const [linked, setLinked] = useState<string>();
   const reduced = useReducedMotion();
   const journey = useJourney();
   const scroll = useRef<HTMLDivElement>(null);
@@ -47,6 +48,13 @@ export function MemoryPanel({
     else if (box.top < view.top + 12)
       container.scrollTop -= view.top - box.top + 12;
   }, [event, activeId]);
+  // A stored function and the finished scope it keeps alive share a number,
+  // and light up together, so the link is seen rather than read.
+  const scopeNumber = new Map(
+    state.contexts
+      .filter((c) => c.kind === "closure")
+      .map((c, i) => [c.id, i + 1]),
+  );
   return (
     <section
       className="panel memory-panel"
@@ -71,6 +79,11 @@ export function MemoryPanel({
               exit={{ x: 50, opacity: 0 }}
               transition={{ duration: reduced ? 0 : 0.3 / speed }}
               className={`context-card ${context.kind === "function" ? "function-context" : ""} ${context.kind === "closure" ? "closure-context" : ""}`}
+              data-linked={linked !== undefined && linked === context.id}
+              onPointerEnter={() =>
+                scopeNumber.has(context.id) && setLinked(context.id)
+              }
+              onPointerLeave={() => setLinked(undefined)}
             >
               <div className="context-title">
                 <span>
@@ -82,6 +95,11 @@ export function MemoryPanel({
                     <Box size={13} />
                   )}{" "}
                   {context.name}
+                  {scopeNumber.has(context.id) && (
+                    <span className="scope-link">
+                      scope {scopeNumber.get(context.id)}
+                    </span>
+                  )}
                 </span>
                 <span className="context-kind">
                   {context.kind === "global"
@@ -170,11 +188,24 @@ export function MemoryPanel({
                               )}
                             </span>
                           </motion.div>
-                          <span className="variable-type">
-                            {variable.kind === "function"
-                              ? "function"
-                              : valueType(variable.value)}
-                          </span>
+                          {variable.scopeId &&
+                          scopeNumber.has(variable.scopeId) ? (
+                            <span
+                              className="variable-type scope-link"
+                              data-linked={linked === variable.scopeId}
+                              title="This function remembers that scope"
+                              onPointerEnter={() => setLinked(variable.scopeId)}
+                              onPointerLeave={() => setLinked(undefined)}
+                            >
+                              scope {scopeNumber.get(variable.scopeId)}
+                            </span>
+                          ) : (
+                            <span className="variable-type">
+                              {variable.kind === "function"
+                                ? "function"
+                                : valueType(variable.value)}
+                            </span>
+                          )}
                         </motion.div>
                       );
                     })}

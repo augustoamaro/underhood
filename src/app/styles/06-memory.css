@@ -239,3 +239,28 @@
 .closure-context .context-kind {
   color: #a79fcf;
 }
+
+/* One number on a stored function and on the scope it remembers. */
+.scope-link {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid #6b5f9c;
+  border-radius: 4px;
+  font: 11px/1.4 var(--mono);
+  color: #c9bdfb;
+  background: #a596fa14;
+  cursor: help;
+}
+.variable-type.scope-link {
+  margin-left: 0;
+  text-align: center;
+}
+.scope-link[data-linked="true"],
+.closure-context[data-linked="true"] {
+  border-color: var(--violet);
+  box-shadow: 0 0 0 1px var(--violet);
+}
+.closure-context[data-linked="true"] {
+  border-style: solid;
+}

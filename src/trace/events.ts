@@ -144,6 +144,8 @@ export type VariableSnapshot = {
   name: string;
   value: Value;
   kind: BindingKind;
+  /** For a function value: the context it was created in, and remembers. */
+  scopeId?: string;
 };
 export type ContextSnapshot = {
   id: string;

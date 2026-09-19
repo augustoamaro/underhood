@@ -112,7 +112,17 @@ export class Interpreter {
           kind: "closure" as const,
           keptAliveBy: this.keepers(e),
         })),
-      ],
+      ].map((context) => ({
+        ...context,
+        variables: context.variables.map((v) =>
+          isFunctionValue(v.value)
+            ? {
+                ...v,
+                scopeId: this.functionTable.get(v.value.id)?.environment.id,
+              }
+            : v,
+        ),
+      })),
       stack: this.stack.map((s) => ({ ...s })),
       console: (this.consoleCopy ??= this.console.map((e) => ({
         ...e,

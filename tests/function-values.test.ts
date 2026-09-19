@@ -96,6 +96,14 @@ describe("closures", () => {
       end.map((c) => c.variables.find((v) => v.name === "n")!.value),
     ).toEqual([2, 1]);
   });
+  it("says which scope each stored function was born in", () => {
+    const state = run(counter).steps.at(-1)!.state;
+    const globals = state.contexts[0].variables;
+    const kept = state.contexts.filter((c) => c.kind === "closure");
+    expect(globals.find((v) => v.name === "make")!.scopeId).toBe("global");
+    expect(globals.find((v) => v.name === "a")!.scopeId).toBe(kept[0].id);
+    expect(globals.find((v) => v.name === "b")!.scopeId).toBe(kept[1].id);
+  });
   it("lets go of a scope once nothing can reach it any more", () => {
     const trace = run(
       "function make() {\n  let n = 0;\n  return () => n;\n}\nlet f = make();\nf = null;\nconsole.log(1);",
