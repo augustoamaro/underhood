@@ -10,6 +10,7 @@ import {
   Command,
   Keyboard,
 } from "lucide-react";
+import { version } from "../package.json";
 import { examples } from "./examples/examples";
 import { JourneyContext } from "./animation/useJourney";
 import { TransferDock } from "./visualization/TransferDock";
@@ -131,7 +132,7 @@ export default function App() {
                 <Keyboard size={15} /> Shortcuts
               </button>
               <span className="version-tag">
-                MVP <span>0.3</span>
+                MVP <span>{version.split(".").slice(0, 2).join(".")}</span>
               </span>
             </nav>
           </header>

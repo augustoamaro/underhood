@@ -99,15 +99,24 @@ export function useExecutionSession(
   useEffect(() => {
     if (!playing || !journey.settled) return;
     const timer = window.setTimeout(() => {
-      if (index >= trace.steps.length - 1) setPlaying(false);
-      else {
+      if (index >= trace.steps.length - 1) {
+        // A waiting prompt only suspends playback; answering it resumes.
+        if (!trace.pendingInput) setPlaying(false);
+      } else {
         setRestoring(false);
         setIndex((i) => i + 1);
         setRevision((r) => r + 1);
       }
     }, 450 / speed);
     return () => window.clearTimeout(timer);
-  }, [playing, journey.settled, index, speed, trace.steps.length]);
+  }, [
+    playing,
+    journey.settled,
+    index,
+    speed,
+    trace.steps.length,
+    trace.pendingInput,
+  ]);
   function replayStep() {
     setPlaying(false);
     setMotionPaused(false);
@@ -120,7 +129,6 @@ export function useExecutionSession(
       previous.length === pendingInput.index ? [...previous, value] : previous,
     );
     setIndex(index + 1);
-    setPlaying(false);
     setRestoring(false);
     setMotionPaused(false);
     setRevision((r) => r + 1);

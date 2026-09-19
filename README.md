@@ -29,7 +29,7 @@ npm start          # Serve the production build
 2. Press **Step** to advance exactly one semantic event. A line can produce several events: read, evaluate, assign, or output.
 3. Follow the **From → To** strip. The source lights up, a value cartridge travels along an orthogonal rail, then the destination reveals the received value. The connection stays visible afterward.
 4. Use **Previous** to restore an earlier state, including memory, scopes, stack, output, and input history. **Reset** starts a fresh run and clears recorded responses.
-5. Use **Replay step** to watch the current transfer again without advancing, and **Focus path** to dim unrelated panels. **Play** waits for every delivery and calculation; **Pause** freezes the packet too. Change speed to 0.5×, 1×, 1.5×, or 2×.
+5. Use **Replay step** to watch the current transfer again without advancing, and **Focus path** to dim unrelated panels. **Play** waits for every delivery and calculation, and picks up again by itself once you answer a prompt; **Pause** freezes the packet too. Change speed to 0.5×, 1×, 1.5×, or 2×.
 6. Select the pencil to paste your own code. **Apply code** parses it and prepares a fresh trace; it does not run arbitrary JavaScript.
 7. Select a timeline mark to inspect a particular event.
 8. When `prompt()` is reached, answer in **Program input**. **Send** returns a string (even for digits); **Cancel** returns `null`. `Number(...)` shows a separate conversion event. Playback waits for your response. **Previous** and **Replay** reuse recorded responses; **Change inputs** starts over.
@@ -109,7 +109,7 @@ Budgets keep examples bounded: 20,000 source characters, 4,000 AST nodes, AST de
 
 ## Validation
 
-The automated suite checks values, independent snapshots, both branches, block lifetime and shadowing, constant reassignment, short circuiting, loops and iteration counts, bounded execution, function arguments/returns, nested early returns, hoisting, lexical lookup, TypeScript input, unsupported syntax, expression provenance, recorded input suspension/resumption, conversion, interpolation, and both reported sample programs.
+The automated suite checks values, independent snapshots, both branches, block lifetime and shadowing, constant reassignment, short circuiting, loops and iteration counts, `break` / `continue` / `do…while`, conditional expressions, bounded execution with room to edit the samples, traces that record nothing after a failure, canvas arrangements, function arguments/returns, nested early returns, hoisting, lexical lookup, TypeScript input, unsupported syntax, expression provenance, recorded input suspension/resumption, conversion, interpolation, and both reported sample programs.
 
 Browser verification uses the project's [browser-harness instructions](AGENTS.md). It covers real controls, value transfers, console restoration, function frames, edited programs, error states, playback speeds, help, and responsive layout.
 

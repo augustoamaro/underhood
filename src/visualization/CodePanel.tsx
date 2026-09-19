@@ -19,7 +19,9 @@ function highlight(line: string): ReactNode[] {
         ? "syntax-string"
         : /^\d/.test(value)
           ? "syntax-number"
-          : /^(let|const|function|return|if|else|while|for|do|break|continue)$/.test(value)
+          : /^(let|const|function|return|if|else|while|for|do|break|continue)$/.test(
+                value,
+              )
             ? "syntax-keyword"
             : /^(true|false|null|undefined|number|string|boolean)$/.test(value)
               ? "syntax-literal"
