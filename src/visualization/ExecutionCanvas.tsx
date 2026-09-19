@@ -18,7 +18,7 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { Focus, Maximize, Minus, Plus, RotateCcw, Move } from "lucide-react";
+import { Focus, Maximize, Minus, Plus, RotateCcw } from "lucide-react";
 import { useJourney } from "../animation/useJourney";
 import type { ExecutionEvent, LoopKind, RuntimeState } from "../trace/events";
 import {
@@ -49,7 +49,6 @@ type Props = {
   inputPanel?: ReactNode;
   awaitingInput: boolean;
   editing: boolean;
-  legend?: ReactNode;
 };
 const SceneContext = createContext<Props | null>(null);
 const positions = layouts.grid.positions;
@@ -145,13 +144,7 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
 }
 const nodeTypes = { runtime: RuntimeCard };
 
-function CanvasTools({
-  resetLayout,
-  legend,
-}: {
-  resetLayout: () => void;
-  legend?: ReactNode;
-}) {
+function CanvasTools({ resetLayout }: { resetLayout: () => void }) {
   const { zoomIn, zoomOut, fitView } = useReactFlow<CardNode>();
   const { zoom } = useViewport();
   const journey = useJourney();
@@ -162,13 +155,6 @@ function CanvasTools({
   const duration = journey.reduced ? 0 : 180;
   return (
     <div className="canvas-tools" aria-label="Canvas controls">
-      <div className="canvas-instructions">
-        <Move size={13} />
-        <span>
-          Scroll to zoom. Drag the background to pan, cards by their title.
-        </span>
-      </div>
-      {legend}
       <div className="canvas-actions">
         <button
           aria-label="Zoom out"
@@ -298,7 +284,6 @@ function CanvasScene(p: Props) {
   );
   return (
     <SceneContext.Provider value={value}>
-      <CanvasTools resetLayout={arrange} legend={p.legend} />
       <div
         ref={canvas}
         className="execution-canvas"
@@ -334,6 +319,8 @@ function CanvasScene(p: Props) {
         >
           <Background color="#343c4c" gap={22} size={1} />
         </ReactFlow>
+        {/* Overlays, so the canvas keeps the whole height. */}
+        <CanvasTools resetLayout={arrange} />
       </div>
     </SceneContext.Provider>
   );

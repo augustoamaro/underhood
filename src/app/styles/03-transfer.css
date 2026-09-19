@@ -194,52 +194,11 @@
   border-color: currentColor;
   box-shadow: 0 0 16px color-mix(in srgb, currentColor 15%, transparent);
 }
-.transfer-stages {
-  display: flex;
-  align-items: center;
-  gap: 25px;
-  margin: 13px auto 0;
-  max-width: 1080px;
-}
-.transfer-stages > span:not(:last-child) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 9px;
-  color: #68758b;
-}
-.transfer-stages i {
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  font: 8px var(--mono);
-  font-style: normal;
-  border: 1px solid #424a5c;
-  border-radius: 50%;
-}
-.transfer-stages .transfer-stage-current {
-  color: #c2d0e6 !important;
-}
-.transfer-stage-current i {
-  border-color: currentColor;
-  background: #344158;
-}
-.transfer-stages .transfer-stage-done {
-  color: #869ab9 !important;
-}
-.transfer-state-label {
-  margin-left: auto;
-  font: 9px var(--mono);
-  color: #7c899f;
-}
 .transfer-resting {
-  min-height: 82px;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 .resting-route {
   display: flex;
@@ -466,24 +425,6 @@
   .payload-cartridge code {
     font-size: 13px;
   }
-  .transfer-stages {
-    gap: 9px;
-    flex-wrap: wrap;
-    margin-top: 12px;
-    justify-content: space-between;
-  }
-  .transfer-stages > span:not(:last-child) {
-    font-size: 8px;
-    gap: 4px;
-  }
-  .transfer-state-label {
-    display: none;
-  }
-  .transfer-stages i {
-    width: 12px;
-    height: 12px;
-    font-size: 7px;
-  }
   .resting-route,
   .resting-route > span {
     gap: 9px;
@@ -533,12 +474,6 @@
 .runtime-workspace .station-role {
   font-size: 8px;
 }
-.runtime-workspace .transfer-state-label {
-  display: none;
-}
-.runtime-workspace .transfer-stages {
-  justify-content: space-between;
-}
 @media (min-width: 901px) and (max-width: 1200px) {
   .runtime-workspace .station-icon {
     display: none;
@@ -557,13 +492,142 @@
   .runtime-workspace .transfer-station {
     padding: 8px 7px;
   }
-  .runtime-workspace .transfer-stages {
-    gap: 6px;
-  }
-  .runtime-workspace .transfer-stages > span:not(:last-child) {
-    font-size: 7px;
-  }
 }
 .hud-top .transfer-dock {
   border-bottom: 0;
+}
+
+/* Compact bar: the journey reads as a single line beside the controls. */
+.hud-top .transfer-dock {
+  flex: 1 1 420px;
+  min-width: 0;
+  min-height: 52px;
+  margin: 0;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 0;
+}
+.hud-top .transfer-dock-heading {
+  display: contents;
+}
+.hud-top .transfer-dock-heading > div:first-child {
+  order: 0;
+  flex: 0 0 auto;
+  margin: 0;
+}
+.hud-top .transfer-dock-heading > div:first-child > span:not(.transfer-count) {
+  display: none;
+}
+.hud-top .transfer-tools {
+  order: 2;
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.hud-top .transfer-itinerary,
+.hud-top .transfer-resting {
+  order: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.hud-top .transfer-itinerary {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr) 34px minmax(90px, 0.8fr)
+    34px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  max-width: 880px;
+  margin-inline: auto;
+}
+.hud-top .transfer-station {
+  height: 34px;
+  min-height: 0;
+  padding: 0 10px;
+  gap: 8px;
+}
+.hud-top .transfer-station > div {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.hud-top .transfer-station strong {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hud-top .station-role {
+  white-space: nowrap;
+}
+.hud-top .station-icon {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  background: none;
+}
+.hud-top .station-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.hud-top .payload-cartridge {
+  height: 34px;
+  min-height: 0;
+  padding: 0 10px;
+}
+.hud-top .payload-cartridge code {
+  font-size: 14px;
+}
+.hud-top .transfer-resting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+.hud-top .transfer-resting p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hud-top .resting-route b {
+  padding: 4px 9px;
+  font-size: 11px;
+}
+.hud-top .resting-route svg {
+  width: 15px;
+}
+@media (max-width: 1200px) {
+  .hud-top .transfer-tools button {
+    font-size: 0;
+    gap: 0;
+  }
+  .hud-top .transfer-resting p {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .hud-top .transfer-dock {
+    min-height: 46px;
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .hud-top .transfer-itinerary {
+    grid-template-columns:
+      minmax(0, 1fr) 16px minmax(64px, 0.7fr)
+      16px minmax(0, 1fr);
+    gap: 3px;
+  }
+  .hud-top .station-icon,
+  .hud-top .station-role > span {
+    display: none;
+  }
+  .hud-top .transfer-station {
+    padding: 0 7px;
+  }
 }

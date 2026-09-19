@@ -192,15 +192,27 @@
   border-radius: 0;
   overflow: visible;
 }
-@media (min-width: 1300px) {
-  .hud-top .transport-controls {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-  }
+
+/* Compact bar: controls and journey share one slim row, wrapping only when
+   they must. */
+.hud-top .transport-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.hud-top .playground-toolbar {
+  flex: 0 0 auto;
+  min-height: 52px;
+  padding: 0 14px;
+  gap: 12px;
+  border-bottom: 0;
+  border-right: 1px solid #2e3540;
+}
+@media (max-width: 900px) {
   .hud-top .playground-toolbar {
-    border-bottom: 0;
-    border-right: 1px solid #2e3540;
-    align-self: stretch;
+    flex: 1 1 100%;
+    min-height: 48px;
+    border-right: 0;
+    border-bottom: 1px solid #2e3540;
   }
 }

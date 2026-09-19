@@ -261,22 +261,6 @@ export default function App() {
                   onCancel={() => setEditing(false)}
                 />
               }
-              legend={
-                <div className="value-legend">
-                  <span>
-                    <i className="legend-swatch violet-swatch" /> Store
-                  </span>
-                  <span>
-                    <i className="legend-swatch blue-swatch" /> Read & evaluate
-                  </span>
-                  <span>
-                    <i className="legend-swatch amber-swatch" /> Update & return
-                  </span>
-                  <span>
-                    <i className="legend-swatch green-swatch" /> Output
-                  </span>
-                </div>
-              }
             />
             <div className="hud hud-bottom">
               <CurrentStep event={event} index={index} />
@@ -285,6 +269,24 @@ export default function App() {
                 index={index}
                 disabled={editing || !!trace.error}
                 onSeek={seek}
+                legend={
+                  <div className="value-legend">
+                    <span>
+                      <i className="legend-swatch violet-swatch" /> Store
+                    </span>
+                    <span>
+                      <i className="legend-swatch blue-swatch" /> Read &
+                      evaluate
+                    </span>
+                    <span>
+                      <i className="legend-swatch amber-swatch" /> Update &
+                      return
+                    </span>
+                    <span>
+                      <i className="legend-swatch green-swatch" /> Output
+                    </span>
+                  </div>
+                }
               />
             </div>
             {!editing && <MovingValue key={`${revision}-${index}`} />}

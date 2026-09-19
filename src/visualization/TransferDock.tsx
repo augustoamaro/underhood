@@ -2,7 +2,6 @@
 import {
   ArrowRight,
   Braces,
-  Check,
   Crosshair,
   Database,
   FileCode2,
@@ -80,8 +79,6 @@ export function TransferDock({
     journey.phase === "receive" ||
     journey.phase === "resolve" ||
     journey.settled;
-  const phaseNumber =
-    journey.phase === "source" ? 0 : journey.phase === "travel" ? 1 : 2;
   const description = describeEvent(event);
   return (
     <section
@@ -120,77 +117,39 @@ export function TransferDock({
         </div>
       </div>
       {transfer ? (
-        <>
-          <div className="transfer-itinerary">
-            <Station
-              area={transfer.fromArea}
-              label={transfer.fromLabel}
-              role="source"
-              active={journey.phase === "source"}
-            />
-            <div
-              className={`dock-rail ${journey.phase !== "source" ? "rail-powered" : ""}`}
-            >
-              <span />
-              <ArrowRight size={17} />
-            </div>
-            <div
-              className={`payload-cartridge ${journey.phase === "travel" ? "cartridge-moving" : ""}`}
-            >
-              <span className="cartridge-label">{transfer.label}</span>
-              <code title={transferValue(transfer)}>
-                {transferValue(transfer)}
-              </code>
-              <span className="cartridge-contact" />
-            </div>
-            <div className={`dock-rail ${isArrived ? "rail-powered" : ""}`}>
-              <span />
-              <ArrowRight size={17} />
-            </div>
-            <Station
-              area={transfer.toArea}
-              label={transfer.toLabel}
-              role="destination"
-              active={isArrived}
-            />
+        <div className="transfer-itinerary">
+          <Station
+            area={transfer.fromArea}
+            label={transfer.fromLabel}
+            role="source"
+            active={journey.phase === "source"}
+          />
+          <div
+            className={`dock-rail ${journey.phase !== "source" ? "rail-powered" : ""}`}
+          >
+            <span />
+            <ArrowRight size={17} />
           </div>
-          <div className="transfer-stages">
-            {[
-              "Locate the value",
-              "Move along the rail",
-              "Receive at destination",
-            ].map((label, i) => (
-              <span
-                key={label}
-                className={
-                  phaseNumber === i
-                    ? "transfer-stage-current"
-                    : phaseNumber > i
-                      ? "transfer-stage-done"
-                      : ""
-                }
-              >
-                <i>
-                  {phaseNumber > i || (i === 2 && journey.settled) ? (
-                    <Check size={10} />
-                  ) : (
-                    i + 1
-                  )}
-                </i>
-                {label}
-              </span>
-            ))}
-            <span className="transfer-state-label">
-              {journey.paused && !journey.settled
-                ? "Motion paused"
-                : journey.settled
-                  ? "Connection preserved"
-                  : journey.phase === "resolve"
-                    ? "Resolving…"
-                    : "Watch the highlighted connection"}
-            </span>
+          <div
+            className={`payload-cartridge ${journey.phase === "travel" ? "cartridge-moving" : ""}`}
+          >
+            <span className="cartridge-label">{transfer.label}</span>
+            <code title={transferValue(transfer)}>
+              {transferValue(transfer)}
+            </code>
+            <span className="cartridge-contact" />
           </div>
-        </>
+          <div className={`dock-rail ${isArrived ? "rail-powered" : ""}`}>
+            <span />
+            <ArrowRight size={17} />
+          </div>
+          <Station
+            area={transfer.toArea}
+            label={transfer.toLabel}
+            role="destination"
+            active={isArrived}
+          />
+        </div>
       ) : (
         <div className="transfer-resting">
           <div className="resting-route">

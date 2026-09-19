@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { GitBranch } from "lucide-react";
 import { describeEvent } from "../trace/describeEvent";
 import type { Trace } from "../trace/events";
@@ -7,11 +8,14 @@ export function ExecutionTimeline({
   index,
   disabled,
   onSeek,
+  legend,
 }: {
   trace: Trace;
   index: number;
   disabled: boolean;
   onSeek: (index: number) => void;
+  /** The timeline's marks use these colours, so the key lives beside it. */
+  legend?: ReactNode;
 }) {
   const description = describeEvent(trace.steps[index]?.event);
   const progress = trace.steps.length
@@ -27,6 +31,7 @@ export function ExecutionTimeline({
             ? "More steps after your response."
             : "Every mark is a moment."}
         </span>
+        {legend}
       </div>
       <div className="timeline-controls">
         <span className={`event-badge tone-${description.tone}`}>
