@@ -132,7 +132,7 @@ describe("the heap: values that live outside their variable", () => {
   it("still keeps the host out, and says what is not here yet", () => {
     for (const source of [
       "window.alert(1)",
-      "const xs = [1];\nxs.push(2);",
+      "const xs = [1];\nxs.flatMap(1);",
       "const o = { ...{} };",
       "const o = { f() {} };",
       "const xs = [1, , 2];",

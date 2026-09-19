@@ -138,7 +138,9 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         detail:
           event.loopKind === "do-while" && event.iteration === 1
             ? "A do…while loop runs its body once before it checks anything."
-            : "The condition passed. Execute the statements inside the loop, in order.",
+            : event.loopKind === "for-of"
+              ? "The next entry is in the loop variable. Execute the statements inside the loop, in order."
+              : "The condition passed. Execute the statements inside the loop, in order.",
         label: "Enter loop body",
         tone: "green",
         route: ["Condition", "Body"],
@@ -202,7 +204,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           }
         : {
             title: "Leave the loop.",
-            detail: `The condition is false. The loop completed ${count}; execution continues after it.`,
+            detail: `${event.loopKind === "for-of" ? "There are no more entries." : "The condition is false."} The loop completed ${count}; execution continues after it.`,
             label: "Exit loop",
             tone: "rose",
             route: ["Condition", "Next statement"],
@@ -236,6 +238,15 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         label: "Write property",
         tone: "amber",
         route: ["Value", "Heap"],
+      };
+    case "property-delete":
+      return {
+        title: `Remove ${event.objectId}[${event.key}].`,
+        detail:
+          "The entry is gone and the array is one shorter. Whoever holds a reference to this box sees it shrink.",
+        label: "Remove entry",
+        tone: "rose",
+        route: ["Heap", "Gone"],
       };
     case "throw":
       return {

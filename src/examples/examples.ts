@@ -52,6 +52,15 @@ export const examples = [
     code: "let a = 1;\nlet b = a;\nb = 2;\n\nconst list = [1, 2];\nconst same = list;\nsame[2] = 3;\n\nconsole.log(a, b);\nconsole.log(list, list === same);",
   },
   {
+    id: "array",
+    name: "Arrays",
+    filename: "shopping-list.js",
+    concept: "A row of numbered cells.",
+    description:
+      "Push, walk through with for…of, and see why taking from the front costs more than taking from the back.",
+    code: 'const cart = ["tea"];\ncart.push("milk", "rice");\n\nlet letters = 0;\nfor (const item of cart) {\n  letters += item === "tea" ? 3 : 4;\n}\n\nconst last = cart.pop();\nconst first = cart.shift();\n\nconsole.log(cart, first, last, letters);',
+  },
+  {
     id: "function",
     name: "Functions",
     filename: "functions.js",

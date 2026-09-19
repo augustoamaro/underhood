@@ -36,7 +36,7 @@ export type Source =
   | { kind: "return"; line: number };
 export type Evaluated = { value: Value; source: Source };
 export type Operand = Evaluated & { label: string };
-export type LoopKind = "while" | "for" | "do-while";
+export type LoopKind = "while" | "for" | "do-while" | "for-of";
 export type LoopStage =
   "initialize" | "condition" | "body" | "update" | "back" | "exit";
 
@@ -163,6 +163,12 @@ type EventPayload =
       previousValue: Value;
       value: Value;
       source: Source;
+    }
+  | {
+      type: "property-delete";
+      objectId: string;
+      key: string;
+      previousValue: Value;
     }
   | { type: "throw"; value: Value; source: Source }
   | {

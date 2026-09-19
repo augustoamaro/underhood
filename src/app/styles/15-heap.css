@@ -45,7 +45,7 @@
   font: 12px var(--mono);
   color: #cfe0fb;
 }
-.heap-entry {
+.heap-entries .heap-entry {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -56,13 +56,40 @@
   font: 12px var(--mono);
   color: #d5d7e3;
 }
-.heap-length .heap-key,
-.heap-length .value-chip {
-  color: var(--muted);
+/* Arrays: a row of cells, the index above each value. */
+.heap-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+}
+.heap-cells .heap-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 40px;
+}
+.heap-cells .heap-key {
   font-size: 11px;
+  color: var(--muted);
+}
+.heap-cells .value-chip {
+  min-width: 40px;
+  justify-content: center;
+  text-align: center;
+}
+.heap-none {
+  font-size: 11px;
+  color: var(--muted);
 }
 .heap-length {
-  border-top: 1px dashed #2b3a52;
+  margin-left: 10px;
+  padding: 1px 6px;
+  border: 1px solid #2b3a52;
+  border-radius: 4px;
+  font: 11px var(--mono);
+  color: #9db0cf;
 }
 /* A reference is an address, not a value. */
 .value-chip.value-array,

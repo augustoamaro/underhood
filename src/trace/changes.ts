@@ -67,6 +67,10 @@ export function describeChanges(
     }
     if (old === object) continue; // shared copy: untouched
     const previous = new Map(old.entries.map((e) => [e.key, e.value]));
+    const kept = new Set(object.entries.map((e) => e.key));
+    for (const key of previous.keys())
+      if (!kept.has(key))
+        changes.push({ kind: "removed", text: `${object.id}[${key}] removed` });
     for (const entry of object.entries)
       if (!previous.has(entry.key))
         changes.push({

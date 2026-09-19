@@ -82,9 +82,11 @@ export function ExecutionFlow({
   const stageList =
     loopKind === "for"
       ? ["Initialize", "Condition", "Body", "Update"]
-      : loopKind === "do-while"
-        ? ["Body", "Condition", "Repeat"]
-        : ["Condition", "Body", "Repeat"];
+      : loopKind === "for-of"
+        ? ["Next entry", "Body", "Repeat"]
+        : loopKind === "do-while"
+          ? ["Body", "Condition", "Repeat"]
+          : ["Condition", "Body", "Repeat"];
   return (
     <section
       className="panel evaluation-panel"
@@ -203,11 +205,19 @@ export function ExecutionFlow({
                 )}
               </motion.div>
             </>
-          ) : event.type === "read" ? (
+          ) : event.type === "read" || event.type === "property-read" ? (
             <>
-              <span className="expression-source">Reading from memory</span>
+              <span className="expression-source">
+                {event.type === "read"
+                  ? "Reading from memory"
+                  : "Reading from the heap"}
+              </span>
               <div className="read-expression">
-                <span className="read-name">{event.name}</span>
+                <span className="read-name">
+                  {event.type === "read"
+                    ? event.name
+                    : `${event.objectId}[${event.key}]`}
+                </span>
                 <ArrowRight size={23} />
                 <span
                   data-anchor="evaluation-read"

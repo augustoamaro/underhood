@@ -36,43 +36,55 @@ export function HeapPanel({ heap }: { heap: HeapObject[] }) {
             >
               <div className="heap-object-title">
                 <code>{object.id}</code>
-                <span>{object.type}</span>
-              </div>
-              {object.entries.map((entry) => {
-                const anchor = `heap-${object.id}:${entry.key}`;
-                const arrived = journey.received(anchor);
-                return (
-                  <div className="heap-entry" key={entry.key}>
-                    <code className="heap-key">{entry.key}</code>
-                    <span className="variable-connector" />
-                    <div
-                      className={`value-chip value-${valueType(entry.value)} ${arrived ? "" : "value-awaiting"}`}
-                      data-anchor={anchor}
-                      data-ref-to={
-                        isReference(entry.value) ? entry.value.id : undefined
-                      }
+                <span>
+                  {object.type}
+                  {object.type === "array" && (
+                    <span
+                      className="heap-length"
+                      data-anchor={`heap-${object.id}:length`}
                     >
-                      {arrived ? (
-                        formatValue(entry.value)
-                      ) : (
-                        <span className="empty-slot">···</span>
+                      length {object.entries.length}
+                    </span>
+                  )}
+                </span>
+              </div>
+              {/* An array is a row of numbered cells, read left to right; an
+                  object is a list of named entries. The shapes differ because
+                  the ideas do. */}
+              <div
+                className={
+                  object.type === "array" ? "heap-cells" : "heap-entries"
+                }
+              >
+                {object.entries.map((entry) => {
+                  const anchor = `heap-${object.id}:${entry.key}`;
+                  const arrived = journey.received(anchor);
+                  return (
+                    <div className="heap-entry" key={entry.key}>
+                      <code className="heap-key">{entry.key}</code>
+                      {object.type === "object" && (
+                        <span className="variable-connector" />
                       )}
+                      <div
+                        className={`value-chip value-${valueType(entry.value)} ${arrived ? "" : "value-awaiting"}`}
+                        data-anchor={anchor}
+                        data-ref-to={
+                          isReference(entry.value) ? entry.value.id : undefined
+                        }
+                      >
+                        {arrived ? (
+                          formatValue(entry.value)
+                        ) : (
+                          <span className="empty-slot">···</span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-              {object.type === "array" && (
-                <div className="heap-entry heap-length">
-                  <code className="heap-key">length</code>
-                  <span className="variable-connector" />
-                  <div
-                    className="value-chip value-number"
-                    data-anchor={`heap-${object.id}:length`}
-                  >
-                    {object.entries.length}
-                  </div>
-                </div>
-              )}
+                  );
+                })}
+                {object.type === "array" && object.entries.length === 0 && (
+                  <span className="heap-none">empty</span>
+                )}
+              </div>
             </div>
           );
         })}

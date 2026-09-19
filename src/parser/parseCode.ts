@@ -45,6 +45,7 @@ const allowed = new Set([
   "WhileStatement",
   "DoWhileStatement",
   "ForStatement",
+  "ForOfStatement",
   "BreakStatement",
   "ContinueStatement",
   "ConditionalExpression",
@@ -119,6 +120,14 @@ export function parseCode(code: string): t.File {
       !["let", "const", "var"].includes(node.kind)
     )
       unsupported(node, node.kind);
+    if (
+      t.isForOfStatement(node) &&
+      (node.await ||
+        !t.isVariableDeclaration(node.left) ||
+        node.left.declarations.length !== 1 ||
+        !t.isIdentifier(node.left.declarations[0].id))
+    )
+      unsupported(node, "for…of takes one new variable: for (const x of xs)");
     if (t.isCatchClause(node) && node.param && !t.isIdentifier(node.param))
       unsupported(node, "destructuring");
     if ((t.isBreakStatement(node) || t.isContinueStatement(node)) && node.label)
@@ -179,12 +188,16 @@ export function parseCode(code: string): t.File {
         !node.computed &&
         t.isIdentifier(node.object, { name: "console" }) &&
         t.isIdentifier(node.property, { name: "log" });
-      // Properties can be read and written. Calling one is another matter:
-      // no native method ever runs, and the modelled ones are not here yet.
-      if (called && !consoleLog)
+      // No native method ever runs: a call names a method the interpreter
+      // models itself, and a computed name could not be checked up front.
+      if (
+        called &&
+        !consoleLog &&
+        (node.computed || !t.isIdentifier(node.property))
+      )
         unsupported(
           node,
-          "methods are not available yet; only console.log can be called this way",
+          "a method is called by its plain name, like xs.push(1)",
         );
     }
     if (
