@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { interpret } from "../interpreter/interpreter";
 import { initialState } from "../trace/events";
+import { entersBreakpoint, nextBreakpoint } from "../trace/breakpoints";
 import { useJourneyClock } from "../animation/useJourney";
 
 /** Playback owns the cursor and recorded inputs; the editor only supplies source. */
@@ -9,6 +10,7 @@ export function useExecutionSession(
   code: string,
   editing: boolean,
   helpOpen: boolean,
+  breakpoints: ReadonlySet<number>,
 ) {
   const [inputs, setInputs] = useState<(string | null)[]>([]);
   const [index, setIndex] = useState(-1);
@@ -104,8 +106,11 @@ export function useExecutionSession(
         if (!trace.pendingInput) setPlaying(false);
       } else {
         setRestoring(false);
-        setIndex((i) => i + 1);
+        setIndex(index + 1);
         setRevision((r) => r + 1);
+        // Arriving at a marked line is where the learner asked to stop.
+        if (entersBreakpoint(trace.steps, index + 1, breakpoints))
+          setPlaying(false);
       }
     }, 450 / speed);
     return () => window.clearTimeout(timer);
@@ -114,9 +119,15 @@ export function useExecutionSession(
     journey.settled,
     index,
     speed,
-    trace.steps.length,
+    trace.steps,
     trace.pendingInput,
+    breakpoints,
   ]);
+  const breakpointAhead = nextBreakpoint(trace.steps, index, breakpoints);
+  function runToBreakpoint() {
+    if (breakpointAhead !== undefined && !editing && !trace.error)
+      seek(breakpointAhead);
+  }
   function replayStep() {
     setPlaying(false);
     setMotionPaused(false);
@@ -207,6 +218,8 @@ export function useExecutionSession(
     reset,
     togglePlay,
     replayStep,
+    runToBreakpoint,
+    canRunToBreakpoint: breakpointAhead !== undefined,
     answerInput,
     seek,
   };

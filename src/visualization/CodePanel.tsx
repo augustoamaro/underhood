@@ -85,6 +85,8 @@ type Props = {
   event?: ExecutionEvent;
   speed: number;
   errorLine?: number;
+  breakpoints: ReadonlySet<number>;
+  onToggleBreakpoint: (line: number) => void;
   onEdit: () => void;
   onDraft: (code: string) => void;
   onApply: () => void;
@@ -213,7 +215,16 @@ export function CodePanel(p: Props) {
                 key={index}
                 data-line={index + 1}
               >
-                <span className="line-number">{index + 1}</span>
+                <button
+                  type="button"
+                  className="line-number"
+                  aria-pressed={p.breakpoints.has(index + 1)}
+                  aria-label={`${p.breakpoints.has(index + 1) ? "Remove" : "Set"} breakpoint on line ${index + 1}`}
+                  title="Pause here"
+                  onClick={() => p.onToggleBreakpoint(index + 1)}
+                >
+                  {index + 1}
+                </button>
                 <code data-anchor={`code-${index + 1}`}>
                   {p.event && p.event.line === index + 1 ? (
                     <FocusedLine

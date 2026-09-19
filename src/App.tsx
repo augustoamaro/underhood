@@ -36,6 +36,9 @@ export default function App() {
   const [editing, setEditing] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [breakpoints, setBreakpoints] = useState<ReadonlySet<number>>(
+    new Set(),
+  );
   const [focusPath, setFocusPath] = useState(true);
   // A prompt the learner chose to answer later, from the Program input card.
   const [postponedPrompt, setPostponedPrompt] = useState<string>();
@@ -63,9 +66,16 @@ export default function App() {
     reset,
     togglePlay,
     replayStep,
+    runToBreakpoint,
+    canRunToBreakpoint,
     answerInput,
     seek,
-  } = useExecutionSession(code, editing, helpOpen || shortcutsOpen);
+  } = useExecutionSession(
+    code,
+    editing,
+    helpOpen || shortcutsOpen,
+    breakpoints,
+  );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -86,11 +96,21 @@ export default function App() {
     setCode(selected.code);
     setDraft(selected.code);
     setEditing(false);
+    setBreakpoints(new Set());
     reset();
+  }
+  function toggleBreakpoint(line: number) {
+    setBreakpoints((current) => {
+      const next = new Set(current);
+      if (!next.delete(line)) next.add(line);
+      return next;
+    });
   }
   function applyCode() {
     setCode(draft);
     setExampleId(examples.find((e) => e.code === draft)?.id ?? "custom");
+    // Line numbers mean something else in new code.
+    if (draft !== code) setBreakpoints(new Set());
     setEditing(false);
     reset();
   }
@@ -184,6 +204,8 @@ export default function App() {
                     onNext={next}
                     onPrevious={previous}
                     onReset={reset}
+                    onRunToBreakpoint={runToBreakpoint}
+                    canRunToBreakpoint={canRunToBreakpoint}
                     onSpeed={setSpeed}
                     disabled={!!trace.error || editing}
                     done={done}
@@ -275,6 +297,8 @@ export default function App() {
                   event={event}
                   speed={speed}
                   errorLine={trace.error?.line}
+                  breakpoints={breakpoints}
+                  onToggleBreakpoint={toggleBreakpoint}
                   onEdit={startEditing}
                   onDraft={setDraft}
                   onApply={applyCode}

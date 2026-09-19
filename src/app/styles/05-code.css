@@ -285,3 +285,30 @@
   box-shadow: 0 0 0 1px #edbd7a66;
   cursor: help;
 }
+
+/* Line numbers are the breakpoint toggles. */
+button.line-number {
+  height: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  position: relative;
+}
+button.line-number:hover {
+  color: var(--text);
+}
+button.line-number[aria-pressed="true"] {
+  color: var(--rose);
+}
+button.line-number[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--rose);
+}

@@ -10,6 +10,7 @@ const groups: { title: string; keys: [string[], string][] }[] = [
       [["→"], "Next step"],
       [["←"], "Previous step"],
       [["R"], "Reset"],
+      [["Click a line number"], "Set or remove a breakpoint"],
     ],
   },
   {
