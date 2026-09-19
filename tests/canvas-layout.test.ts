@@ -15,17 +15,21 @@ describe("canvas layout", () => {
   });
   it("uses a single row when that leaves the cards larger", () => {
     expect(layoutFor(2560, 600)).toBe("row");
-    expect(layoutFor(1366, 480)).toBe("row");
+    expect(layoutFor(1900, 480)).toBe("row");
+    // Not wide enough for one row of six cards: two rows end up larger.
+    expect(layoutFor(1366, 480)).toBe("grid");
   });
   it("falls back to two rows before the canvas has been measured", () => {
     expect(layoutFor(0, 0)).toBe("grid");
   });
   it("makes room for the input card only when the program prompts", () => {
-    const without = layoutBounds(layouts.grid).width;
-    const withInput = layoutBounds(layouts.grid, true).width;
-    expect(withInput).toBeGreaterThan(without);
-    expect(layoutBounds(layouts.grid).boxes).toHaveLength(5);
-    expect(layoutBounds(layouts.grid, true).boxes).toHaveLength(6);
+    // It sits under the steps card, so the scene grows taller, not wider.
+    const without = layoutBounds(layouts.grid);
+    const withInput = layoutBounds(layouts.grid, true);
+    expect(withInput.height).toBeGreaterThan(without.height);
+    expect(withInput.width).toBe(without.width);
+    expect(without.boxes).toHaveLength(6);
+    expect(withInput.boxes).toHaveLength(7);
   });
   it("puts the heap beside memory, moving the rest one column over", () => {
     for (const kind of ["grid", "row"] as const) {

@@ -1,0 +1,71 @@
+/* Steps card: the run so far, in words. */
+.execution-canvas .steps-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.runtime-card[data-card="steps"] {
+  height: 100%;
+}
+.steps-empty {
+  margin: auto;
+  max-width: 24ch;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.steps-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  scrollbar-width: thin;
+}
+.steps-earlier {
+  padding: 4px 14px 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.steps-list button {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 14px 4px 12px;
+  background: none;
+  border: 0;
+  border-left: 2px solid transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.steps-list button:hover {
+  background: #232631;
+}
+.steps-list button[aria-current="step"] {
+  border-left-color: currentColor;
+  background: #a596fa14;
+}
+.steps-number,
+.steps-line {
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+.steps-number {
+  text-align: right;
+}
+.steps-line::before {
+  content: "L";
+  opacity: 0.6;
+}
+.steps-what {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #b9bccb;
+}
+.steps-list button[aria-current="step"] .steps-what {
+  color: var(--text);
+}

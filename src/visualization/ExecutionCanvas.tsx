@@ -20,6 +20,7 @@ import {
 } from "@xyflow/react";
 import {
   Focus,
+  ListChecks,
   LocateFixed,
   Maximize,
   Minus,
@@ -32,6 +33,7 @@ import {
   CARD_WIDTH,
   CODE_WIDTH,
   INPUT_HEIGHT,
+  STEPS_HEIGHT,
   arranged,
   layoutFor,
   layouts,
@@ -54,6 +56,8 @@ type Props = {
   focus: boolean;
   /** Source editor, rendered as a canvas card so it pans and zooms too. */
   codePanel: ReactNode;
+  /** The run so far, in words. */
+  stepsPanel: ReactNode;
   /** Ask where a variable's value came from. */
   onExplain: (variableId: string) => void;
   /** Present only for programs that call prompt(). */
@@ -79,7 +83,7 @@ const initialNodes: CardNode[] = (Object.keys(positions) as CardArea[]).map(
 );
 /** Top padding clears the floating tools and a card's Origin / Destination tag. */
 const FIT = {
-  padding: { top: "64px", right: "32px", bottom: "32px", left: "32px" },
+  padding: { top: "84px", right: "32px", bottom: "32px", left: "32px" },
   maxZoom: 1,
 } as const;
 const notifyLayout = () =>
@@ -121,7 +125,9 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
   const transfer = journey.transfers[journey.active];
   const source = transfer?.fromArea === data.area;
   const destination = transfer?.toArea === data.area;
-  const dimmed = p.focus && !!transfer && !source && !destination;
+  // The steps card is a record, never part of a journey: it stays readable.
+  const dimmed =
+    p.focus && !!transfer && !source && !destination && data.area !== "steps";
   const ref = useScrollBeforeZoom();
   return (
     <div
@@ -141,6 +147,8 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
       )}
       {data.area === "code" ? (
         p.codePanel
+      ) : data.area === "steps" ? (
+        p.stepsPanel
       ) : data.area === "input" ? (
         p.inputPanel
       ) : data.area === "heap" ? (
@@ -173,17 +181,22 @@ function CanvasTools({
   resetLayout,
   follow,
   onFollow,
+  steps,
+  onSteps,
 }: {
   resetLayout: () => void;
   follow: boolean;
   onFollow: () => void;
+  steps: boolean;
+  onSteps: () => void;
 }) {
   const { zoomIn, zoomOut, fitView } = useReactFlow<CardNode>();
   const { zoom } = useViewport();
   const journey = useJourney();
   const transfer = journey.transfers[journey.active];
   const active = [transfer?.fromArea, transfer?.toArea].filter(
-    (area): area is CardArea => !!area && area in positions,
+    // Every area a value can travel to is a card; the steps card is not one.
+    (area): area is Exclude<CardArea, "steps"> => !!area && area in positions,
   );
   const duration = journey.reduced ? 0 : 180;
   return (
@@ -228,6 +241,14 @@ function CanvasTools({
           <Focus size={15} />
         </button>
         <button
+          aria-label="Steps card"
+          aria-pressed={steps}
+          title="List the steps so far, in words"
+          onClick={onSteps}
+        >
+          <ListChecks size={15} />
+        </button>
+        <button
           aria-label="Follow the value"
           aria-pressed={follow}
           title="Keep the camera on the value as it travels"
@@ -255,18 +276,32 @@ function CanvasScene(p: Props) {
   const hasInput = useRef(false);
   const showInput = !!p.inputPanel;
   const showHeap = !!p.heapPanel;
+  // One more column makes every card smaller, so the steps card is on by
+  // default only where there is room to spare.
+  const [stepsChoice, setStepsChoice] = useState<boolean>();
+  const [roomy, setRoomy] = useState(false);
+  const showSteps = stepsChoice ?? roomy;
+  const hasSteps = useRef(false);
   const hasHeap = useRef(false);
   const value = useMemo(() => p, [p]);
   function arrange() {
     const box = canvas.current?.getBoundingClientRect();
     const kind = box
-      ? layoutFor(box.width, box.height, hasInput.current, hasHeap.current)
+      ? layoutFor(
+          box.width,
+          box.height,
+          hasInput.current,
+          hasHeap.current,
+          hasSteps.current,
+        )
       : "grid";
     setLayout(kind);
     setNodes((nodes) =>
       nodes.map((n) => ({
         ...n,
-        position: arranged(kind, hasHeap.current).positions[n.data.area],
+        position: arranged(kind, hasHeap.current, hasSteps.current).positions[
+          n.data.area
+        ],
       })),
     );
     requestAnimationFrame(() => {
@@ -280,8 +315,9 @@ function CanvasScene(p: Props) {
   useEffect(() => {
     hasInput.current = showInput;
     hasHeap.current = showHeap;
+    hasSteps.current = showSteps;
     arrangeLatest.current();
-  }, [showInput, showHeap]);
+  }, [showInput, showHeap, showSteps]);
   // Following: on a phone only one card is legible at a time, so the camera
   // frames the origin and then travels with the value to its destination. It
   // is on by default only where the whole scene cannot be read at once.
@@ -291,9 +327,10 @@ function CanvasScene(p: Props) {
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setNarrow(entry.contentRect.width < 720),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      setNarrow(entry.contentRect.width < 720);
+      setRoomy(entry.contentRect.width >= 1900);
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -316,7 +353,10 @@ function CanvasScene(p: Props) {
       nodes: ids.map((id) => ({ id })),
       padding: narrow ? 0.06 : 0.2,
       maxZoom: 1,
-      duration: journey.reduced ? 0 : leaving ? 250 : 700 / p.speed,
+      // Slow enough to follow with the eyes: the camera eases out to the
+      // origin, then glides with the value for the length of its trip.
+      duration: journey.reduced ? 0 : (leaving ? 520 : 1100) / p.speed,
+      interpolate: "smooth",
     });
     // The camera moves with the phase of the journey, not with every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -360,9 +400,15 @@ function CanvasScene(p: Props) {
               hidden: !showInput,
               style: { width: CARD_WIDTH, height: INPUT_HEIGHT },
             }
-          : n.id === "heap"
-            ? { ...n, hidden: !showHeap }
-            : n,
+          : n.id === "steps"
+            ? {
+                ...n,
+                hidden: !showSteps,
+                style: { width: CARD_WIDTH, height: STEPS_HEIGHT },
+              }
+            : n.id === "heap"
+              ? { ...n, hidden: !showHeap }
+              : n,
     );
     // Cards grow with their content; whatever sits below makes room. While a
     // card is being dragged the layout stays still under the pointer.
@@ -382,7 +428,7 @@ function CanvasScene(p: Props) {
         ? n
         : { ...n, position: { x: n.position.x, y: y[n.id] } },
     );
-  }, [nodes, p.editing, showInput, showHeap, layout]);
+  }, [nodes, p.editing, showInput, showHeap, showSteps, layout]);
   // Rails follow cards that were moved out of the way.
   const settled = shown.map((n) => n.position.y).join();
   useEffect(() => {
@@ -431,6 +477,8 @@ function CanvasScene(p: Props) {
           resetLayout={arrange}
           follow={follow}
           onFollow={() => setFollowChoice(!follow)}
+          steps={showSteps}
+          onSteps={() => setStepsChoice(!showSteps)}
         />
       </div>
     </SceneContext.Provider>

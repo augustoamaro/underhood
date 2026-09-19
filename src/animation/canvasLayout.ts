@@ -1,5 +1,12 @@
 export type CardArea =
-  "input" | "code" | "memory" | "evaluation" | "stack" | "console" | "heap";
+  | "steps"
+  | "input"
+  | "code"
+  | "memory"
+  | "evaluation"
+  | "stack"
+  | "console"
+  | "heap";
 export type LayoutKind = "grid" | "row";
 export type Layout = {
   positions: Record<CardArea, { x: number; y: number }>;
@@ -9,7 +16,9 @@ export type Layout = {
 export const layouts: Record<LayoutKind, Layout> = {
   grid: {
     positions: {
-      input: { x: -385, y: 35 },
+      // Left of the code: the run in words, and below it what the program asks.
+      steps: { x: -415, y: 35 },
+      input: { x: -415, y: 479 },
       code: { x: 30, y: 35 },
       memory: { x: 510, y: 35 },
       evaluation: { x: 955, y: 35 },
@@ -21,7 +30,9 @@ export const layouts: Record<LayoutKind, Layout> = {
   },
   row: {
     positions: {
-      input: { x: -385, y: 35 },
+      // Left of the code: the run in words, and below it what the program asks.
+      steps: { x: -415, y: 35 },
+      input: { x: -415, y: 479 },
       code: { x: 30, y: 35 },
       memory: { x: 510, y: 35 },
       evaluation: { x: 955, y: 35 },
@@ -35,7 +46,9 @@ export const layouts: Record<LayoutKind, Layout> = {
 export const CARD_WIDTH = 385;
 export const CODE_WIDTH = 430;
 export const INPUT_HEIGHT = 320;
+export const STEPS_HEIGHT = 400;
 const cardHeights: Record<Exclude<CardArea, "code">, number> = {
+  steps: STEPS_HEIGHT,
   input: INPUT_HEIGHT,
   heap: 400,
   memory: 335,
@@ -49,8 +62,21 @@ const COLUMN = 445;
  * beside memory and everything that was there moves one column over. An arrow
  * that had to cross another card would be read as touching it.
  */
-export function arranged(kind: LayoutKind, hasHeap: boolean): Layout {
-  const base = layouts[kind];
+export function arranged(
+  kind: LayoutKind,
+  hasHeap: boolean,
+  hasSteps = true,
+): Layout {
+  // Without the steps card, what the program asks takes its place.
+  const base: Layout = hasSteps
+    ? layouts[kind]
+    : {
+        ...layouts[kind],
+        positions: {
+          ...layouts[kind].positions,
+          input: layouts[kind].positions.steps,
+        },
+      };
   if (!hasHeap) return base;
   const heapX = base.positions.evaluation.x;
   const positions = Object.fromEntries(
@@ -73,9 +99,13 @@ export function layoutBounds(
   layout: Layout,
   hasInput = false,
   hasHeap = false,
+  hasSteps = true,
 ) {
   const areas = (Object.keys(layout.positions) as CardArea[]).filter(
-    (area) => (hasInput || area !== "input") && (hasHeap || area !== "heap"),
+    (area) =>
+      (hasInput || area !== "input") &&
+      (hasHeap || area !== "heap") &&
+      (hasSteps || area !== "steps"),
   );
   const boxes = areas.map((area) => ({
     ...layout.positions[area],
@@ -96,10 +126,16 @@ export function layoutFor(
   height: number,
   hasInput = false,
   hasHeap = false,
+  hasSteps = true,
 ): LayoutKind {
   if (width <= 0 || height <= 0) return "grid";
   const fit = (kind: LayoutKind) => {
-    const bounds = layoutBounds(arranged(kind, hasHeap), hasInput, hasHeap);
+    const bounds = layoutBounds(
+      arranged(kind, hasHeap, hasSteps),
+      hasInput,
+      hasHeap,
+      hasSteps,
+    );
     return Math.min(width / bounds.width, height / bounds.height);
   };
   return fit("row") > fit("grid") ? "row" : "grid";

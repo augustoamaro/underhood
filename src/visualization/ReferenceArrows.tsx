@@ -10,6 +10,14 @@ type Arrow = { key: string; to: string; path: string; faded: boolean };
  */
 export function ReferenceArrows({ revision }: { revision: string }) {
   const [arrows, setArrows] = useState<Arrow[]>([]);
+  // The arrows belong to the canvas: drawn in its box and clipped to it, so
+  // one whose box has scrolled away can never run over the header or the HUD.
+  const [frameBox, setFrameBox] = useState({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+  });
   const [hot, setHot] = useState<string>();
   useLayoutEffect(() => {
     const surface = document.querySelector<HTMLElement>("[data-flow-surface]");
@@ -19,8 +27,16 @@ export function ReferenceArrows({ revision }: { revision: string }) {
     if (!surface || !canvas) return;
     let frame = 0;
     const measure = () => {
-      const origin = surface.getBoundingClientRect();
+      const surfaceBox = surface.getBoundingClientRect();
       const view = canvas.getBoundingClientRect();
+      // Path coordinates are relative to the canvas, like the svg itself.
+      const origin = view;
+      setFrameBox({
+        left: view.left - surfaceBox.left,
+        top: view.top - surfaceBox.top,
+        width: view.width,
+        height: view.height,
+      });
       const inside = (r: DOMRect) =>
         r.right > view.left &&
         r.left < view.right &&
@@ -95,7 +111,7 @@ export function ReferenceArrows({ revision }: { revision: string }) {
   }, [revision]);
   if (!arrows.length) return null;
   return (
-    <svg className="reference-arrows" aria-hidden="true">
+    <svg className="reference-arrows" aria-hidden="true" style={frameBox}>
       <defs>
         <marker
           id="reference-head"
