@@ -395,6 +395,15 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           "Call stack",
         ],
       };
+    case "await":
+      return {
+        title: `${event.name}() waits here, for ${f(event.value)}.`,
+        detail:
+          "The function steps aside and the stack is free again: whatever the program was doing carries on. When what it waits for is settled, a microtask brings this function back, right here.",
+        label: "Wait",
+        tone: "blue",
+        route: ["Call stack", "Microtasks"],
+      };
     case "complete":
       return {
         title: "That’s the whole story.",

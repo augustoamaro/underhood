@@ -51,6 +51,21 @@ type Call = t.CallExpression | t.OptionalCallExpression;
 type Member = t.MemberExpression | t.OptionalMemberExpression;
 /** Where an optional chain stopped: the null or undefined a `?.` met. */
 type Stop = { stopped: Evaluated; link: t.Node };
+/** What a function paused at `await` hands to whoever is driving it. */
+type Pause = { awaited: Value; name: string; node: t.Node };
+/**
+ * A step of the interpreter. It runs on a stack of its own, so a function can
+ * stop at `await` and be carried on later, which is what the event loop needs.
+ */
+type Run<T> = Generator<Pause, T, Evaluated>;
+/** An async call that has been paused: its run, and the state it left. */
+type Coroutine = {
+  run: Run<Evaluated>;
+  name: string;
+  frames: RuntimeState["stack"];
+  environment: Environment;
+  base: number;
+};
 type ClassInfo = {
   id: string;
   name: string;
@@ -89,14 +104,19 @@ const sameValue = (a: Value, b: Value) =>
  * matters when every question is a call the learner watches. `after(a, b)`
  * says whether a belongs after b.
  */
-function mergeSort<T>(list: T[], after: (a: T, b: T) => boolean): T[] {
+function* mergeSort<T>(
+  list: T[],
+  after: (a: T, b: T) => Run<boolean>,
+): Run<T[]> {
   if (list.length < 2) return list;
   const middle = list.length >> 1;
-  const left = mergeSort(list.slice(0, middle), after);
-  const right = mergeSort(list.slice(middle), after);
+  const left = yield* mergeSort(list.slice(0, middle), after);
+  const right = yield* mergeSort(list.slice(middle), after);
   const out: T[] = [];
   while (left.length && right.length)
-    out.push(after(left[0], right[0]) ? right.shift()! : left.shift()!);
+    out.push(
+      (yield* after(left[0], right[0])) ? right.shift()! : left.shift()!,
+    );
   return [...out, ...left, ...right];
 }
 
@@ -231,7 +251,8 @@ export class Interpreter {
       parsed = true;
       this.hoistVars(ast.program.body);
       this.prepare(ast.program.body);
-      for (const statement of ast.program.body) this.statement(statement);
+      for (const statement of ast.program.body)
+        this.drain(this.statement(statement));
       this.runEventLoop();
       this.unhandledRejection();
       this.emit({ type: "complete", line: this.steps.at(-1)?.event.line ?? 1 });
@@ -458,11 +479,11 @@ export class Interpreter {
     statements.forEach(visit);
   }
   /** A class declaration becomes a value; its body goes into the class table. */
-  private makeClass(node: t.ClassDeclaration): ClassValue {
+  private *makeClass(node: t.ClassDeclaration): Run<ClassValue> {
     // The parser refuses a class with no name.
     const name = node.id!.name;
     const parent = node.superClass
-      ? this.evaluate(node.superClass).value
+      ? (yield* this.evaluate(node.superClass)).value
       : undefined;
     if (node.superClass && !isClassValue(parent))
       throw new InterpreterError(
@@ -500,6 +521,118 @@ export class Interpreter {
       name,
       params: info.constructorFn?.params ?? [],
     };
+  }
+  /**
+   * Runs one of the interpreter's own steps to the end. Only an async
+   * function's body may pause, and its own driver holds it; a pause that
+   * reaches here is an `await` where JavaScript does not allow one.
+   */
+  private drain<T>(run: Run<T>): T {
+    const step = run.next();
+    if (!step.done)
+      throw new InterpreterError(
+        "await only works inside an async function.",
+        this.line(step.value.node),
+      );
+    return step.value;
+  }
+  /**
+   * Carries an async function on: one step of its run, up to the next
+   * `await` or to its end. While it waits, its frames leave the stack — the
+   * program is free to do anything else — and they come back when it does.
+   */
+  private carryOn(
+    coroutine: Coroutine,
+    promise: Reference,
+    sent: Evaluated | undefined,
+    thrown: Value | undefined,
+    node: t.Node,
+  ) {
+    const outerEnvironment = this.environment;
+    const outerFrames = this.stack.length;
+    // Back where it was: its own frames on top, its own scope.
+    this.stack.push(...coroutine.frames);
+    this.environment = coroutine.environment;
+    let step;
+    try {
+      step = thrown
+        ? coroutine.run.throw(
+            new ThrowSignal(thrown, this.line(node), this.stack.length),
+          )
+        : coroutine.run.next(sent as Evaluated);
+    } catch (signal) {
+      this.stack.length = outerFrames;
+      this.environment = outerEnvironment;
+      if (signal instanceof ThrowSignal) {
+        this.settle(promise, "rejected", signal.value, node);
+        return;
+      }
+      if (
+        signal instanceof InterpreterError &&
+        !(signal instanceof ToolLimitError)
+      ) {
+        this.settle(promise, "rejected", signal.message, node);
+        return;
+      }
+      throw signal;
+    }
+    if (step.done) {
+      this.stack.length = outerFrames;
+      this.environment = outerEnvironment;
+      this.settle(promise, "fulfilled", step.value.value, node);
+      return;
+    }
+    // Paused at an await: put its frames aside and free the stack.
+    coroutine.frames = this.stack.slice(outerFrames);
+    coroutine.environment = this.environment;
+    this.stack.length = outerFrames;
+    this.environment = outerEnvironment;
+    const { awaited, name } = step.value;
+    this.emit(
+      { type: "await", line: this.line(step.value.node), name, value: awaited },
+      step.value.node,
+    );
+    const record = isReference(awaited)
+      ? this.promises.get(awaited.id)
+      : undefined;
+    const back = (value: Value, failed: boolean) =>
+      this.carryOn(
+        coroutine,
+        promise,
+        failed
+          ? undefined
+          : { value, source: { kind: "code", line: this.line(node) } },
+        failed ? value : undefined,
+        node,
+      );
+    if (!record) {
+      // `await 1` still waits one turn of the queue, as JavaScript does.
+      this.queueMicrotask(`${name}()`, step.value.node, () =>
+        back(awaited, false),
+      );
+      return;
+    }
+    record.handled = true;
+    const reaction = {
+      onFulfilled: this.makeNative("continua", ["valor"], (args) => {
+        back(args[0]?.value, false);
+        return {
+          value: undefined,
+          source: { kind: "code", line: this.line(node) },
+        };
+      }),
+      onRejected: this.makeNative("falha", ["motivo"], (args) => {
+        back(args[0]?.value, true);
+        return {
+          value: undefined,
+          source: { kind: "code", line: this.line(node) },
+        };
+      }),
+      result: this.makePromise(node),
+      node: step.value.node,
+    };
+    if (record.state === "pending") record.reactions.push(reaction);
+    else this.scheduleReaction(record, reaction, step.value.node);
   }
   // ---- the event loop -------------------------------------------------
   private touchedClock() {
@@ -641,15 +774,13 @@ export class Interpreter {
         return;
       }
       try {
-        const answer = this.callFunction(
-          reaction.node as unknown as Call,
-          handler,
-          [
+        const answer = this.drain(
+          this.callFunction(reaction.node as unknown as Call, handler, [
             {
               value: record.value,
               source: { kind: "code" as const, line: this.line(reaction.node) },
             },
-          ],
+          ]),
         );
         this.settle(reaction.result, "fulfilled", answer.value, reaction.node);
       } catch (signal) {
@@ -702,17 +833,44 @@ export class Interpreter {
           this.functionTable.get(timer.fn.id)?.node ?? ({} as t.Node),
         ),
       });
-      this.callFunction(
-        (this.functionTable.get(timer.fn.id)?.node ?? {}) as unknown as Call,
-        timer.fn,
-        timer.args,
+      this.drain(
+        this.callFunction(
+          (this.functionTable.get(timer.fn.id)?.node ?? {}) as unknown as Call,
+          timer.fn,
+          timer.args,
+        ),
       );
     }
   }
+  /**
+   * One question a sort asks: with a function, an ordinary call the learner
+   * watches; without one, the entries are compared as text (10 before 9).
+   */
+  private *comparing(
+    call: Call,
+    compare: Value | undefined,
+    a: Evaluated,
+    b: Evaluated,
+  ): Run<boolean> {
+    if (!isFunctionValue(compare))
+      return this.toText(a.value) > this.toText(b.value);
+    const answer = yield* this.callFunction(call, compare, [a, b]);
+    return Number(this.primitive(answer.value)) > 0;
+  }
+  /** A method's callback: an ordinary call, one per entry. */
+  private *invokeCallback(
+    call: Call,
+    fn: FunctionValue,
+    args: (i: number) => Evaluated[],
+    i: number,
+    before: Evaluated[] = [],
+  ): Run<Evaluated> {
+    return yield* this.callFunction(call, fn, [...before, ...args(i)]);
+  }
   /** setTimeout leaves work for later; clearTimeout takes it back. */
-  private timerCall(call: t.CallExpression, name: string): Evaluated {
+  private *timerCall(call: t.CallExpression, name: string): Run<Evaluated> {
     const line = this.line(call);
-    const args = this.evaluateArguments(call.arguments);
+    const args = yield* this.evaluateArguments(call.arguments);
     if (name === "clearTimeout") {
       const id = this.toText(args[0]?.value);
       this.timers = this.timers.filter((timer) => timer.id !== id);
@@ -823,11 +981,11 @@ export class Interpreter {
     return this.methodOf(box, key);
   }
   /** `new C(…)`: a box of its own, then the constructors, outermost first. */
-  private construct(
+  private *construct(
     node: t.NewExpression,
     value: ClassValue,
     args: Operand[],
-  ): Evaluated {
+  ): Run<Evaluated> {
     const info = this.classTable.get(value.id)!;
     if (info.builtin === "promise") {
       const promise = this.makePromise(node);
@@ -839,7 +997,7 @@ export class Interpreter {
         );
       // The function runs at once, as in JavaScript; what it is handed are
       // two functions that settle this box whenever they are called.
-      this.callFunction(node as unknown as Call, executor, [
+      yield* this.callFunction(node as unknown as Call, executor, [
         {
           value: this.makeNative("resolve", ["valor"], (given) => {
             this.settle(promise, "fulfilled", given[0]?.value, node);
@@ -864,18 +1022,18 @@ export class Interpreter {
       return { value: promise, source: { kind: "heap", id: promise.id } };
     }
     const made = this.allocate("object", [], node, info);
-    this.runConstructor(info, made.value as Reference, args, node);
+    yield* this.runConstructor(info, made.value as Reference, args, node);
     return {
       value: made.value,
       source: { kind: "heap", id: (made.value as Reference).id },
     };
   }
-  private runConstructor(
+  private *runConstructor(
     info: ClassInfo,
     instance: Reference,
     args: Operand[],
     node: t.Node,
-  ) {
+  ): Run<void> {
     if (info.builtin === "error") {
       const box = this.heap.get(instance.id)!;
       const message = args[0]?.value;
@@ -893,16 +1051,16 @@ export class Interpreter {
     if (!info.constructorFn) {
       // No constructor of its own: the parent's runs with the same arguments.
       const parent = this.classTable.get(info.parentId ?? "");
-      if (parent) this.runConstructor(parent, instance, args, node);
-      this.runFields(info, instance);
+      if (parent) yield* this.runConstructor(parent, instance, args, node);
+      yield* this.runFields(info, instance);
       return;
     }
     this.constructing.push({ info, instance });
     try {
       // With no parent there is no super() to wait for: the fields are stored
       // before the constructor's own statements.
-      if (!info.parentId) this.runFields(info, instance);
-      this.callFunction(
+      if (!info.parentId) yield* this.runFields(info, instance);
+      yield* this.callFunction(
         node as unknown as Call,
         info.constructorFn,
         args,
@@ -913,7 +1071,7 @@ export class Interpreter {
     }
   }
   /** `total = 0` in a class body: stored on the box, with `this` in reach. */
-  private runFields(info: ClassInfo, instance: Reference) {
+  private *runFields(info: ClassInfo, instance: Reference): Run<void> {
     if (!info.fields.length) return;
     const previous = this.environment;
     const scope = new Environment(
@@ -931,7 +1089,7 @@ export class Interpreter {
           box,
           (field.key as t.Identifier).name,
           field.value
-            ? this.evaluate(field.value as t.Expression)
+            ? yield* this.evaluate(field.value as t.Expression)
             : {
                 value: undefined,
                 source: { kind: "code", line: this.line(field) },
@@ -1016,13 +1174,14 @@ export class Interpreter {
     return { value, source: { kind: "heap", id } };
   }
   /** The object and key a member expression names, e.g. `o.inner["n"]`. */
-  private place(
+  private *place(
     node: Member,
     doing: "reading" | "setting" | "deleting",
-    target = this.evaluate(node.object),
-  ) {
+    given?: Evaluated,
+  ): Run<{ object: HeapBox; key: string }> {
+    const target = given ?? (yield* this.evaluate(node.object));
     const key = node.computed
-      ? this.toText(this.evaluate(node.property).value)
+      ? this.toText((yield* this.evaluate(node.property)).value)
       : (node.property as t.Identifier).name;
     const line = this.line(node);
     if (target.value == null && t.isThisExpression(node.object))
@@ -1048,10 +1207,10 @@ export class Interpreter {
    * `s.length`, `s[0]`, `Math.PI`: nothing in the heap is read, so these are
    * computations, shown in the Expression lab with the text in place of `s`.
    */
-  private primitiveProperty(
+  private *primitiveProperty(
     node: Member,
     receiver?: Evaluated,
-  ): Evaluated | { receiver: Evaluated } {
+  ): Run<Evaluated | { receiver: Evaluated }> {
     const line = this.line(node);
     const computed = (value: Value, resolved: string, operands: Operand[]) => {
       this.emit(
@@ -1084,10 +1243,10 @@ export class Interpreter {
         return unsupported(node, `${label} is not available yet`);
       return computed(constant, label, []);
     }
-    const target = receiver ?? this.evaluate(node.object);
+    const target = receiver ?? (yield* this.evaluate(node.object));
     if (typeof target.value !== "string") return { receiver: target };
     const key = node.computed
-      ? this.evaluate(node.property)
+      ? yield* this.evaluate(node.property)
       : { value: (node.property as t.Identifier).name, source: undefined };
     const name = this.toText(key.value);
     const index = Number(name);
@@ -1116,11 +1275,15 @@ export class Interpreter {
       ],
     );
   }
-  private getProperty(node: Member, receiver?: Evaluated): Evaluated {
-    const primitive = this.primitiveProperty(node, receiver);
+  private *getProperty(node: Member, receiver?: Evaluated): Run<Evaluated> {
+    const primitive = yield* this.primitiveProperty(node, receiver);
     if (!("receiver" in primitive)) return primitive;
     // The receiver is already evaluated; it must not run twice.
-    const { object, key } = this.place(node, "reading", primitive.receiver);
+    const { object, key } = yield* this.place(
+      node,
+      "reading",
+      primitive.receiver,
+    );
     const value = this.lookup(object, key);
     this.emit(
       {
@@ -1217,14 +1380,14 @@ export class Interpreter {
    * the heap, and leaves behind the same reads and writes a learner would
    * have to do by hand. That is why shift() costs a write per entry.
    */
-  private callMethod(
+  private *callMethod(
     call: Call,
     callee: Member,
     // Already evaluated by an optional chain, which must not run it twice.
     receiver?: Evaluated,
-  ): Evaluated {
+  ): Run<Evaluated> {
     const line = this.line(call);
-    if (callee.computed) return this.callEntry(call, callee, receiver);
+    if (callee.computed) return yield* this.callEntry(call, callee, receiver);
     const name = (callee.property as t.Identifier).name;
     const namespace =
       !receiver &&
@@ -1260,16 +1423,16 @@ export class Interpreter {
           : models(space.functions, name);
       if (!model)
         return unsupported(call, `${namespace}.${name}() is not available yet`);
-      const args = this.evaluateArguments(call.arguments);
+      const args = yield* this.evaluateArguments(call.arguments);
       return computed(
         model(args.map((a) => this.primitive(a.value))),
         args,
         `${namespace}.${name}(${listed(args)})`,
       );
     }
-    if (namespace === "JSON") return this.json(call, name, computed);
+    if (namespace === "JSON") return yield* this.json(call, name, computed);
     if (namespace === "Promise") {
-      const args = this.evaluateArguments(call.arguments);
+      const args = yield* this.evaluateArguments(call.arguments);
       const settled = (state: "fulfilled" | "rejected", value: Value) => {
         const promise = this.makePromise(call);
         this.settle(promise, state, value, call);
@@ -1347,7 +1510,7 @@ export class Interpreter {
       return unsupported(call, `Promise.${name}() is not available yet`);
     }
     if (namespace === "Object" || namespace === "Array") {
-      const args = this.evaluateArguments(call.arguments);
+      const args = yield* this.evaluateArguments(call.arguments);
       const subject = args[0]?.value;
       const object = isReference(subject)
         ? this.heap.get(subject.id)
@@ -1359,7 +1522,7 @@ export class Interpreter {
           `Array.isArray(${formatValue(subject, this.heapSnapshot())})`,
         );
       if (namespace === "Array" && name === "from")
-        return this.arrayFrom(call, args);
+        return yield* this.arrayFrom(call, args);
       if (
         namespace === "Object" &&
         (name === "keys" || name === "values" || name === "entries")
@@ -1445,7 +1608,7 @@ export class Interpreter {
       }
       return unsupported(call, `${namespace}.${name}() is not available yet`);
     }
-    const target = receiver ?? this.evaluate(callee.object);
+    const target = receiver ?? (yield* this.evaluate(callee.object));
     const object = isReference(target.value)
       ? this.heap.get(target.value.id)
       : undefined;
@@ -1453,7 +1616,7 @@ export class Interpreter {
       ? this.promises.get(target.value.id)
       : undefined;
     if (record && ["then", "catch", "finally"].includes(name)) {
-      const args = this.evaluateArguments(call.arguments);
+      const args = yield* this.evaluateArguments(call.arguments);
       const fn = (at: number) => {
         const value = args[at]?.value;
         return isFunctionValue(value) ? value : undefined;
@@ -1472,7 +1635,7 @@ export class Interpreter {
     }
     const own = object && this.lookup(object, name);
     if (isFunctionValue(own))
-      return this.callFunction(call, own, undefined, target.value);
+      return yield* this.callFunction(call, own, undefined, target.value);
     if (typeof target.value === "string" || typeof target.value === "number") {
       const self = target.value;
       const model =
@@ -1484,7 +1647,7 @@ export class Interpreter {
           call,
           `.${name}() is not available yet for ${typeof self === "string" ? "text" : "numbers"}`,
         );
-      const args = this.evaluateArguments(call.arguments);
+      const args = yield* this.evaluateArguments(call.arguments);
       let result;
       try {
         result = (
@@ -1534,7 +1697,7 @@ export class Interpreter {
         `Only arrays, text and numbers have methods in the visualizer, so far; ${this.text(callee.object)} is ${formatValue(target.value, this.heapSnapshot())}.`,
         line,
       );
-    const args = this.evaluateArguments(call.arguments);
+    const args = yield* this.evaluateArguments(call.arguments);
     const size = () => object.entries.size;
     const at = (i: number) => object.entries.get(String(i));
     const entry = (i: number): Evaluated => ({
@@ -1712,17 +1875,12 @@ export class Interpreter {
         const items = values().map((_, i) => read(i, false));
         // Without a comparison, entries are compared as text: 10 before 9.
         // undefined is never compared; it always goes last.
-        const after = (a: Evaluated, b: Evaluated) =>
-          compare
-            ? Number(
-                this.primitive(this.callFunction(call, compare, [a, b]).value),
-              ) > 0
-            : this.toText(a.value) > this.toText(b.value);
+        const after = this.comparing.bind(this, call, compare);
         const sorted = [
-          ...mergeSort(
+          ...(yield* mergeSort(
             items.filter((e) => e.value !== undefined),
             after,
-          ),
+          )),
           ...items.filter((e) => e.value === undefined),
         ];
         sorted.forEach((e, i) => {
@@ -1858,13 +2016,11 @@ export class Interpreter {
             line,
           );
         // The callback is an ordinary call: a frame on the stack, per entry.
-        const invoke = (i: number, before: Evaluated[] = []) =>
-          this.callFunction(call, callback, [
-            ...before,
-            read(i, false),
-            { value: i, source: { kind: "code", line } },
-            target,
-          ]);
+        const invoke = this.invokeCallback.bind(this, call, callback, (i) => [
+          read(i, false),
+          { value: i, source: { kind: "code" as const, line } },
+          target,
+        ]);
         if (name === "reduce") {
           let start = 0;
           let total: Evaluated | undefined = args[1];
@@ -1877,7 +2033,8 @@ export class Interpreter {
             total = read(0, false);
             start = 1;
           }
-          for (let i = start; i < size(); i++) total = invoke(i, [total]);
+          for (let i = start; i < size(); i++)
+            total = yield* invoke(i, [total]);
           return total;
         }
         // map and filter build their result in a new box, entry by entry.
@@ -1888,7 +2045,7 @@ export class Interpreter {
         const result = built && this.heap.get((built.value as Reference).id)!;
         for (let i = 0; i < size(); i++) {
           const item = entry(i);
-          const answer = invoke(i);
+          const answer = yield* invoke(i);
           if (name === "map")
             this.setProperty(result!, String(i), answer, call);
           else if (name === "filter" && answer.value)
@@ -1916,10 +2073,14 @@ export class Interpreter {
    * `fs[0]()`, `actions[name]()`: a computed call reaches only a function the
    * program stored in the box itself, and is called with the box as `this`.
    */
-  private callEntry(call: Call, callee: Member, receiver?: Evaluated) {
+  private *callEntry(
+    call: Call,
+    callee: Member,
+    receiver?: Evaluated,
+  ): Run<Evaluated> {
     const line = this.line(call);
-    const target = receiver ?? this.evaluate(callee.object);
-    const key = this.toText(this.evaluate(callee.property).value);
+    const target = receiver ?? (yield* this.evaluate(callee.object));
+    const key = this.toText((yield* this.evaluate(callee.property)).value);
     if (target.value == null)
       throw new InterpreterError(
         `Cannot read properties of ${formatValue(target.value)} (reading '${key}').`,
@@ -1930,7 +2091,7 @@ export class Interpreter {
       : undefined;
     const own = object && this.lookup(object, key);
     if (isFunctionValue(own))
-      return this.callFunction(call, own, undefined, target.value);
+      return yield* this.callFunction(call, own, undefined, target.value);
     // A name the value inherits (`xs["push"]`, `o["toString"]`) is a method
     // JavaScript has; the visualizer reaches its own only by their plain
     // names. Anything else really is not a function, and the program can
@@ -1990,7 +2151,7 @@ export class Interpreter {
     return !!prototype && key in prototype;
   }
   /** Array.from(text | array | { length }, map?): a new array, entry by entry. */
-  private arrayFrom(call: Call, args: Evaluated[]): Evaluated {
+  private *arrayFrom(call: Call, args: Evaluated[]): Run<Evaluated> {
     const line = this.line(call);
     const [subject, mapper] = args;
     const object = isReference(subject?.value)
@@ -2045,17 +2206,16 @@ export class Interpreter {
     const built = this.allocate("array", [], call);
     const box = this.heap.get((built.value as Reference).id)!;
     const fn = mapper.value as FunctionValue;
-    items.forEach((item, i) =>
+    for (const [i, item] of items.entries())
       this.setProperty(
         box,
         String(i),
-        this.callFunction(call, fn, [
+        yield* this.callFunction(call, fn, [
           item,
           { value: i, source: { kind: "code", line } },
         ]),
         call,
-      ),
-    );
+      );
     return built;
   }
   /**
@@ -2063,13 +2223,13 @@ export class Interpreter {
    * JSON: boxes are copied out of the heap first, and parsed text is copied
    * back into new boxes, one heap-allocate per array or object.
    */
-  private json(
+  private *json(
     call: Call,
     name: string,
     computed: (value: Value, args: Operand[], shown: string) => Evaluated,
-  ): Evaluated {
+  ): Run<Evaluated> {
     const line = this.line(call);
-    const args = this.evaluateArguments(call.arguments);
+    const args = yield* this.evaluateArguments(call.arguments);
     const shown = `JSON.${name}(${args.map((a) => formatValue(a.value, this.heapSnapshot())).join(", ")})`;
     if (name === "stringify") {
       if (args[1] && args[1].value != null)
@@ -2147,26 +2307,25 @@ export class Interpreter {
    * long it is. Parentheses end a chain, as in JavaScript.
    */
   /** One link of a chain: another optional part, or anything else. */
-  private chainLink(node: t.Expression): Evaluated | Stop {
+  private *chainLink(node: t.Expression): Run<Evaluated | Stop> {
     return t.isOptionalMemberExpression(node) ||
       t.isOptionalCallExpression(node)
-      ? this.optionalChain(node)
-      : this.evaluate(node);
+      ? yield* this.optionalChain(node)
+      : yield* this.evaluate(node);
   }
-  private optionalChain(
+  private *optionalChain(
     node: t.OptionalMemberExpression | t.OptionalCallExpression,
-  ): Evaluated | Stop {
-    const link = (n: t.Expression) => this.chainLink(n);
+  ): Run<Evaluated | Stop> {
     if (t.isOptionalMemberExpression(node)) {
-      const object = link(node.object);
+      const object = yield* this.chainLink(node.object);
       if ("stopped" in object) return object;
       if (node.optional && object.value == null)
         return { stopped: object, link: node.object };
-      return this.getProperty(node, object);
+      return yield* this.getProperty(node, object);
     }
     const callee = node.callee;
     if (t.isOptionalMemberExpression(callee) || t.isMemberExpression(callee)) {
-      const object = link(callee.object);
+      const object = yield* this.chainLink(callee.object);
       if ("stopped" in object) return object;
       if (callee.optional && object.value == null)
         return { stopped: object, link: callee.object };
@@ -2178,13 +2337,13 @@ export class Interpreter {
           ? this.heap.get(object.value.id)
           : undefined;
         const key = callee.computed
-          ? this.toText(this.evaluate(callee.property).value)
+          ? this.toText((yield* this.evaluate(callee.property)).value)
           : (callee.property as t.Identifier).name;
         const own = box && this.lookup(box, key);
         if (isFunctionValue(own))
-          return this.callFunction(node, own, undefined, object.value);
+          return yield* this.callFunction(node, own, undefined, object.value);
         if (own === undefined && this.inherits(object.value, key))
-          return this.callMethod(node, callee, object);
+          return yield* this.callMethod(node, callee, object);
         if (own == null)
           return { stopped: { ...object, value: own }, link: callee };
         throw new InterpreterError(
@@ -2192,9 +2351,9 @@ export class Interpreter {
           this.line(node),
         );
       }
-      return this.callMethod(node, callee, object);
+      return yield* this.callMethod(node, callee, object);
     }
-    const fn = link(callee as t.Expression);
+    const fn = yield* this.chainLink(callee as t.Expression);
     if ("stopped" in fn) return fn;
     if (node.optional && fn.value == null) return { stopped: fn, link: callee };
     if (!isFunctionValue(fn.value))
@@ -2202,11 +2361,14 @@ export class Interpreter {
         `'${this.text(callee)}' is not a function.`,
         this.line(node),
       );
-    return this.callFunction(node, fn.value);
+    return yield* this.callFunction(node, fn.value);
   }
   /** `...xs` stands for every entry of xs, each still knowing where it lives. */
-  private spread(node: t.SpreadElement, into: "array" | "object") {
-    const from = this.evaluate(node.argument);
+  private *spread(
+    node: t.SpreadElement,
+    into: "array" | "object",
+  ): Run<{ key: string; value: Value; source: Source }[]> {
+    const from = yield* this.evaluate(node.argument);
     // Text spreads into its characters, as in JavaScript.
     if (typeof from.value === "string")
       return [...from.value].map((character, i) => ({
@@ -2229,32 +2391,45 @@ export class Interpreter {
     }));
   }
   /** Each argument with the code it came from; `...xs` gives xs[0], xs[1]… */
-  private evaluateArguments(nodes: t.CallExpression["arguments"]): Operand[] {
-    return nodes.flatMap((node) =>
-      t.isSpreadElement(node)
-        ? this.spread(node, "array").map((e) => ({
+  private *evaluateArguments(
+    nodes: t.CallExpression["arguments"],
+  ): Run<Operand[]> {
+    const args: Operand[] = [];
+    for (const node of nodes) {
+      if (t.isSpreadElement(node)) {
+        for (const e of yield* this.spread(node, "array"))
+          args.push({
             value: e.value,
             source: e.source,
             label: `${this.text(node.argument)}[${e.key}]`,
-          }))
-        : [{ ...this.evaluate(node), label: this.text(node) }],
-    );
+          });
+        continue;
+      }
+      args.push({
+        ...(yield* this.evaluate(node)),
+        label: this.text(node),
+      });
+    }
+    return args;
   }
   /**
    * Destructuring, in one place: a pattern is taken apart against a value and
    * every name (or, in an assignment, every place) it reaches gets `bind`.
    */
-  private bindPattern(
+  private *bindPattern(
     pattern: t.Node,
     given: Evaluated,
-    bind: (target: t.Identifier | t.MemberExpression, value: Evaluated) => void,
-  ): void {
+    bind: (
+      target: t.Identifier | t.MemberExpression,
+      value: Evaluated,
+    ) => Run<void>,
+  ): Run<void> {
     if (t.isIdentifier(pattern) || t.isMemberExpression(pattern))
-      return bind(pattern, given);
+      return yield* bind(pattern, given);
     if (t.isAssignmentPattern(pattern))
-      return this.bindPattern(
+      return yield* this.bindPattern(
         pattern.left,
-        given.value === undefined ? this.evaluate(pattern.right) : given,
+        given.value === undefined ? yield* this.evaluate(pattern.right) : given,
         bind,
       );
     const line = this.line(pattern);
@@ -2280,10 +2455,10 @@ export class Interpreter {
     if (t.isArrayPattern(pattern)) {
       if (object.type !== "array")
         return unsupported(pattern, "array destructuring of an object");
-      pattern.elements.forEach((element, i) => {
-        if (!element) return; // a hole: `[a, , c]`
-        if (t.isRestElement(element))
-          return this.bindPattern(
+      for (const [i, element] of pattern.elements.entries()) {
+        if (!element) continue; // a hole: `[a, , c]`
+        if (t.isRestElement(element)) {
+          yield* this.bindPattern(
             element.argument,
             rest(
               "array",
@@ -2293,15 +2468,17 @@ export class Interpreter {
             ),
             bind,
           );
-        this.bindPattern(element, read(String(i)), bind);
-      });
+          continue;
+        }
+        yield* this.bindPattern(element, read(String(i)), bind);
+      }
       return;
     }
     if (t.isObjectPattern(pattern)) {
       const taken = new Set<string>();
       for (const property of pattern.properties) {
         if (t.isRestElement(property)) {
-          this.bindPattern(
+          yield* this.bindPattern(
             property.argument,
             rest(
               "object",
@@ -2312,16 +2489,68 @@ export class Interpreter {
           continue;
         }
         const key = property.computed
-          ? this.toText(this.evaluate(property.key).value)
+          ? this.toText((yield* this.evaluate(property.key)).value)
           : t.isIdentifier(property.key)
             ? property.key.name
             : String((property.key as t.StringLiteral).value);
         taken.add(key);
-        this.bindPattern(property.value, read(key), bind);
+        yield* this.bindPattern(property.value, read(key), bind);
       }
       return;
     }
     unsupported(pattern);
+  }
+  /** Where a destructuring assignment puts each value it took apart. */
+  private *assignInto(
+    line: number,
+    target: t.Identifier | t.MemberExpression,
+    value: Evaluated,
+  ): Run<void> {
+    if (t.isMemberExpression(target)) {
+      const { object, key } = yield* this.place(target, "setting");
+      this.setProperty(object, key, value, target);
+      return;
+    }
+    const previousValue = this.environment.resolve(target.name, line).value;
+    const binding = this.environment.assign(target.name, value.value, line);
+    this.emit(
+      {
+        type: "assign",
+        operator: "=",
+        line,
+        name: binding.name,
+        previousValue,
+        value: value.value,
+        variableId: binding.id,
+        source: value.source,
+      },
+      target,
+    );
+  }
+  /** Where a destructuring declaration puts each value it took apart. */
+  private *declareInto(
+    kind: "let" | "const" | "var",
+    line: number,
+    id: t.Identifier | t.MemberExpression,
+    value: Evaluated,
+  ): Run<void> {
+    const name = (id as t.Identifier).name;
+    const binding =
+      kind === "var"
+        ? this.environment.assign(name, value.value, line)
+        : this.environment.initialize(name, value.value, kind, line);
+    this.emit(
+      {
+        type: "declare",
+        line,
+        name,
+        value: value.value,
+        kind,
+        variableId: binding.id,
+        source: value.source,
+      },
+      id,
+    );
   }
   /** Does this function mention `this` of its own (not an inner function's)? */
   private usesThis(node: t.Function): boolean {
@@ -2478,12 +2707,12 @@ export class Interpreter {
     if (typeof value === "string" && value.length > MAX_TEXT)
       throw new ToolLimitError(tooBig, line);
   }
-  private evaluate(node: t.Node, suppress = false): Evaluated {
-    const result = this.evaluateNode(node, suppress);
+  private *evaluate(node: t.Node, suppress = false): Run<Evaluated> {
+    const result = yield* this.evaluateNode(node, suppress);
     this.checkValue(result.value, this.line(node));
     return result;
   }
-  private evaluateNode(node: t.Node, suppress = false): Evaluated {
+  private *evaluateNode(node: t.Node, suppress = false): Run<Evaluated> {
     this.tick(node);
     const line = this.line(node);
     if (
@@ -2500,7 +2729,7 @@ export class Interpreter {
       let value = segments[0];
       for (let i = 0; i < node.expressions.length; i++) {
         const expression = node.expressions[i];
-        const result = this.evaluate(expression);
+        const result = yield* this.evaluate(expression);
         operands.push({ ...result, label: this.text(expression) });
         value += this.toText(result.value) + segments[i + 1];
         this.checkValue(value, line);
@@ -2518,30 +2747,32 @@ export class Interpreter {
       );
       return { value, source: { kind: "evaluation" } };
     }
-    if (t.isArrayExpression(node))
+    if (t.isArrayExpression(node)) {
+      const values: Value[] = [];
+      for (const element of node.elements) {
+        if (t.isSpreadElement(element))
+          for (const e of yield* this.spread(element, "array"))
+            values.push(e.value);
+        else values.push((yield* this.evaluate(element!)).value);
+      }
       return this.allocate(
         "array",
-        node.elements
-          .flatMap((element) =>
-            t.isSpreadElement(element)
-              ? this.spread(element, "array").map((e) => e.value)
-              : [this.evaluate(element!).value],
-          )
-          .map((value, i): [string, Value] => [String(i), value]),
+        values.map((value, i): [string, Value] => [String(i), value]),
         node,
       );
+    }
     if (t.isObjectExpression(node)) {
       // Later keys replace earlier ones, which is what makes
       // `{ ...defaults, size: 2 }` an override.
       const entries = new Map<string, Value>();
       for (const property of node.properties) {
         if (t.isSpreadElement(property)) {
-          for (const e of this.spread(property, "object"))
+          for (const e of yield* this.spread(property, "object"))
             entries.set(e.key, e.value);
           continue;
         }
         const name = property.computed
-          ? this.toText(this.evaluate(property.key).value)
+          ? this.toText((yield* this.evaluate(property.key)).value)
           : t.isIdentifier(property.key)
             ? property.key.name
             : String(
@@ -2552,7 +2783,7 @@ export class Interpreter {
           continue;
         }
         this.nameHint = t.isFunction(property.value) ? name : undefined;
-        entries.set(name, this.evaluate(property.value).value);
+        entries.set(name, (yield* this.evaluate(property.value)).value);
       }
       return this.allocate("object", [...entries], node);
     }
@@ -2570,25 +2801,42 @@ export class Interpreter {
       }
       return { value: undefined, source: { kind: "code", line } };
     }
+    if (t.isAwaitExpression(node)) {
+      const awaited = yield* this.evaluate(node.argument);
+      // Whoever is driving this async function takes it from here.
+      const resumed = yield {
+        awaited: awaited.value,
+        name: this.running.length
+          ? (
+              this.functionTable.get(this.running.at(-1)!)
+                ?.node as t.Function & {
+                id?: t.Identifier;
+              }
+            )?.id?.name || "anonymous"
+          : "anonymous",
+        node,
+      };
+      return resumed;
+    }
     if (t.isNewExpression(node)) {
-      const target = this.evaluate(node.callee as t.Expression);
+      const target = yield* this.evaluate(node.callee as t.Expression);
       if (!isClassValue(target.value))
         throw new InterpreterError(
           `${this.text(node.callee as t.Node)} is not a class, so new cannot make one.`,
           line,
         );
-      return this.construct(
+      return yield* this.construct(
         node,
         target.value,
-        this.evaluateArguments(node.arguments),
+        yield* this.evaluateArguments(node.arguments),
       );
     }
-    if (t.isMemberExpression(node)) return this.getProperty(node);
+    if (t.isMemberExpression(node)) return yield* this.getProperty(node);
     if (
       t.isOptionalMemberExpression(node) ||
       t.isOptionalCallExpression(node)
     ) {
-      const result = this.optionalChain(node);
+      const result = yield* this.optionalChain(node);
       if (!("stopped" in result)) return result;
       // Say where the chain stopped and what it met: `null?.address.city`.
       const resolved = `${formatValue(result.stopped.value)}${this.code.slice(result.link.end ?? 0, node.end ?? 0)}`;
@@ -2624,10 +2872,10 @@ export class Interpreter {
       t.isTSTypeAssertion(node) ||
       t.isTSNonNullExpression(node)
     )
-      return this.evaluate(node.expression, suppress);
+      return yield* this.evaluate(node.expression, suppress);
     if (t.isBinaryExpression(node, { operator: "instanceof" })) {
-      const left = this.evaluate(node.left);
-      const right = this.evaluate(node.right);
+      const left = yield* this.evaluate(node.left);
+      const right = yield* this.evaluate(node.right);
       if (!isClassValue(right.value))
         throw new InterpreterError(
           `Right-hand side of 'instanceof' is not a class.`,
@@ -2660,8 +2908,8 @@ export class Interpreter {
       return { value, source: { kind: "evaluation" } };
     }
     if (t.isBinaryExpression(node, { operator: "in" })) {
-      const left = this.evaluate(node.left);
-      const right = this.evaluate(node.right);
+      const left = yield* this.evaluate(node.left);
+      const right = yield* this.evaluate(node.right);
       const key = this.toText(left.value);
       const object = isReference(right.value)
         ? this.heap.get(right.value.id)
@@ -2700,7 +2948,7 @@ export class Interpreter {
       return { value, source: { kind: "evaluation" } };
     }
     if (t.isBinaryExpression(node) || t.isLogicalExpression(node)) {
-      const left = this.evaluate(node.left);
+      const left = yield* this.evaluate(node.left);
       let right: Evaluated | undefined;
       let value: Value;
       if (
@@ -2711,7 +2959,7 @@ export class Interpreter {
       )
         value = left.value;
       else {
-        right = this.evaluate(node.right);
+        right = yield* this.evaluate(node.right);
         const identity = ["===", "!==", "==", "!="].includes(node.operator);
         const operand = (v: Value) =>
           isReference(v) && !identity ? this.toText(v) : v;
@@ -2746,14 +2994,14 @@ export class Interpreter {
     if (t.isConditionalExpression(node))
       // The chosen side keeps its own origin, so the value is seen travelling
       // from where it really came from; the other side never runs.
-      return this.evaluate(
-        this.condition(node.test, { ternary: true })
+      return yield* this.evaluate(
+        (yield* this.condition(node.test, { ternary: true }))
           ? node.consequent
           : node.alternate,
       );
     if (t.isUnaryExpression(node, { operator: "delete" })) {
       const member = node.argument as t.MemberExpression;
-      const { object, key } = this.place(member, "deleting");
+      const { object, key } = yield* this.place(member, "deleting");
       if (object.type === "array")
         return unsupported(
           node,
@@ -2769,7 +3017,7 @@ export class Interpreter {
         !this.hasBinding(node.argument.name) &&
         !["undefined", "NaN", "Infinity"].includes(node.argument.name)
           ? { value: undefined, source: { kind: "code" as const, line } }
-          : this.evaluate(node.argument);
+          : yield* this.evaluate(node.argument);
       const value =
         node.operator === "!"
           ? !argument.value
@@ -2794,8 +3042,8 @@ export class Interpreter {
       return { value, source: { kind: "evaluation" } };
     }
     if (t.isUpdateExpression(node) && t.isMemberExpression(node.argument)) {
-      const old = this.getProperty(node.argument);
-      const { object, key } = this.place(node.argument, "setting");
+      const old = yield* this.getProperty(node.argument);
+      const { object, key } = yield* this.place(node.argument, "setting");
       const value = Number(old.value) + (node.operator === "++" ? 1 : -1);
       this.setProperty(object, key, { value, source: old.source }, node);
       return {
@@ -2833,35 +3081,19 @@ export class Interpreter {
     ) {
       // The right side is complete before anything is written, which is why
       // `[a, b] = [b, a]` swaps without a temporary variable of your own.
-      const result = this.evaluate(node.right);
-      this.bindPattern(node.left, result, (target, value) => {
-        if (t.isMemberExpression(target)) {
-          const { object, key } = this.place(target, "setting");
-          return this.setProperty(object, key, value, target);
-        }
-        const previousValue = this.environment.resolve(target.name, line).value;
-        const binding = this.environment.assign(target.name, value.value, line);
-        this.emit(
-          {
-            type: "assign",
-            operator: "=",
-            line,
-            name: binding.name,
-            previousValue,
-            value: value.value,
-            variableId: binding.id,
-            source: value.source,
-          },
-          target,
-        );
-      });
+      const result = yield* this.evaluate(node.right);
+      yield* this.bindPattern(
+        node.left,
+        result,
+        this.assignInto.bind(this, line),
+      );
       return result;
     }
     if (t.isAssignmentExpression(node) && t.isMemberExpression(node.left)) {
       // The place is settled first, then the value: JavaScript's own order.
       const old =
-        node.operator === "=" ? undefined : this.getProperty(node.left);
-      const { object, key } = this.place(node.left, "setting");
+        node.operator === "=" ? undefined : yield* this.getProperty(node.left);
+      const { object, key } = yield* this.place(node.left, "setting");
       // `o.v ||= x` only stores when the value it has asks for it, and only
       // then does it work out the right side at all.
       if (old && !this.needsRight(node.operator, old.value))
@@ -2869,7 +3101,7 @@ export class Interpreter {
           value: old.value,
           source: { kind: "heap", id: object.id, key },
         };
-      let result = this.evaluate(node.right);
+      let result = yield* this.evaluate(node.right);
       if (old && logical(node.operator)) {
         this.setProperty(object, key, result, node);
         return {
@@ -2917,7 +3149,7 @@ export class Interpreter {
           },
         };
       this.nameHint = t.isFunction(node.right) ? node.left.name : undefined;
-      const result = this.evaluate(node.right);
+      const result = yield* this.evaluate(node.right);
       const value =
         node.operator === "=" || logical(node.operator)
           ? result.value
@@ -2970,14 +3202,14 @@ export class Interpreter {
           "super() only works in the constructor of a class that extends another.",
           line,
         );
-      this.runConstructor(
+      yield* this.runConstructor(
         parent,
         frame.instance,
-        this.evaluateArguments(node.arguments),
+        yield* this.evaluateArguments(node.arguments),
         node,
       );
       // The fields of this class are stored once the parent is done with the box.
-      this.runFields(frame.info, frame.instance);
+      yield* this.runFields(frame.info, frame.instance);
       return { value: undefined, source: { kind: "code", line } };
     }
     if (
@@ -3005,19 +3237,19 @@ export class Interpreter {
           `super.${key}() is not there: no class above this one has it.`,
           line,
         );
-      return this.callFunction(node, method, undefined, receiver);
+      return yield* this.callFunction(node, method, undefined, receiver);
     }
     if (t.isCallExpression(node) && t.isOptionalMemberExpression(node.callee)) {
       // `(a?.f)()`: parentheses end the chain, but the call is still made on
       // a, as JavaScript does. A chain that stopped leaves nothing to call.
       const callee = node.callee;
-      const object = this.chainLink(callee.object);
+      const object = yield* this.chainLink(callee.object);
       if ("stopped" in object || (callee.optional && object.value == null))
         throw new InterpreterError(
           `${this.text(callee)} is not a function.`,
           line,
         );
-      return this.callMethod(node, callee, object);
+      return yield* this.callMethod(node, callee, object);
     }
     if (
       t.isCallExpression(node) &&
@@ -3027,10 +3259,10 @@ export class Interpreter {
         t.isIdentifier(node.callee.property, { name: "log" })
       )
     )
-      return this.callMethod(node, node.callee);
+      return yield* this.callMethod(node, node.callee);
     if (t.isCallExpression(node)) {
       if (t.isMemberExpression(node.callee)) {
-        const args = this.evaluateArguments(node.arguments);
+        const args = yield* this.evaluateArguments(node.arguments);
         const entryId = `log-${this.serial++}`;
         this.consoleCopy = undefined;
         const previews = args.map((a) =>
@@ -3058,12 +3290,12 @@ export class Interpreter {
       }
       if (t.isIdentifier(node.callee) && !this.hasBinding(node.callee.name)) {
         if (["setTimeout", "clearTimeout"].includes(node.callee.name))
-          return this.timerCall(node, node.callee.name);
+          return yield* this.timerCall(node, node.callee.name);
         if (
           node.callee.name === "prompt" ||
           models(conversions, node.callee.name)
         )
-          return this.callBuiltin(node, node.callee.name);
+          return yield* this.callBuiltin(node, node.callee.name);
       }
       // A declared function is called by name, as before; anything else is an
       // expression whose value has to turn out to be a function.
@@ -3073,13 +3305,13 @@ export class Interpreter {
         this.environment.resolve(callee.name, line).kind === "function";
       const target = declared
         ? this.environment.resolve((callee as t.Identifier).name, line).value
-        : this.evaluate(callee).value;
+        : (yield* this.evaluate(callee)).value;
       if (!isFunctionValue(target))
         throw new InterpreterError(
           `'${this.text(callee)}' is not a function.`,
           line,
         );
-      return this.callFunction(node, target);
+      return yield* this.callFunction(node, target);
     }
     return unsupported(node);
   }
@@ -3088,9 +3320,9 @@ export class Interpreter {
     resolved: string;
     operands: Operand[];
   };
-  private callBuiltin(call: t.CallExpression, name: string): Evaluated {
+  private *callBuiltin(call: t.CallExpression, name: string): Run<Evaluated> {
     const line = this.line(call);
-    const args = this.evaluateArguments(call.arguments);
+    const args = yield* this.evaluateArguments(call.arguments);
     const convert = models(conversions, name);
     if (convert) {
       const value = convert(
@@ -3141,20 +3373,21 @@ export class Interpreter {
     this.emit({ type: "input-response", line, requestId: request.id, value });
     return { value, source: { kind: "input", id: request.id } };
   }
-  private callFunction(
+  private *callFunction(
     call: Call,
     target: FunctionValue,
     // A method calling back passes the arguments itself: entry, index, array.
     given?: Evaluated[],
     // What stands before the dot in `object.method()`.
     receiver?: Value,
-  ): Evaluated {
+  ): Run<Evaluated> {
     const line = this.line(call);
     // `resolve` and `reject` come from the interpreter, not from the program:
     // they have no body to step through, so they answer in one step.
     const native = this.isNative(target.id);
     if (native) {
-      const args = given ?? this.evaluateArguments(call.arguments ?? []);
+      const args =
+        given ?? (yield* this.evaluateArguments(call.arguments ?? []));
       this.emit(
         {
           type: "function-call",
@@ -3176,13 +3409,42 @@ export class Interpreter {
       node: t.Function;
       environment: Environment;
     };
+    if (fn.node.async) {
+      // An async function runs until its first `await` and hands back a
+      // promise; the rest of it is carried on by the event loop.
+      const args = given ?? (yield* this.evaluateArguments(call.arguments));
+      const promise = this.makePromise(call);
+      const coroutine = {
+        run: this.invoke(call, target, args, receiver),
+        name: target.name || "anonymous",
+        frames: [] as RuntimeState["stack"],
+        environment: this.environment,
+        base: this.stack.length,
+      };
+      this.carryOn(coroutine, promise, undefined, undefined, call);
+      return { value: promise, source: { kind: "heap", id: promise.id } };
+    }
+    return yield* this.invoke(call, target, given, receiver);
+  }
+  /** The body of a call: its frame, its scope, its parameters, its statements. */
+  private *invoke(
+    call: Call,
+    target: FunctionValue,
+    given?: Evaluated[],
+    receiver?: Value,
+  ): Run<Evaluated> {
+    const line = this.line(call);
+    const fn = this.functionTable.get(target.id) as {
+      node: t.Function;
+      environment: Environment;
+    };
     const name = target.name || "anonymous";
     if (this.stack.length >= 40)
       throw new ToolLimitError(
         "Call stack limit reached (40 frames). Check the function’s stopping condition.",
         line,
       );
-    const args = given ?? this.evaluateArguments(call.arguments);
+    const args = given ?? (yield* this.evaluateArguments(call.arguments));
     const frameId = `call-${this.serial++}`;
     this.stack.push({
       id: frameId,
@@ -3221,7 +3483,7 @@ export class Interpreter {
       source: Evaluated["source"];
       variableId: string;
     }[] = [];
-    fn.node.params.forEach((p, i) => {
+    for (const [i, p] of fn.node.params.entries()) {
       // Defaults fill in only for undefined, and are evaluated inside the new
       // scope, where earlier parameters are already visible.
       const arg: Evaluated = t.isRestElement(p)
@@ -3234,10 +3496,10 @@ export class Interpreter {
             value: undefined,
             source: { kind: "code" as const, line },
           });
-      this.bindPattern(
+      yield* this.bindPattern(
         t.isRestElement(p) ? p.argument : p,
         arg,
-        (id, value) => {
+        function* (id, value) {
           const name = (id as t.Identifier).name;
           const binding = scope.initialize(
             name,
@@ -3253,7 +3515,7 @@ export class Interpreter {
           });
         },
       );
-    });
+    }
     this.emit({
       type: "function-enter",
       line: this.line(fn.node),
@@ -3270,10 +3532,10 @@ export class Interpreter {
       if (t.isBlockStatement(body)) {
         this.hoistVars(body.body);
         this.prepare(body.body);
-        for (const statement of body.body) this.statement(statement);
+        for (const statement of body.body) yield* this.statement(statement);
       } else {
         // An arrow with an expression body returns that expression.
-        result = this.evaluate(body);
+        result = yield* this.evaluate(body);
       }
       this.emit({
         type: "return",
@@ -3309,12 +3571,12 @@ export class Interpreter {
     );
     return { value: result.value, source: { kind: "return", line } };
   }
-  private condition(
+  private *condition(
     node: t.Expression,
     loop?: { loopId: string; loopKind: LoopKind } | { ternary: true },
-  ) {
+  ): Run<boolean> {
     this.lastEvaluation = undefined;
-    const evaluated = this.evaluate(node, true);
+    const evaluated = yield* this.evaluate(node, true);
     const last = this.lastEvaluation as
       { expression: string; resolved: string; operands: Operand[] } | undefined;
     const detail = last?.expression === this.text(node) ? last : undefined;
@@ -3334,7 +3596,7 @@ export class Interpreter {
     );
     return !!evaluated.value;
   }
-  private block(node: t.BlockStatement) {
+  private *block(node: t.BlockStatement): Run<void> {
     const previous = this.environment;
     const block = new Environment(
       `block-${this.serial++}`,
@@ -3349,7 +3611,7 @@ export class Interpreter {
     let stopped = false;
     try {
       this.prepare(node.body);
-      for (const statement of node.body) this.statement(statement);
+      for (const statement of node.body) yield* this.statement(statement);
     } catch (signal) {
       stopped = !(
         signal instanceof ReturnSignal ||
@@ -3371,7 +3633,7 @@ export class Interpreter {
         });
     }
   }
-  private tryStatement(node: t.TryStatement): void {
+  private *tryStatement(node: t.TryStatement): Run<void> {
     // What the program may catch: its own throws and its own runtime errors.
     // The visualizer's limits are not the program's business.
     const catchable = (signal: unknown) =>
@@ -3385,7 +3647,7 @@ export class Interpreter {
       try {
         if (node.handler) this.catching++;
         try {
-          this.block(node.block);
+          yield* this.block(node.block);
         } finally {
           if (node.handler) this.catching--;
         }
@@ -3422,7 +3684,7 @@ export class Interpreter {
             variableId: param?.id,
             unwound: Math.max(0, from - depth),
           });
-          this.block(handler.body);
+          yield* this.block(handler.body);
         } finally {
           this.leave(scope);
           this.environment = previous;
@@ -3445,15 +3707,15 @@ export class Interpreter {
         const inFlight = leaving instanceof ThrowSignal;
         if (leaving instanceof ThrowSignal) this.holding.push(leaving.value);
         try {
-          this.block(node.finalizer);
+          yield* this.block(node.finalizer);
         } finally {
           if (inFlight) this.holding.pop();
         }
       }
     }
   }
-  private switchStatement(node: t.SwitchStatement): void {
-    const subject = this.evaluate(node.discriminant);
+  private *switchStatement(node: t.SwitchStatement): Run<void> {
+    const subject = yield* this.evaluate(node.discriminant);
     const previous = this.environment;
     const scope = new Environment(
       `switch-${this.serial++}`,
@@ -3469,7 +3731,7 @@ export class Interpreter {
       let start = node.cases.findIndex((c) => !c.test);
       for (const [i, option] of node.cases.entries()) {
         if (!option.test) continue;
-        const candidate = this.evaluate(option.test);
+        const candidate = yield* this.evaluate(option.test);
         const result = binaryOperation("===", subject.value, candidate.value);
         this.emit(
           {
@@ -3494,7 +3756,8 @@ export class Interpreter {
       // From the chosen case on, cases run into each other until a break.
       if (start >= 0)
         for (const option of node.cases.slice(start))
-          for (const statement of option.consequent) this.statement(statement);
+          for (const statement of option.consequent)
+            yield* this.statement(statement);
     } catch (signal) {
       if (!(signal instanceof BreakSignal)) throw signal;
     } finally {
@@ -3507,14 +3770,14 @@ export class Interpreter {
    * for…of and for…in: one new scope per turn, the next item declared in it
    * (taken apart first, for `const [key, value]`), then the body.
    */
-  private iterate(
+  private *iterate(
     node: t.ForOfStatement | t.ForInStatement,
     kind: LoopKind,
     // What is being walked: held for as long as the loop runs.
     walked: Value,
     next: () =>
       (Evaluated & { read?: { objectId: string; key: string } }) | undefined,
-  ) {
+  ): Run<void> {
     const line = this.line(node);
     const declaration = node.left as t.VariableDeclaration;
     const target = declaration.declarations[0];
@@ -3568,16 +3831,16 @@ export class Interpreter {
           };
           if (t.isIdentifier(target.id)) declare(target.id.name, item, target);
           else
-            this.bindPattern(target.id, item, (id, value) =>
-              declare((id as t.Identifier).name, value, id),
-            );
+            yield* this.bindPattern(target.id, item, function* (id, value) {
+              declare((id as t.Identifier).name, value, id);
+            });
           this.emit({
             type: "loop-body-enter",
             line: this.bodyLine(node.body),
             ...loop,
             iteration: ++loop.iteration,
           });
-          broke = this.loopBody(node.body);
+          broke = yield* this.loopBody(node.body);
         } finally {
           if (scope) {
             this.leave(scope);
@@ -3610,9 +3873,9 @@ export class Interpreter {
     return loop;
   }
   /** Runs one iteration's body. True when a break ended the loop. */
-  private loopBody(body: t.Statement): boolean {
+  private *loopBody(body: t.Statement): Run<boolean> {
     try {
-      this.statement(body);
+      yield* this.statement(body);
     } catch (signal) {
       if (signal instanceof BreakSignal) return true;
       if (!(signal instanceof ContinueSignal)) throw signal;
@@ -3627,19 +3890,19 @@ export class Interpreter {
       reason: broke ? "break" : "condition",
     });
   }
-  private statement(node: t.Statement): void {
-    this.execute(node);
+  private *statement(node: t.Statement): Run<void> {
+    yield* this.execute(node);
     if (this.stack.length === 1 && (this.retained.length || this.heap.size))
       this.sweep();
   }
-  private execute(node: t.Statement): void {
+  private *execute(node: t.Statement): Run<void> {
     this.tick(node);
     const line = this.line(node);
     if (t.isEmptyStatement(node)) return;
     if (t.isFunctionDeclaration(node)) return; // Registered during context creation (hoisting).
     if (t.isReturnStatement(node)) {
       const result: Evaluated = node.argument
-        ? this.evaluate(node.argument)
+        ? yield* this.evaluate(node.argument)
         : { value: undefined, source: { kind: "code", line } };
       const frame = this.stack.at(-1)!;
       this.emit(
@@ -3656,15 +3919,15 @@ export class Interpreter {
       throw new ReturnSignal(result);
     }
     if (t.isExpressionStatement(node)) {
-      this.evaluate(node.expression);
+      yield* this.evaluate(node.expression);
       return;
     }
     if (t.isBlockStatement(node)) {
-      this.block(node);
+      yield* this.block(node);
       return;
     }
     if (t.isIfStatement(node)) {
-      const result = this.condition(node.test);
+      const result = yield* this.condition(node.test);
       const branch = result ? node.consequent : node.alternate;
       this.emit({
         type: "branch",
@@ -3672,19 +3935,19 @@ export class Interpreter {
         result,
         branch: result ? "then" : branch ? "else" : "skip",
       });
-      if (branch) this.statement(branch);
+      if (branch) yield* this.statement(branch);
       return;
     }
     if (t.isThrowStatement(node)) {
-      const thrown = this.evaluate(node.argument);
+      const thrown = yield* this.evaluate(node.argument);
       this.emit(
         { type: "throw", line, value: thrown.value, source: thrown.source },
         node,
       );
       throw new ThrowSignal(thrown.value, line, this.stack.length);
     }
-    if (t.isTryStatement(node)) return this.tryStatement(node);
-    if (t.isSwitchStatement(node)) return this.switchStatement(node);
+    if (t.isTryStatement(node)) return yield* this.tryStatement(node);
+    if (t.isSwitchStatement(node)) return yield* this.switchStatement(node);
     if (t.isBreakStatement(node) && this.breakables.at(-1) === "switch") {
       this.emit({ type: "switch-break", line }, node);
       throw new BreakSignal();
@@ -3699,7 +3962,7 @@ export class Interpreter {
       throw breaking ? new BreakSignal() : new ContinueSignal();
     }
     if (t.isForOfStatement(node)) {
-      const iterable = this.evaluate(node.right);
+      const iterable = yield* this.evaluate(node.right);
       const object = isReference(iterable.value)
         ? this.heap.get(iterable.value.id)
         : undefined;
@@ -3715,7 +3978,7 @@ export class Interpreter {
       let i = 0;
       // The length is looked at again every time: entries added on the way
       // are visited too, as in JavaScript.
-      return this.iterate(node, "for-of", iterable.value, () => {
+      return yield* this.iterate(node, "for-of", iterable.value, () => {
         if (i >= (characters?.length ?? object!.entries.size)) return;
         const key = String(i++);
         return characters
@@ -3728,7 +3991,7 @@ export class Interpreter {
       });
     }
     if (t.isForInStatement(node)) {
-      const subject = this.evaluate(node.right);
+      const subject = yield* this.evaluate(node.right);
       const object = isReference(subject.value)
         ? this.heap.get(subject.value.id)
         : undefined;
@@ -3741,7 +4004,7 @@ export class Interpreter {
           ? Array.from({ length: subject.value.length }, (_, n) => String(n))
           : [];
       let i = 0;
-      return this.iterate(node, "for-in", subject.value, () => {
+      return yield* this.iterate(node, "for-in", subject.value, () => {
         while (i < keys.length) {
           const key = keys[i++];
           if (object && !object.entries.has(key)) continue;
@@ -3759,14 +4022,14 @@ export class Interpreter {
       const loop = this.enterLoop("while", this.line(node.test));
       let broke = false;
       try {
-        while (this.condition(node.test, loop)) {
+        while (yield* this.condition(node.test, loop)) {
           this.emit({
             type: "loop-body-enter",
             line: this.bodyLine(node.body),
             ...loop,
             iteration: ++loop.iteration,
           });
-          if ((broke = this.loopBody(node.body))) break;
+          if ((broke = yield* this.loopBody(node.body))) break;
           this.emit({
             type: "loop-back",
             line: node.body.loc?.end.line ?? line,
@@ -3791,8 +4054,8 @@ export class Interpreter {
             ...loop,
             iteration: ++loop.iteration,
           });
-          if ((broke = this.loopBody(node.body))) break;
-          if (!this.condition(node.test, loop)) break;
+          if ((broke = yield* this.loopBody(node.body))) break;
+          if (!(yield* this.condition(node.test, loop))) break;
           // A do…while goes back to its body, not to a condition above it.
           this.emit({
             type: "loop-back",
@@ -3828,10 +4091,10 @@ export class Interpreter {
         if (node.init) {
           if (t.isVariableDeclaration(node.init)) {
             this.prepare([node.init]);
-            this.statement(node.init);
-          } else this.evaluate(node.init);
+            yield* this.statement(node.init);
+          } else yield* this.evaluate(node.init);
         }
-        while (node.test ? this.condition(node.test, loop) : true) {
+        while (node.test ? yield* this.condition(node.test, loop) : true) {
           this.tick(node);
           if (!node.test)
             this.emit({
@@ -3850,7 +4113,7 @@ export class Interpreter {
             ...loop,
             iteration: ++loop.iteration,
           });
-          if ((broke = this.loopBody(node.body))) break;
+          if ((broke = yield* this.loopBody(node.body))) break;
           if (scope.captured) {
             const next = scope.nextIteration(loop.iteration);
             this.environments = this.environments.map((e) =>
@@ -3864,7 +4127,7 @@ export class Interpreter {
             line: node.update ? this.line(node.update) : line,
             ...loop,
           });
-          if (node.update) this.evaluate(node.update);
+          if (node.update) yield* this.evaluate(node.update);
           this.emit({
             type: "loop-back",
             line: node.body.loc?.end.line ?? line,
@@ -3881,7 +4144,7 @@ export class Interpreter {
       return;
     }
     if (t.isClassDeclaration(node)) {
-      const value = this.makeClass(node);
+      const value = yield* this.makeClass(node);
       const binding = this.environment.initialize(
         value.name,
         value,
@@ -3906,28 +4169,10 @@ export class Interpreter {
       for (const declaration of node.declarations) {
         if (!t.isIdentifier(declaration.id)) {
           const kind = node.kind as "let" | "const" | "var";
-          this.bindPattern(
+          yield* this.bindPattern(
             declaration.id,
-            this.evaluate(declaration.init!),
-            (id, value) => {
-              const name = (id as t.Identifier).name;
-              const binding =
-                kind === "var"
-                  ? this.environment.assign(name, value.value, line)
-                  : this.environment.initialize(name, value.value, kind, line);
-              this.emit(
-                {
-                  type: "declare",
-                  line,
-                  name,
-                  value: value.value,
-                  kind,
-                  variableId: binding.id,
-                  source: value.source,
-                },
-                id,
-              );
-            },
+            yield* this.evaluate(declaration.init!),
+            this.declareInto.bind(this, kind, line),
           );
           continue;
         }
@@ -3935,7 +4180,7 @@ export class Interpreter {
           ? declaration.id.name
           : undefined;
         const result: Evaluated = declaration.init
-          ? this.evaluate(declaration.init)
+          ? yield* this.evaluate(declaration.init)
           : { value: undefined, source: { kind: "code", line } };
         const kind = node.kind as "let" | "const" | "var";
         // `var x;` with nothing to store changes nothing: x already exists.

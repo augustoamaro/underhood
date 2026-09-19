@@ -33,7 +33,7 @@ describe("assignment that decides whether to assign", () => {
   it("works on an entry of a box too", () => {
     expect(
       output(
-        'const o = { v: 0 };\no.v ||= 9;\no.v &&= 4;\nconsole.log(JSON.stringify(o));',
+        "const o = { v: 0 };\no.v ||= 9;\no.v &&= 4;\nconsole.log(JSON.stringify(o));",
       ),
     ).toEqual([formatValue('{"v":4}')]);
   });
@@ -47,9 +47,7 @@ describe("assignment that decides whether to assign", () => {
 describe("spreading text", () => {
   it("gives one entry per character", () => {
     expect(
-      output(
-        'console.log([..."abc"], Math.max(..."12"), { ..."ab" });',
-      ),
+      output('console.log([..."abc"], Math.max(..."12"), { ..."ab" });'),
     ).toEqual(['["a", "b", "c"] 2 {0: "a", 1: "b"}']);
   });
   it("says what cannot be spread", () => {

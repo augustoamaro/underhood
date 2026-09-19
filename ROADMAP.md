@@ -1,8 +1,7 @@
 # Roadmap
 
 What the visualizer teaches today, and the steps that would raise the ceiling.
-Decided together on 2026-09-19. Steps 1 (including H5), 2 and 3 are done;
-asynchrony is next.
+Decided together on 2026-09-19. Every step below is done.
 
 ## Today
 
@@ -11,8 +10,9 @@ their methods, `this`, destructuring, spread): variables and scope (`var`
 included), decisions and `switch`, loops, recursion, closures, callbacks,
 `throw` / `try` / `catch` / `finally`, the everyday methods of text and numbers,
 `Math`, conversions, objects as dictionaries (`for…in`, `delete`, `in`, `?.`),
-JSON, and classes (`new`, methods, `extends`, `super`, `instanceof`, errors as
-objects). No asynchrony.
+JSON, classes (`new`, methods, `extends`, `super`, `instanceof`, errors as
+objects), and asynchrony: `setTimeout`, promises, `async` / `await` and the
+event loop, with its queues on a card.
 
 ## Next steps, in the order that makes sense
 
@@ -98,11 +98,26 @@ The rest was finished on 2026-09-19: `o.f?.()`, `fill`,
 `Object.assign`, `Object.fromEntries`, and the computation behind every box a
 method hands back.
 
-### 4. Asynchrony (large, independent of the heap)
+### 4. Asynchrony (done)
 
-`setTimeout`, promises, `async` / `await`, the event loop. Needs a task queue,
-a microtask queue, a notion of time, and cards for them. The linear trace still
-works once future events are modeled.
+Designed in `docs/async-design.md` and built on 2026-09-19.
+
+First the queues: `setTimeout` and `clearTimeout`, promises with `.then` /
+`.catch` / `.finally` and `Promise.resolve` / `reject` / `all` / `race`, the
+microtask queue, the timer queue, a clock in virtual milliseconds, and an
+**Event loop** card that shows what is waiting and who goes first. A promise
+is a box in the heap that settles where the learner can see it; a rejection
+nobody handles ends the program, as a browser reports it.
+
+Then `async` and `await`, by the first of the two ways the design doc weighed:
+every step of the interpreter became a generator, so it runs on a stack of its
+own and a call can pause at `await` and be carried on later. An async call
+hands back a promise at once; while it waits, its frames leave the call stack
+(the step says `stack − pedido("cafe")`) and come back with the microtask that
+resumes it. A rejection is thrown back in at the `await`, where the function's
+own `try` can catch it.
+
+`for await` and generators are refused, each by name.
 
 ### Probably never
 

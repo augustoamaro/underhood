@@ -65,31 +65,30 @@ work.
 - **A rejection nobody handles** ends the program with an error, the way a
   browser reports it, instead of passing in silence.
 
-## `await` is not in this step
+## How `await` works here
 
-`await` asks for something the interpreter cannot do yet: **pause in the
-middle of a call and carry on later**. Every other feature so far runs on the
-host's own stack — `statement()` calls `evaluate()` calls `callFunction()` —
-and a paused function would have to keep that stack alive while the event loop
-runs something else.
+`await` asks for something the interpreter could not do at first: **pause in
+the middle of a call and carry on later**. It was built the same day, the way
+the doc's first option described, and this is what it took:
 
-Two ways out, neither of them small:
+- **The interpreter runs on a stack of its own.** Every step of it —
+  `statement`, `evaluate`, `callFunction` and the rest — is a generator, and
+  each one delegates to the next with `yield*`. A run can therefore stop
+  anywhere and be carried on.
+- **An async call starts its own run.** `f()` runs until the first `await`,
+  hands back a promise, and returns to the caller at once. What is left of it
+  is a paused run, held with the promise it will settle.
+- **While it waits, its frames leave the stack.** The learner sees
+  `stack − pedido("cafe")` in the step's changes, and the Call stack card
+  free for whatever the program does next. When what it waited for settles, a
+  microtask carries the run on, and the frames come back.
+- **`await` on a plain value still waits one turn of the queue**, as
+  JavaScript does, and a rejection is thrown back in at the `await`, where the
+  function's own `try` can catch it.
+- **The step says it in words**: _"pedido() waits here, for → #3. The function
+  steps aside and the stack is free again."_
 
-1. **Run the interpreter on its own stack**: turn every step of it into a
-   generator, so a call can stop at `await` and be resumed. It is a mechanical
-   change to the whole interpreter, and every test would have to hold.
-2. **Rewrite async functions into `.then` chains** before running them, the
-   way compilers do. Loops, `try` and early `return` make that a compiler of
-   its own.
-
-Neither is worth starting the same day as the queues. `async` and `await` are
-refused by name, with a message that says what does work:
-
-> `async` and `await` are not here yet. `setTimeout`, promises and `.then(…)`
-> are, and they show the same queue.
-
-This is the same call that was made for classes in H4: ship the part that
-teaches, leave the part that needs a decision until the first part is in use.
+`for await` and generators are still refused, each by name.
 
 ## What changes in existing features
 

@@ -61,6 +61,7 @@ const allowed = new Set([
   "ClassMethod",
   "ClassProperty",
   "NewExpression",
+  "AwaitExpression",
   "Super",
   "FunctionDeclaration",
   "FunctionExpression",
@@ -151,7 +152,12 @@ export function parseCode(code: string): t.File {
         !t.isVariableDeclaration(node.left) ||
         node.left.declarations.length !== 1)
     )
-      unsupported(node, "for…of takes one new variable: for (const x of xs)");
+      unsupported(
+        node,
+        node.await
+          ? "for await; await one promise at a time inside the loop"
+          : "for…of takes one new variable: for (const x of xs)",
+      );
     if (
       t.isForInStatement(node) &&
       (!t.isVariableDeclaration(node.left) ||
@@ -176,11 +182,6 @@ export function parseCode(code: string): t.File {
         unsupported(node, "getters and setters");
     }
     if (t.isFunction(node)) {
-      if (node.async)
-        unsupported(
-          node,
-          "async and await, for now; setTimeout, promises and .then(…) are here, and they show the same queue",
-        );
       if (node.generator) unsupported(node, "generators");
       if (t.isFunctionDeclaration(node) && !node.id)
         unsupported(node, "a function declaration needs a name");

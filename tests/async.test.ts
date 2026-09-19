@@ -75,7 +75,7 @@ describe("the event loop, in the order JavaScript uses", () => {
 describe("a promise is a box that settles", () => {
   it("shows its state in the heap, and settles once", () => {
     const state = last(
-      'const p = new Promise((resolve) => {\n  resolve(42);\n});\np.then((v) => console.log(v));',
+      "const p = new Promise((resolve) => {\n  resolve(42);\n});\np.then((v) => console.log(v));",
     );
     const promise = state.heap.find((o) => o.className === "Promise")!;
     expect(promise.entries).toEqual([
@@ -115,9 +115,7 @@ describe("a promise is a box that settles", () => {
     expect(failure('Promise.reject(new Error("solta"));')).toMatch(
       /Uncaught \(in promise\) Error: solta/,
     );
-    expect(
-      failure('Promise.reject("x").catch(() => {});'),
-    ).toBeUndefined();
+    expect(failure('Promise.reject("x").catch(() => {});')).toBeUndefined();
   });
   it("answers instanceof Promise", () => {
     expect(
@@ -128,12 +126,12 @@ describe("a promise is a box that settles", () => {
   });
 });
 
-describe("what the learner is told about async and await", () => {
-  it("names them and says what does work", () => {
-    const message = failure("async function f() {}");
-    expect(message).toMatch(/async/);
-    expect(message).toMatch(/setTimeout|then/);
-    expect(failure("const f = async () => 1;")).toMatch(/async/);
+describe("what async still refuses", () => {
+  it("names generators and for await", () => {
+    expect(failure("function* g() {\n  yield 1;\n}")).toMatch(/generators/);
+    expect(
+      failure("async function f(xs) {\n  for await (const x of xs) {\n  }\n}"),
+    ).toMatch(/for await/);
   });
 });
 

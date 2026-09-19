@@ -116,13 +116,13 @@ export function HelpDialog({
             / else, switch, the ? : operator, while, do…while, for, for…of,
             for…in, delete, in, optional chaining (?.), JSON, classes (new,
             methods, extends, super, instanceof), break, continue, throw, try /
-            catch / finally, setTimeout, promises and the event loop, functions
-            (declarations, expressions and arrows), default and rest parameters,
-            functions as values, closures, console.log, the everyday methods of
-            text and numbers, Math, Number(), String(), parseInt(), prompt() and
-            template strings. Basic TypeScript annotations are accepted and
-            ignored. async and await are not here yet; setTimeout, promises and
-            .then(…) are, and they show the same queue.
+            catch / finally, setTimeout, promises, async / await and the event
+            loop, functions (declarations, expressions and arrows), default and
+            rest parameters, functions as values, closures, console.log, the
+            everyday methods of text and numbers, Math, Number(), String(),
+            parseInt(), prompt() and template strings. Basic TypeScript
+            annotations are accepted and ignored. Generators and for await are
+            not here yet.
           </p>
         </section>
       </div>

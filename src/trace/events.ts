@@ -220,6 +220,12 @@ type EventPayload =
       at: number;
       moved?: boolean;
     }
+  | {
+      /** A function stepped aside at `await`, leaving the stack free. */
+      type: "await";
+      name: string;
+      value: Value;
+    }
   | { type: "complete" }
   /** The program's own error ended it here: nothing after this line runs. */
   | { type: "error"; message: string };

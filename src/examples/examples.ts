@@ -133,6 +133,15 @@ export const examples = [
     code: 'console.log("1: the program runs");\n\nsetTimeout(() => {\n  console.log("4: the timer, after everything");\n}, 0);\n\nPromise.resolve().then(() => {\n  console.log("3: the microtask, before any timer");\n});\n\nconsole.log("2: still the program");',
   },
   {
+    id: "await",
+    name: "async / await",
+    filename: "pedido.js",
+    concept: "It waits, and the stack is free.",
+    description:
+      "An async function steps aside at await; the program carries on without it.",
+    code: 'function espera(ms, valor) {\n  return new Promise((resolve) => {\n    setTimeout(() => resolve(valor), ms);\n  });\n}\n\nasync function pedido(nome) {\n  console.log("pedindo", nome);\n  const item = await espera(10, nome.toUpperCase());\n  return item;\n}\n\npedido("cafe").then((item) => console.log("chegou", item));\n\nconsole.log("o programa segue");',
+  },
+  {
     id: "input",
     name: "Input & conversion",
     filename: "input-loop.ts",
