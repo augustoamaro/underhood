@@ -158,6 +158,8 @@ mode; and every React example is run through the real React in
 
 R5 follow-up: live DOM parity after interactions now compares batching, keyed identity, effect cleanup/unmount, text input and checkboxes against real React. Clicks and changes have their own Browser → code flight. Checked/disabled fidelity, collection between interactions and visible feedback at the 60-interaction session limit are covered by regressions. Small screens open at a readable scale and retain access to help/sharing.
 
+Follow verification: distant active cards stay together in view during transport, and the destination returns to reading size on delivery. Browser checks include manually moved cards and changes in playback speed.
+
 Left for later: context, `useReducer`, `useRef`, `useMemo` / `useCallback`, and optionally sharing the recorded interaction history. Current share links reopen the program from the beginning.
 
 ### Probably never

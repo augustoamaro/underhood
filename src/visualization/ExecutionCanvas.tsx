@@ -39,12 +39,15 @@ import {
   arranged,
   canvasCardSize,
   canvasFrame,
+  followCanvasTarget,
+  followCameraDuration,
   layoutFor,
   layouts,
   notifyLayout,
   settle,
   type CardArea,
   type LayoutKind,
+  type FollowCameraState,
 } from "../animation/canvasLayout";
 import { Menu } from "../components/Menu";
 import { MemoryPanel } from "./MemoryPanel";
@@ -347,7 +350,8 @@ function CanvasTools({
 function CanvasScene(p: Props) {
   const [nodes, setNodes, onNodesChange] =
     useNodesState<CardNode>(initialNodes);
-  const { fitView, setViewport, getNodes } = useReactFlow<CardNode>();
+  const { fitView, setViewport, getViewport, getNodes } =
+    useReactFlow<CardNode>();
   const canvas = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [reading, setReading] = useState(false);
@@ -488,20 +492,47 @@ function CanvasScene(p: Props) {
       ? transfer.fromArea
       : transfer.toArea
     : undefined;
+  const following = transfer
+    ? followCanvasTarget(journey.phase, transfer.fromArea, transfer.toArea)
+    : undefined;
+  const previousFollow = useRef<FollowCameraState | undefined>(undefined);
   useEffect(() => {
-    if (!follow || !target) return;
-    const ids = [transfer!.fromArea, transfer!.toArea].filter(
-      (area, i, all) => all.indexOf(area) === i,
-    );
-    frameCards(
-      target as CardArea,
-      ids,
-      false,
-      journey.reduced ? 0 : (leaving ? 520 : 1100) / p.speed,
-    );
-    // The camera moves with the phase of the journey, not with every render.
+    const current = {
+      runKey: journey.runKey,
+      active: journey.active,
+      follow,
+      paused: journey.paused,
+      reduced: journey.reduced,
+      speed: p.speed,
+    };
+    const duration = followCameraDuration(current, previousFollow.current);
+    previousFollow.current = current;
+    if (duration === null || !following) return;
+    frameCards(following.area, following.ids, following.overview, duration);
+    const ownedCamera = camera.current;
+    return () => {
+      // A picker/zoom action may already have started a new camera command
+      // before this cleanup runs. Only stop the move this effect still owns.
+      if (camera.current === ownedCamera) {
+        camera.current = null;
+        void setViewport(getViewport(), { duration: 0 });
+      }
+    };
+    // Pickup and travel hold the same overview. Only delivery changes the
+    // framing, so the rail keeps both anchors visible throughout the flight.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [follow, target, journey.runKey, journey.active]);
+  }, [
+    follow,
+    following?.area,
+    following?.overview,
+    journey.runKey,
+    journey.active,
+    journey.paused,
+    journey.reduced,
+    p.speed,
+    getViewport,
+    setViewport,
+  ]);
   // A waiting prompt must never sit outside the view.
   useEffect(() => {
     if (!p.awaitingInput) return;

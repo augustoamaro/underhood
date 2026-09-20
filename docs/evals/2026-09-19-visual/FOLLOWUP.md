@@ -4,6 +4,8 @@
 
 A continuidade escolhida foi **paridade após interações e animação Browser → handler**. Context e novos hooks permanecem no roadmap.
 
+**Verificação adicional:** o teste de [Follow the value com painéis distantes](follow-value/README.md) encontrou e corrigiu a perda do pacote durante o transporte e após mudanças de velocidade.
+
 ## Correções entregues
 
 | Achado | Resultado |

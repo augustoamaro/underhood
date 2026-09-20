@@ -1,0 +1,15 @@
+> underhood@0.4.0 test
+> vitest run
+
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood
+
+
+ Test Files  39 passed (39)
+      Tests  418 passed (418)
+   Start at  21:50:18
+   Duration  1.08s (transform 36%, import 32%, tests 18%, environment 13%, worker 1%)
+
+  Transform  transforming modules took 4.58s · 36% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns

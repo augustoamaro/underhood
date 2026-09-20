@@ -1,3 +1,5 @@
+import type { JourneyPhase } from "./animationController";
+
 export type CardArea =
   | "steps"
   | "input"
@@ -214,6 +216,47 @@ export type CardBox = {
   height: number;
 };
 export type CanvasSize = { width: number; height: number };
+
+/** Hold both ends in view until delivery, then return to reading the result.
+ * Source and travel share a camera target so pickup finishes before departure. */
+export function followCanvasTarget(
+  phase: JourneyPhase,
+  from: CardArea,
+  to: CardArea,
+): { area: CardArea; ids: string[]; overview: boolean } {
+  const overview = (phase === "source" || phase === "travel") && from !== to;
+  return { area: to, ids: overview ? [from, to] : [to], overview };
+}
+
+export type FollowCameraState = {
+  runKey: string;
+  active: number;
+  follow: boolean;
+  paused: boolean;
+  reduced: boolean;
+  speed: number;
+};
+
+/** A changed control cannot restart a full camera move partway through pickup.
+ * null holds the camera; zero immediately reaches the current phase's view. */
+export function followCameraDuration(
+  current: FollowCameraState,
+  previous?: FollowCameraState,
+): number | null {
+  if (!current.follow || current.paused) return null;
+  const sameTransfer =
+    previous?.runKey === current.runKey && previous.active === current.active;
+  if (
+    current.reduced ||
+    (sameTransfer &&
+      (previous.paused ||
+        !previous.follow ||
+        previous.speed !== current.speed ||
+        previous.reduced !== current.reduced))
+  )
+    return 0;
+  return 300 / current.speed;
+}
 
 /** Clear the tools and the active-card tag without wasting a short canvas. */
 export function canvasPadding({ width, height }: CanvasSize) {

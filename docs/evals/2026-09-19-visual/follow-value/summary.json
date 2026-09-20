@@ -1,0 +1,86 @@
+{
+  "after-desktop-dragged": {
+    "travel_samples": 122,
+    "packet_visible": 122,
+    "both_cards_visible": 122,
+    "last_phase": "settled",
+    "last_camera": "translate(-2326px, -559px) scale(1)"
+  },
+  "after-pause-resume": {
+    "travel_samples": 7,
+    "packet_visible": 7,
+    "both_cards_visible": 7,
+    "last_phase": "travel",
+    "last_camera": "translate(-218.16px, 227.446px) scale(0.451295)"
+  },
+  "after-phone-focus-off": {
+    "travel_samples": 20,
+    "packet_visible": 20,
+    "both_cards_visible": 20,
+    "last_phase": "settled",
+    "last_camera": "translate(-943px, 43px) scale(1)"
+  },
+  "after-phone-fresh": {
+    "travel_samples": 18,
+    "packet_visible": 18,
+    "both_cards_visible": 18,
+    "last_phase": "settled",
+    "last_camera": "translate(-943px, 43px) scale(1)"
+  },
+  "after-phone-heap": {
+    "travel_samples": 18,
+    "packet_visible": 18,
+    "both_cards_visible": 18,
+    "last_phase": "settled",
+    "last_camera": "translate(-943px, 43px) scale(1)"
+  },
+  "after-react-click": {
+    "travel_samples": 26,
+    "packet_visible": 26,
+    "both_cards_visible": 26,
+    "last_phase": "settled",
+    "last_camera": "translate(-6px, 43px) scale(1)"
+  },
+  "after-react-phone": {
+    "travel_samples": 18,
+    "packet_visible": 18,
+    "both_cards_visible": 18,
+    "last_phase": "settled",
+    "last_camera": "translate(-18px, 43px) scale(1)"
+  },
+  "after-speed-change": {
+    "travel_samples": 6,
+    "packet_visible": 6,
+    "both_cards_visible": 6,
+    "last_phase": "settled",
+    "last_camera": "translate(-943px, 43px) scale(1)"
+  },
+  "before-desktop-dragged": {
+    "travel_samples": 94,
+    "packet_visible": 5,
+    "both_cards_visible": 6,
+    "last_phase": "travel",
+    "last_camera": "translate(-2326px, -559px) scale(1)"
+  },
+  "before-desktop-output": {
+    "travel_samples": 84,
+    "packet_visible": 24,
+    "both_cards_visible": 25,
+    "last_phase": "resolve",
+    "last_camera": "translate(-1376px, -417px) scale(1)"
+  },
+  "before-phone-heap": {
+    "travel_samples": 22,
+    "packet_visible": 0,
+    "both_cards_visible": 1,
+    "last_phase": "settled",
+    "last_camera": "translate(-943px, 43px) scale(1)"
+  },
+  "before-speed-change": {
+    "travel_samples": 7,
+    "packet_visible": 0,
+    "both_cards_visible": 0,
+    "last_phase": "settled",
+    "last_camera": "translate(-943px, 43px) scale(1)"
+  }
+}

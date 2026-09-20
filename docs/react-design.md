@@ -19,6 +19,8 @@ This follow-up adds a Browser → handler flight for clicks, text and checkbox c
 
 Playback shortcuts yield to every open dialog. The canvas uses a readable view when an overview would shrink 13px code below 12px, with an explicit card picker and overview. Mobile keeps help/sharing in More actions and step details behind an expandable summary. Ordinary resizes retain dragged card positions.
 
+Follow keeps both active cards in a temporary overview throughout transport, then frames the destination at reading size on delivery. This keeps the value visible even across distant cards; the same policy applies to Browser → handler interactions.
+
 Share links encode source and mode only; they start a new session. Context and additional hooks remain later milestones.
 
 ## Why

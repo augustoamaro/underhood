@@ -56,7 +56,7 @@ const groups: { title: string; rows: [string, string][] }[] = [
       ],
       [
         "Show card",
-        "Choose a readable card, or Overview to see the whole scene. More canvas controls holds Follow and Reset positions.",
+        "Choose a readable card, or Overview to see the whole scene. More canvas controls holds Follow and Reset positions. Follow keeps both ends visible during a transfer, then brings the destination closer to read.",
       ],
       [
         "Small screens",

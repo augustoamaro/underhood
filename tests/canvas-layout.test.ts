@@ -4,6 +4,8 @@ import {
   CARD_GAP,
   canvasFrame,
   canvasCardSize,
+  followCanvasTarget,
+  followCameraDuration,
   layoutBounds,
   layoutFor,
   layouts,
@@ -71,6 +73,102 @@ describe("canvas layout", () => {
                 b.y + b.h <= a.y,
             ).toBe(true);
     }
+  });
+});
+
+describe("following values between distant cards", () => {
+  const distant = [
+    { id: "memory", x: 510, y: 35, width: 385, height: 335 },
+    { id: "console", x: 3400, y: 1295, width: 385, height: 230 },
+    { id: "heap", x: 12000, y: 35, width: 385, height: 400 },
+  ];
+  const frameAt = (
+    phase: "source" | "travel" | "receive" | "resolve" | "settled",
+    size: { width: number; height: number },
+  ) => {
+    const plan = followCanvasTarget(phase, "memory", "console");
+    return canvasFrame(
+      size,
+      distant.filter((card) => plan.ids.includes(card.id)),
+      plan.area,
+      plan.overview,
+    );
+  };
+
+  it.each([
+    { width: 390, height: 580 },
+    { width: 1440, height: 620 },
+  ])(
+    "keeps both ends visible throughout travel at $width px, even after dragging the destination far away",
+    (size) => {
+      const pickup = frameAt("source", size);
+      const flight = frameAt("travel", size);
+      expect(flight).toEqual(pickup);
+      // Actual screen bounds matter: a missing endpoint removes MovingValue's
+      // entire rail, even when the camera eventually reaches the right card.
+      for (const card of distant.slice(0, 2)) {
+        const visible = canvasCardSize(size, card.width, card.height);
+        expect(flight.x + card.x * flight.zoom).toBeGreaterThanOrEqual(0);
+        expect(
+          flight.x + (card.x + visible.width) * flight.zoom,
+        ).toBeLessThanOrEqual(size.width);
+        expect(flight.y + card.y * flight.zoom).toBeGreaterThanOrEqual(0);
+        expect(
+          flight.y + (card.y + visible.height) * flight.zoom,
+        ).toBeLessThanOrEqual(size.height);
+      }
+      expect(flight.zoom).toBeGreaterThan(0.1);
+    },
+  );
+
+  it.each(["receive", "resolve", "settled"] as const)(
+    "restores readable destination text during %s",
+    (phase) => {
+      const frame = frameAt(phase, { width: 390, height: 580 });
+      expect(frame.zoom).toBe(1);
+      expect(frame.x + 3400).toBe(12);
+      expect(frame.y + 1295).toBe(78);
+    },
+  );
+});
+
+describe("changing controls while the Follow camera moves", () => {
+  const running = {
+    runKey: "step-3",
+    active: 0,
+    follow: true,
+    paused: false,
+    reduced: false,
+    speed: 0.25,
+  };
+
+  it("reaches the overview immediately when speed changes mid-pickup", () => {
+    expect(followCameraDuration({ ...running, speed: 3 }, running)).toBe(0);
+  });
+
+  it("holds on Pause and resumes immediately without restarting a full pickup", () => {
+    const paused = { ...running, paused: true };
+    expect(followCameraDuration(paused, running)).toBeNull();
+    expect(followCameraDuration(running, paused)).toBe(0);
+  });
+
+  it("leaves manual navigation alone while Follow is off and snaps when reenabled", () => {
+    const disabled = { ...running, follow: false };
+    expect(followCameraDuration(disabled, running)).toBeNull();
+    expect(followCameraDuration(running, disabled)).toBe(0);
+  });
+
+  it("applies a changed motion preference immediately to the current transfer", () => {
+    const reduced = { ...running, reduced: true };
+    expect(followCameraDuration(reduced, running)).toBe(0);
+    expect(followCameraDuration(running, reduced)).toBe(0);
+  });
+
+  it("allows a fresh transfer to ease in before pickup or receipt finishes", () => {
+    const next = { ...running, active: 1, speed: 3 };
+    const duration = followCameraDuration(next, running)!;
+    expect(duration).toBeGreaterThan(0);
+    expect(duration).toBeLessThan(350 / 3);
   });
 });
 
