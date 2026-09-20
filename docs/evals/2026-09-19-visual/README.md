@@ -2,6 +2,8 @@
 
 Data: 19/09/2026 · Versão: 0.4.0 · Base: `1c92bc9` · Branch: `eval/visual-ux-review`.
 
+**Atualização:** as correções e a continuidade do React estão no [relatório de implementação](FOLLOWUP.md). Abaixo permanece o registro da avaliação inicial, antes das correções.
+
 O Underhood tem uma identidade visual consistente e um fluxo didático útil: acompanhar valores entre código, memória e saída funciona nos cenários básicos testados. A prioridade é tornar esse conteúdo legível em telas menores e corrigir divergências de interação. Não há necessidade de começar por uma reformulação estética.
 
 Esta entrega contém avaliação e evidências. Nenhuma correção foi aplicada ao código do produto.

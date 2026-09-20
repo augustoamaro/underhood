@@ -128,7 +128,7 @@ order) and **Browser** (the simulated page, clickable). It shows the machine
 nobody sees: a click runs a handler, `setState` asks for another render, the
 component runs again, the new elements are compared with the old, and one text
 node changes in the browser. Clicks are recorded the way `prompt()` answers
-are, so Previous, Replay and share links keep working.
+are, so Previous and Replay keep working; share links currently carry the program, not its recorded interactions.
 
 The design, the phases (R1 to R4, each with its "done when") and a guide for
 whoever continues are in `docs/react-design.md`.
@@ -156,44 +156,21 @@ which is also what the camera follows on a phone; the help dialog explains the
 mode; and every React example is run through the real React in
 `tests/react-parity.test.ts`, which compares the first page, tag by tag.
 
-Left for later: parity after clicks (it needs a DOM in the tests), context,
-`useReducer`, `useRef`, `useMemo`, and a flight of its own for a click (from
-the Browser card to the handler in the code).
+R5 follow-up: live DOM parity after interactions now compares batching, keyed identity, effect cleanup/unmount, text input and checkboxes against real React. Clicks and changes have their own Browser → code flight. Checked/disabled fidelity, collection between interactions and visible feedback at the 60-interaction session limit are covered by regressions. Small screens open at a readable scale and retain access to help/sharing.
+
+Left for later: context, `useReducer`, `useRef`, `useMemo` / `useCallback`, and optionally sharing the recorded interaction history. Current share links reopen the program from the beginning.
 
 ### Probably never
 
 Modules, the DOM, `fetch`, generators, real TypeScript type checking.
 
-## Beyond JavaScript (ideas, not started)
+## Beyond JavaScript
 
-Talked through on 2026-09-19. The architecture has two halves: the parser and
-interpreter, which only understand JavaScript, and events + snapshots +
-playback + canvas (rails, timeline, Predict, breakpoints, Share), which only
-understand "a value left here and arrived there". The two ideas below reuse
-different halves.
+The React model described above extends the interpreter with JSX, hooks and
+reconciliation. The idea below would instead reuse events, snapshots and
+playback without extending that interpreter.
 
-### React (large, after classes and asynchrony)
-
-A **model** of React inside the interpreter, the way `prompt()` is modeled;
-running the real React would break the rule that no host code ever runs.
-
-Much of the base exists: a component is a function call (frames on the stack),
-`const [n, setN] = useState(0)` is destructuring, and closures are already
-drawn, so a **stale closure** would be visible on screen, which is where most
-learners get stuck. A click on a button would work like `prompt()`: the trace
-suspends, the learner acts on a "screen" card, and the trace is regenerated
-with the same prefix.
-
-Missing: JSX (Babel parses it; elements become boxes in the heap), hooks as
-modeled built-ins, new events (render, hook read, diff, commit, effect), and
-new cards (component tree, hook slots of each component, the screen).
-
-The limit is `useEffect` with `fetch`: it needs step 4, and `fetch` and the DOM
-are under "Probably never". Without them the subset is `useState`, `useRef`,
-`useMemo`, props, `key` and reconciliation, and synchronous effects. About the
-size of the heap or larger.
-
-### AI Engineer: the agent loop (smaller, almost a second product)
+### AI Engineer: the agent loop (idea, not started)
 
 The audience is the AI Engineer, not the researcher: one builds the engine, the
 other builds the car around it. So the model is a **closed card**: context goes

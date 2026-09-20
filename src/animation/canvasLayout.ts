@@ -213,6 +213,78 @@ export type CardBox = {
   width: number;
   height: number;
 };
+export type CanvasSize = { width: number; height: number };
+
+/** Clear the tools and the active-card tag without wasting a short canvas. */
+export function canvasPadding({ width, height }: CanvasSize) {
+  const side = width < 720 ? 12 : 24;
+  return { top: height < 360 ? 64 : 78, right: side, bottom: 12, left: side };
+}
+
+/** Scroll card contents instead of scaling the text to fit a small screen. */
+export function canvasCardSize(
+  size: CanvasSize,
+  width: number,
+  height: number,
+) {
+  const padding = canvasPadding(size);
+  return {
+    width: Math.min(
+      width,
+      Math.max(1, size.width - padding.left - padding.right),
+    ),
+    height: Math.min(
+      height,
+      Math.max(1, size.height - padding.top - padding.bottom),
+    ),
+  };
+}
+
+/** Keep the overview only when its 13px code is still at least 12px. Otherwise
+ * open at the requested card's top, retaining readable text and nearby cards.
+ * The explicit overview is allowed to trade reading size for orientation. */
+export function canvasFrame(
+  size: CanvasSize,
+  boxes: CardBox[],
+  focusId = "code",
+  overview = false,
+) {
+  if (!boxes.length || size.width <= 0 || size.height <= 0)
+    return { x: 0, y: 0, zoom: 1, focused: false };
+  // Use the same preferred-to-visible width as the rendered cards. React
+  // Flow's measurements can still describe the previous viewport on first
+  // load or resize; they must not make the camera shrink already-sized text.
+  boxes = boxes.map((box) => ({
+    ...box,
+    width: canvasCardSize(size, box.width, box.height).width,
+  }));
+  const padding = canvasPadding(size);
+  const width = Math.max(1, size.width - padding.left - padding.right);
+  const height = Math.max(1, size.height - padding.top - padding.bottom);
+  const left = Math.min(...boxes.map((b) => b.x));
+  const top = Math.min(...boxes.map((b) => b.y));
+  const boundsWidth = Math.max(...boxes.map((b) => b.x + b.width)) - left;
+  const boundsHeight = Math.max(...boxes.map((b) => b.y + b.height)) - top;
+  const fit = Math.min(1, width / boundsWidth, height / boundsHeight);
+  // A selected card stays anchored while its contents resize. Centering its
+  // temporarily smaller measured height can leave the expanded card clipped.
+  if (overview || (boxes.length > 1 && fit >= 12 / 13)) {
+    return {
+      x: padding.left + (width - boundsWidth * fit) / 2 - left * fit,
+      y: padding.top + (height - boundsHeight * fit) / 2 - top * fit,
+      zoom: fit,
+      focused: false,
+    };
+  }
+  const card = boxes.find((b) => b.id === focusId) ?? boxes[0];
+  const zoom = Math.min(1, width / card.width);
+  return {
+    x: padding.left - card.x * zoom,
+    y: padding.top - card.y * zoom,
+    zoom,
+    focused: true,
+  };
+}
 /**
  * Cards grow with their content. Working from the top, each card that would
  * sit on, or too close under, one already placed moves down just enough. The

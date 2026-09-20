@@ -54,6 +54,14 @@ const groups: { title: string; rows: [string, string][] }[] = [
         "Canvas",
         "Scroll to zoom, drag the background to pan, drag cards by their title.",
       ],
+      [
+        "Show card",
+        "Choose a readable card, or Overview to see the whole scene. More canvas controls holds Follow and Reset positions.",
+      ],
+      [
+        "Small screens",
+        "Open More actions for sharing and help. Tap the step summary to show its explanation and timeline.",
+      ],
     ],
   },
 ];
@@ -119,8 +127,12 @@ export function HelpDialog({
               first; only then the commit changes the Browser card, touching
               only what differs from the last render. When nothing is left to
               do, the page waits for you: click or type in the Browser card, and
-              what you did becomes the next steps (Previous and Replay repeat
-              it). Setting state never changes the variable; it asks for another
+              what you did travels to the handler in the code and becomes the
+              next steps (Previous and Replay repeat it). Text inputs send
+              target.value; checkboxes send target.checked. Disabled inputs do
+              not accept changes. A run records up to 60 interactions; Reset
+              starts a fresh run. Share opens the program from the beginning.
+              Setting state never changes the variable; it asks for another
               render. Effects run after the commit. Here: components, props and
               children, fragments, conditionals, lists with key, useState,
               useEffect, custom hooks, onClick and onChange. Not here: context,

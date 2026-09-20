@@ -149,3 +149,105 @@
   background: #a596fa1f;
   border-color: #a596fa59;
 }
+
+.canvas-card-menu .menu-button {
+  min-width: 106px;
+  height: 27px;
+  font-size: 11px;
+}
+.canvas-card-menu .menu-list {
+  left: 0;
+  right: auto;
+  min-width: 150px;
+  max-height: min(340px, 55dvh);
+}
+.canvas-more {
+  position: relative;
+}
+.canvas-more > summary {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  color: #c7d2e4;
+  border-radius: 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.canvas-more > summary::-webkit-details-marker {
+  display: none;
+}
+.canvas-more > summary:hover,
+.canvas-more[open] > summary {
+  background: #2c3749;
+}
+.canvas-more-actions {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 185px;
+  padding: 5px;
+  border: 1px solid #343641;
+  border-radius: 8px;
+  background: #1b1d25;
+  box-shadow: 0 14px 40px #0009;
+}
+.canvas-more-actions button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 32px;
+  gap: 9px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+.execution-canvas .runtime-card > .panel {
+  max-height: var(--canvas-card-height);
+}
+.execution-canvas[data-constrained="true"] .runtime-card > .panel {
+  min-height: 0;
+  overflow: auto;
+}
+.execution-canvas[data-constrained="true"]
+  .runtime-card
+  > .panel
+  > .panel-heading {
+  flex-shrink: 0;
+}
+.execution-canvas[data-constrained="true"]
+  .runtime-card
+  > .panel
+  > :not(.panel-heading):not(.panel-note) {
+  min-height: 0;
+}
+.workspace .execution-canvas[data-compact="true"] .canvas-tools {
+  top: 4px;
+  height: 32px;
+}
+@media (max-width: 719px) {
+  .workspace .execution-canvas .canvas-tools {
+    left: 12px;
+    right: 12px;
+    padding-inline: 4px;
+    gap: 4px;
+  }
+  .canvas-card-menu .menu-button {
+    min-width: 92px;
+    max-width: 110px;
+    padding-inline: 6px;
+  }
+  .canvas-card-menu .menu-button > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .canvas-actions {
+    gap: 2px;
+  }
+  .canvas-tools-divider {
+    margin-inline: 2px;
+  }
+  .canvas-zoom {
+    min-width: 32px;
+  }
+}

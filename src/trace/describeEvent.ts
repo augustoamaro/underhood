@@ -420,11 +420,13 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title:
           event.kind === "input"
-            ? `You typed ${JSON.stringify(event.typed ?? "")}: run its onChange.`
+            ? event.checked === undefined
+              ? `You typed ${JSON.stringify(event.typed ?? "")}: run its onChange.`
+              : `You ${event.checked ? "checked" : "unchecked"} the checkbox: run its onChange.`
             : `You clicked <${event.tag}>: run its onClick.`,
         detail:
           "The page called back into the program. The function that runs is the one the last render put there, and it still sees that render's values.",
-        label: "Click",
+        label: event.kind === "input" ? "Change input" : "Click",
         tone: "rose",
         route: ["Browser", "Code"],
       };

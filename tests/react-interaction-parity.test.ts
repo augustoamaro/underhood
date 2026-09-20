@@ -1,0 +1,281 @@
+// @vitest-environment jsdom
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import ts from "typescript";
+import * as React from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { interpret } from "../src/interpreter/interpreter";
+import { BrowserPanel } from "../src/visualization/BrowserPanel";
+import type { DomNode, Interaction } from "../src/trace/events";
+
+beforeAll(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
+afterAll(() => vi.unstubAllGlobals());
+const roots: Root[] = [];
+afterEach(async () => {
+  await React.act(async () => {
+    for (const root of roots.splice(0)) root.unmount();
+  });
+  document.body.replaceChildren();
+});
+
+type PageNode =
+  | string
+  | {
+      tag: string;
+      attributes: Record<string, string>;
+      input?: { value: string; checked: boolean; disabled: boolean };
+      children: PageNode[];
+    };
+
+// IDs are intentionally isolated by BrowserPanel, and data-* / readOnly are
+// preview controls. Compare every other attribute, including classes, types,
+// placeholders and disabled; input value/checked use their live DOM properties.
+function pageShape(parent: Node): PageNode[] {
+  const result: PageNode[] = [];
+  for (const node of parent.childNodes) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent ?? "";
+      if (!text) continue;
+      const last = result.at(-1);
+      if (typeof last === "string") result[result.length - 1] = last + text;
+      else result.push(text);
+    } else if (node instanceof HTMLElement) {
+      const input = node instanceof HTMLInputElement;
+      result.push({
+        tag: node.localName,
+        attributes: Object.fromEntries(
+          [...node.attributes]
+            .filter(
+              ({ name }) =>
+                ![
+                  "id",
+                  "data-anchor",
+                  "data-dom-node",
+                  "data-clickable",
+                  "readonly",
+                ].includes(name) &&
+                !(input && (name === "value" || name === "checked")),
+            )
+            .map(({ name, value }) => [name, value]),
+        ),
+        ...(input
+          ? {
+              input: {
+                value: node.value,
+                checked: node.checked,
+                disabled: node.disabled,
+              },
+            }
+          : {}),
+        children: pageShape(node),
+      });
+    }
+  }
+  return result;
+}
+
+function nodeWithId(nodes: DomNode[], id: string): DomNode | undefined {
+  for (const node of nodes) {
+    if (node.attributes.some((a) => a.name === "id" && a.value === id))
+      return node;
+    const child = nodeWithId(node.children, id);
+    if (child) return child;
+  }
+}
+
+/** Only hard-coded, trusted test fixtures run in the host React runtime. */
+async function compareWithReact(code: string) {
+  const reference = document.createElement("div");
+  const preview = document.createElement("div");
+  document.body.append(reference, preview);
+  const referenceRoot = createRoot(reference);
+  const previewRoot = createRoot(preview);
+  roots.push(referenceRoot, previewRoot);
+  const logs: unknown[][] = [];
+  const interactions: Interaction[] = [];
+  let trace = interpret(code, { mode: "react", interactions });
+  const js = ts.transpileModule(code, {
+    compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  await React.act(async () => {
+    new Function("React", "useState", "useEffect", "render", "console", js)(
+      React,
+      React.useState,
+      React.useEffect,
+      (element: React.ReactElement) => referenceRoot.render(element),
+      { log: (...values: unknown[]) => logs.push(values) },
+    );
+  });
+
+  async function compare() {
+    expect(trace.error).toBeUndefined();
+    const state = trace.steps.at(-1)!.state;
+    await React.act(async () => {
+      previewRoot.render(
+        React.createElement(BrowserPanel, {
+          dom: state.react!.dom,
+          waiting: true,
+          onInteract: (action) => interactions.push(action),
+        }),
+      );
+    });
+    expect(pageShape(preview.querySelector(".browser-page")!)).toEqual(
+      pageShape(reference),
+    );
+    expect(state.console.map((entry) => entry.values)).toEqual(logs);
+  }
+
+  function elements(id: string) {
+    const node = nodeWithId(trace.steps.at(-1)!.state.react!.dom, id);
+    expect(node, `the simulated page contains #${id}`).toBeDefined();
+    const real = reference.querySelector<HTMLElement>(`#${id}`)!;
+    const simulated = preview.querySelector<HTMLElement>(
+      `[data-dom-node="${node!.id}"]`,
+    )!;
+    expect(real).not.toBeNull();
+    expect(simulated).not.toBeNull();
+    return { real, simulated };
+  }
+
+  async function interact(id: string, value?: string) {
+    const { real, simulated } = elements(id);
+    const before = interactions.length;
+    await React.act(async () => {
+      for (const element of [real, simulated]) {
+        if (value === undefined) element.click();
+        else {
+          // Bypass React's value tracker just as a browser edit would, then
+          // deliver a native input event through the real event system.
+          Object.getOwnPropertyDescriptor(
+            HTMLInputElement.prototype,
+            "value",
+          )!.set!.call(element, value);
+          element.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      }
+    });
+    expect(interactions).toHaveLength(before + 1);
+    trace = interpret(code, { mode: "react", interactions });
+    await compare();
+  }
+
+  await compare();
+  return { interact, elements, reference, logs };
+}
+
+describe("the page after interactions, side by side with live React", () => {
+  it("keeps counter state, changing attributes, and batched updates in sync", async () => {
+    const page = await compareWithReact(`function Counter() {
+  const [n, setN] = useState(0);
+  return <section className={n > 1 ? "advanced" : "initial"}>
+    <p>{n}</p>
+    <button id="count" type="button" onClick={() => setN(n + 1)}>Count</button>
+    <button id="replace" type="button" onClick={() => { setN(n + 1); setN(n + 1); }}>Replace twice</button>
+    <button id="update" type="button" onClick={() => { setN((v) => v + 1); setN((v) => v + 1); }}>Update twice</button>
+    <button type="button" disabled={n < 2}>Ready</button>
+  </section>;
+}
+render(<Counter />);`);
+    await page.interact("count");
+    await page.interact("count");
+    await page.interact("replace");
+    await page.interact("update");
+    expect(page.reference.querySelector("p")!.textContent).toBe("5");
+  });
+
+  it("keeps each keyed row's state and DOM identity when reordered", async () => {
+    const page = await compareWithReact(`function Row({ name }) {
+  const [n, setN] = useState(0);
+  return <li><button id={name} type="button" onClick={() => setN(n + 1)}>{name}: {n}</button></li>;
+}
+function List() {
+  const [names, setNames] = useState(["a", "b", "c"]);
+  return <div>
+    <button id="rotate" type="button" onClick={() => setNames([names[2], names[0], names[1]])}>Rotate</button>
+    <ul>{names.map((name) => <Row key={name} name={name} />)}</ul>
+  </div>;
+}
+render(<List />);`);
+    const original = page.elements("a");
+    await page.interact("a");
+    await page.interact("rotate");
+    expect(page.reference.querySelector("ul")!.textContent).toBe(
+      "c: 0a: 1b: 0",
+    );
+    expect(page.elements("a").real).toBe(original.real);
+    expect(page.elements("a").simulated).toBe(original.simulated);
+    await page.interact("a");
+    await page.interact("rotate");
+    expect(page.reference.querySelector("ul")!.textContent).toBe(
+      "b: 0c: 0a: 2",
+    );
+  });
+
+  it("matches effect cleanup on dependency change, unmount, and remount", async () => {
+    const page = await compareWithReact(`function Child() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    console.log("effect", n);
+    return () => console.log("cleanup", n);
+  }, [n]);
+  return <button id="child" type="button" onClick={() => setN(n + 1)}>Child {n}</button>;
+}
+function App() {
+  const [visible, setVisible] = useState(true);
+  return <div>
+    <button id="toggle" type="button" onClick={() => setVisible(!visible)}>Toggle</button>
+    {visible && <Child />}
+  </div>;
+}
+render(<App />);`);
+    await page.interact("child");
+    await page.interact("toggle");
+    await page.interact("toggle");
+    expect(page.logs).toEqual([
+      ["effect", 0],
+      ["cleanup", 0],
+      ["effect", 1],
+      ["cleanup", 1],
+      ["effect", 0],
+    ]);
+    expect(page.elements("child").real.textContent).toBe("Child 0");
+  });
+
+  it("matches controlled text input values after typing and clearing", async () => {
+    const page = await compareWithReact(`function Form() {
+  const [name, setName] = useState("");
+  return <div>
+    <input id="name" type="text" className="name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
+    <p>Hello, {name || "?"}</p>
+  </div>;
+}
+render(<Form />);`);
+    await page.interact("name", "Ada");
+    await page.interact("name", "Ada & José");
+    await page.interact("name", "");
+    expect(page.reference.querySelector("p")!.textContent).toBe("Hello, ?");
+  });
+
+  it("matches checked properties when a controlled checkbox is toggled", async () => {
+    const page = await compareWithReact(`function Form() {
+  const [accepted, setAccepted] = useState(false);
+  return <div>
+    <input id="accept" type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+    <p>{accepted ? "Accepted" : "Waiting"}</p>
+    <button type="button" disabled={!accepted}>Continue</button>
+  </div>;
+}
+render(<Form />);`);
+    await page.interact("accept");
+    expect(page.reference.querySelector("p")!.textContent).toBe("Accepted");
+    await page.interact("accept");
+    expect(page.reference.querySelector("p")!.textContent).toBe("Waiting");
+  });
+});

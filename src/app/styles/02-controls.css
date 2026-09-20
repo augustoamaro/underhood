@@ -390,3 +390,43 @@
 .app-header .example-menu {
   margin-right: auto;
 }
+
+/* Keep transport on one row; labels yield before controls disappear. */
+@media (max-width: 720px) {
+  .hud-top .playground-toolbar {
+    padding: 6px 12px;
+    gap: 5px;
+  }
+  .hud-top .controls {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .hud-top .play-button {
+    min-width: 32px;
+    width: 32px;
+    padding-inline: 0;
+    font-size: 0;
+    gap: 0;
+  }
+  .hud-top .step-button {
+    padding-inline: 7px;
+  }
+  .hud-top .step-controls {
+    gap: 3px;
+  }
+  .hud-top .reset-button {
+    margin-left: 0;
+  }
+  .hud-top .speed-menu .menu-button {
+    min-width: 46px;
+    padding-inline: 6px;
+  }
+  .hud-top .predict-toggle {
+    padding-inline: 7px;
+  }
+  .hud-top .execution-status {
+    padding: 0;
+    min-height: 18px;
+  }
+}

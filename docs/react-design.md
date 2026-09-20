@@ -13,6 +13,14 @@ instead of inside it, so `prompt()` answers keep their indices. It is
 also a handoff: whoever builds it (a person or another agent) should be able to
 start from this file alone. The last section says how this repo is worked on.
 
+## Follow-up: interaction fidelity and readable playback
+
+This follow-up adds a Browser → handler flight for clicks, text and checkbox changes. Real React and the actual BrowserPanel are mounted in a test DOM and compared after interactions, including keyed identity and effect cleanup. Checkboxes preserve `checked` / `disabled` and deliver `target.checked`; transient event and render objects are collected after each settled interaction while state/listener/effect roots stay alive. At 60 recorded interactions the UI offers a new run instead of silently ignoring input.
+
+Playback shortcuts yield to every open dialog. The canvas uses a readable view when an overview would shrink 13px code below 12px, with an explicit card picker and overview. Mobile keeps help/sharing in More actions and step details behind an expandable summary. Ordinary resizes retain dragged card positions.
+
+Share links encode source and mode only; they start a new session. Context and additional hooks remain later milestones.
+
 ## Why
 
 The visualizer shows what JavaScript does with a program. React adds a second
@@ -158,10 +166,11 @@ type RuntimeState = { …; react?: { tree: TreeNode[]; dom: DomNode[]; waiting: 
 - **User events reuse the prompt mechanism.** When everything is settled and
   a listener exists, the run ends with `pendingInteraction` (as it ends with
   `pendingInput` today). A click in the Browser card appends
-  `{ kind: "click", target }` to `inputs`, the trace is interpreted again, its
+  `{ kind: "click", target }` to `interactions`, the trace is interpreted again, its
   prefix stays identical, and the cursor moves to the new step. Typing in an
-  input is `{ kind: "input", target, value }`, delivered as `e.target.value`.
-  `InterpreterOptions.inputs` becomes `(string | null | Interaction)[]`.
+  input is `{ kind: "input", target, value, checked?: boolean }`, delivered as
+  `e.target.value` and, for checkboxes, `e.target.checked`.
+  `InterpreterOptions.interactions` is separate from prompt `inputs`.
 - **The Browser card draws the simulated DOM with real elements**, built by
   the app from `DomNode`s: only whitelisted tags and attributes, never a
   string of HTML, never anything the program wrote as markup. Handlers are
@@ -181,7 +190,7 @@ its sentence in `describeEvent.ts` and its route on the rails
 
 Beside the existing budgets: 60 DOM nodes, 25 component instances, 25 renders
 per interaction ("Too many re-renders", React's own words, and not catchable),
-30 interactions per session. Tags: `div span p h1 h2 h3 ul ol li button input
+60 interactions per session, with a visible limit notice and Reset action. Tags: `div span p h1 h2 h3 ul ol li button input
 label strong em section`. Attributes: `className id type value placeholder
 checked disabled`, `key`, `children`, and the listeners `onClick onChange`.
 `style`, `dangerouslySetInnerHTML`, `href`, `src` and every other listener are
@@ -205,7 +214,7 @@ committed before the next starts.
 | Phase | Adds                                                                                                                                           | Done when                                                                                                                        |
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | R1    | Mode selector and `#react=` links; parser per mode; JSX → elements; first render of nested components with props; Components and Browser cards | A static component tree renders into the Browser card step by step; JS·TS mode is byte-for-byte unchanged (all tests pass)       |
-| R2    | `useState`, `onClick`, recorded interactions, re-render, reconcile by position, commit of the difference, batching                             | Clicking the counter in the Browser adds steps ending in one `dom-text`; Previous, Replay and the share link reproduce the click |
+| R2    | `useState`, `onClick`, recorded interactions, re-render, reconcile by position, commit of the difference, batching                             | Clicking the counter in the Browser adds steps ending in one `dom-text`; Previous and Replay reproduce the click (Share currently carries only the program) |
 | R3    | `useEffect` with deps and cleanup, keys and `move`, unmount, `onChange` with controlled inputs, custom hooks                                   | A todo list adds, removes and reorders with the right operations; an effect's cleanup is seen running                            |
 | R4    | Examples (Counter, Props, Conditional, List & keys, Effect, Form), help text, README, phone layout, full browser pass                          | Every example matches what real React prints and paints, checked side by side                                                    |
 

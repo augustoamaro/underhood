@@ -8,13 +8,23 @@ export function CurrentStep({
   event,
   index,
   changes,
+  interactionLimitReached = false,
 }: {
   event?: ExecutionEvent;
   index: number;
   /** What this step changed, shown once its values have arrived. */
   changes: Change[];
+  interactionLimitReached?: boolean;
 }) {
-  const detail = describeEvent(event);
+  const detail = interactionLimitReached
+    ? {
+        ...describeEvent(event),
+        title: "This run reached its interaction limit.",
+        detail:
+          "Reset to record more interactions. Previous and the timeline still let you explore this run.",
+        route: ["Browser", "Reset"],
+      }
+    : describeEvent(event);
   const journey = useJourney();
   const shown = journey.settled ? changes : [];
   return (

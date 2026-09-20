@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import {
@@ -26,6 +27,7 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  Ellipsis,
 } from "lucide-react";
 import { useJourney } from "../animation/useJourney";
 import type { ExecutionEvent, LoopKind, RuntimeState } from "../trace/events";
@@ -35,6 +37,8 @@ import {
   INPUT_HEIGHT,
   STEPS_HEIGHT,
   arranged,
+  canvasCardSize,
+  canvasFrame,
   layoutFor,
   layouts,
   notifyLayout,
@@ -42,6 +46,7 @@ import {
   type CardArea,
   type LayoutKind,
 } from "../animation/canvasLayout";
+import { Menu } from "../components/Menu";
 import { MemoryPanel } from "./MemoryPanel";
 import { ExecutionFlow } from "./ExecutionFlow";
 import { CallStack } from "./CallStack";
@@ -86,21 +91,19 @@ const initialNodes: CardNode[] = (Object.keys(positions) as CardArea[]).map(
     deletable: false,
   }),
 );
-/** Top padding clears the floating tools and a card's Origin / Destination tag. */
-/** Narrower than this, one card is legible at a time. */
-const NARROW = 720;
-/** Framing a single card on a phone: tight at the sides, but the top still
-    clears the floating tools and the card's Origin / Destination tag. */
-const ONE_CARD = {
-  top: "84px",
-  right: "12px",
-  bottom: "12px",
-  left: "12px",
-} as const;
-const FIT = {
-  padding: { top: "84px", right: "32px", bottom: "32px", left: "32px" },
-  maxZoom: 1,
-} as const;
+const cardLabels: Record<CardArea, string> = {
+  code: "Code",
+  memory: "Memory",
+  evaluation: "Evaluation",
+  stack: "Call stack",
+  console: "Output",
+  heap: "Heap",
+  loop: "Event loop",
+  input: "Input",
+  components: "Components",
+  browser: "Browser",
+  steps: "Steps",
+};
 
 /** The wheel zooms the canvas, except over card content that can scroll. */
 function useScrollBeforeZoom() {
@@ -202,14 +205,26 @@ function CanvasTools({
   onFollow,
   steps,
   onSteps,
+  onFit,
+  onFocus,
+  cards,
+  selected,
+  onCard,
+  onManualZoom,
 }: {
   resetLayout: () => void;
   follow: boolean;
   onFollow: () => void;
   steps: boolean;
   onSteps: () => void;
+  onFit: () => void;
+  onFocus: () => void;
+  cards: CardArea[];
+  selected: CardArea | "all";
+  onCard: (area: CardArea | "all") => void;
+  onManualZoom: () => void;
 }) {
-  const { zoomIn, zoomOut, fitView } = useReactFlow<CardNode>();
+  const { zoomIn, zoomOut } = useReactFlow<CardNode>();
   const { zoom } = useViewport();
   const journey = useJourney();
   const transfer = journey.transfers[journey.active];
@@ -220,11 +235,25 @@ function CanvasTools({
   const duration = journey.reduced ? 0 : 180;
   return (
     <div className="canvas-tools" aria-label="Canvas controls">
+      <Menu
+        label="Show card"
+        value={selected}
+        options={[
+          { value: "all", label: "Overview" },
+          ...cards.map((area) => ({ value: area, label: cardLabels[area] })),
+        ]}
+        onChange={onCard}
+        showLabel={false}
+        className="canvas-card-menu"
+      />
       <div className="canvas-actions">
         <button
           aria-label="Zoom out"
           title="Zoom out"
-          onClick={() => zoomOut({ duration })}
+          onClick={() => {
+            onManualZoom();
+            void zoomOut({ duration });
+          }}
         >
           <Minus size={15} />
         </button>
@@ -232,7 +261,10 @@ function CanvasTools({
         <button
           aria-label="Zoom in"
           title="Zoom in"
-          onClick={() => zoomIn({ duration })}
+          onClick={() => {
+            onManualZoom();
+            void zoomIn({ duration });
+          }}
         >
           <Plus size={15} />
         </button>
@@ -240,48 +272,74 @@ function CanvasTools({
         <button
           aria-label="Fit all cards"
           title="Fit all cards"
-          onClick={() => fitView({ ...FIT, duration })}
+          onClick={onFit}
         >
           <Maximize size={15} />
         </button>
-        <button
-          aria-label="Focus active cards"
-          title="Focus origin and destination"
-          disabled={!active.length}
-          onClick={() =>
-            fitView({
-              nodes: active.map((id) => ({ id })),
-              padding: 0.22,
-              maxZoom: 1.1,
-              duration,
-            })
-          }
+        <details
+          className="canvas-more"
+          data-owns-keys
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !event.currentTarget.open) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector("summary")?.focus();
+          }}
         >
-          <Focus size={15} />
-        </button>
-        <button
-          aria-label="Steps card"
-          aria-pressed={steps}
-          title="List the steps so far, in words"
-          onClick={onSteps}
-        >
-          <ListChecks size={15} />
-        </button>
-        <button
-          aria-label="Follow the value"
-          aria-pressed={follow}
-          title="Keep the camera on the value as it travels"
-          onClick={onFollow}
-        >
-          <LocateFixed size={15} />
-        </button>
-        <button
-          aria-label="Reset card positions"
-          title="Reset card positions"
-          onClick={resetLayout}
-        >
-          <RotateCcw size={14} />
-        </button>
+          <summary
+            aria-label="More canvas controls"
+            title="More canvas controls"
+          >
+            <Ellipsis size={17} />
+          </summary>
+          <div
+            className="canvas-more-actions"
+            onClick={(event) => {
+              const details = event.currentTarget.closest("details");
+              if (details) {
+                details.open = false;
+                details.querySelector("summary")?.focus();
+              }
+            }}
+          >
+            <button
+              aria-label="Focus active cards"
+              title="Focus origin and destination"
+              disabled={!active.length}
+              onClick={onFocus}
+            >
+              <Focus size={15} />
+              <span>Focus active cards</span>
+            </button>
+            <button
+              aria-label="Steps card"
+              aria-pressed={steps}
+              title="List the steps so far, in words"
+              onClick={onSteps}
+            >
+              <ListChecks size={15} />
+              <span>Steps card</span>
+            </button>
+            <button
+              aria-label="Follow the value"
+              aria-pressed={follow}
+              title="Keep the camera on the value as it travels"
+              onClick={onFollow}
+            >
+              <LocateFixed size={15} />
+              <span>Follow the value</span>
+            </button>
+            <button
+              aria-label="Reset card positions"
+              title="Reset card positions"
+              onClick={resetLayout}
+            >
+              <RotateCcw size={14} />
+              <span>Reset positions</span>
+            </button>
+          </div>
+        </details>
       </div>
     </div>
   );
@@ -289,8 +347,16 @@ function CanvasTools({
 function CanvasScene(p: Props) {
   const [nodes, setNodes, onNodesChange] =
     useNodesState<CardNode>(initialNodes);
-  const { fitView, setViewport } = useReactFlow<CardNode>();
+  const { fitView, setViewport, getNodes } = useReactFlow<CardNode>();
   const canvas = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [reading, setReading] = useState(false);
+  const [selected, setSelected] = useState<CardArea | "all">("code");
+  const camera = useRef<{
+    area: CardArea;
+    ids?: string[];
+    overview: boolean;
+  } | null>({ area: "code", overview: false });
   const [layout, setLayout] = useState<LayoutKind>("grid");
   const hasInput = useRef(false);
   const showInput = !!p.inputPanel;
@@ -307,6 +373,37 @@ function CanvasScene(p: Props) {
   const hasLoop = useRef(false);
   const hasReact = useRef(false);
   const value = useMemo(() => p, [p]);
+  function frameCards(
+    area: CardArea = "code",
+    ids?: string[],
+    overview = false,
+    duration = 0,
+  ) {
+    const box = canvas.current?.getBoundingClientRect();
+    if (!box) return;
+    const boxes = getNodes()
+      .filter((n) => !n.hidden && (!ids || ids.includes(n.id)))
+      .map((n) => ({
+        id: n.id,
+        ...n.position,
+        width:
+          n.id === "code"
+            ? p.editing
+              ? CODE_EDITING_WIDTH
+              : CODE_WIDTH
+            : CARD_WIDTH,
+        height: n.measured?.height ?? (Number(n.style?.height) || 330),
+      }));
+    if (!boxes.length) return;
+    camera.current = { area, ids, overview };
+    const frame = canvasFrame(box, boxes, area, overview);
+    if (!ids && !overview) setReading(frame.focused);
+    setSelected(overview || (!ids && !frame.focused) ? "all" : area);
+    void setViewport(
+      { x: frame.x, y: frame.y, zoom: frame.zoom },
+      { duration },
+    );
+  }
   function arrange() {
     const box = canvas.current?.getBoundingClientRect();
     const kind = box
@@ -332,32 +429,20 @@ function CanvasScene(p: Props) {
       })),
     );
     requestAnimationFrame(() => {
-      // On a phone the whole scene is too small to read, so it opens on the
-      // code, the first thing to read: as wide as the screen, its top just
-      // below the floating tools, the empty foot of the card left below. From
-      // the first step the camera follows the value; "Fit all cards" still
-      // shows everything.
-      if (box && box.width < NARROW) {
-        const at = arranged(
-          kind,
-          hasHeap.current,
-          hasSteps.current,
-          hasLoop.current,
-          hasReact.current,
-        ).positions.code;
-        const zoom = Math.min(1, (box.width - 24) / CODE_WIDTH);
-        // A fit waits until the cards are measured, and so does React Flow's
-        // own first fit; the width-fitted view goes in after both.
-        void fitView({ nodes: [{ id: "code" }], padding: ONE_CARD }).then(() =>
-          setViewport({ x: 12 - at.x * zoom, y: 84 - at.y * zoom, zoom }),
-        );
-      } else fitView(FIT);
-      notifyLayout();
+      // Wait for React Flow to measure the mounted cards before choosing
+      // whether the full scene can be read at once.
+      void fitView({ maxZoom: 1 }).then(() => {
+        frameCards();
+        notifyLayout();
+      });
     });
   }
   // Arrange from the measured canvas on mount, and again whenever the input
   // card joins or leaves the scene.
   const arrangeLatest = useRef(arrange);
+  useEffect(() => {
+    arrangeLatest.current = arrange;
+  });
   useEffect(() => {
     hasInput.current = showInput;
     hasHeap.current = showHeap;
@@ -366,23 +451,36 @@ function CanvasScene(p: Props) {
     hasSteps.current = showSteps;
     arrangeLatest.current();
   }, [showInput, showHeap, showSteps, showLoop, showReact]);
-  // Following: on a phone only one card is legible at a time, so the camera
-  // frames the origin and then travels with the value to its destination. It
-  // is on by default only where the whole scene cannot be read at once.
+  const resizeFrame = useRef(() => {});
+  useEffect(() => {
+    resizeFrame.current = () => {
+      const view = camera.current;
+      if (view) frameCards(view.area, view.ids, view.overview);
+    };
+  });
+  useEffect(() => {
+    // Resizing card contents must not reset dragged positions or a manually
+    // chosen camera. Automatic and selected-card views keep their subject.
+    const frame = requestAnimationFrame(() => resizeFrame.current());
+    return () => cancelAnimationFrame(frame);
+  }, [size.width, size.height]);
+  // Follow whenever the overview would make the content too small to read.
   const journey = useJourney();
   const [followChoice, setFollowChoice] = useState<boolean>();
-  const [narrow, setNarrow] = useState(false);
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
     const observer = new ResizeObserver(([entry]) => {
-      setNarrow(entry.contentRect.width < NARROW);
+      setSize({
+        width: entry.contentRect.width,
+        height: entry.contentRect.height,
+      });
       setRoomy(entry.contentRect.width >= 1900);
     });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const follow = followChoice ?? narrow;
+  const follow = followChoice ?? reading;
   const transfer = journey.transfers[journey.active];
   const leaving = journey.phase === "source";
   const target = transfer
@@ -392,23 +490,18 @@ function CanvasScene(p: Props) {
     : undefined;
   useEffect(() => {
     if (!follow || !target) return;
-    const ids = narrow
-      ? [target]
-      : [transfer!.fromArea, transfer!.toArea].filter(
-          (area, i, all) => all.indexOf(area) === i,
-        );
-    fitView({
-      nodes: ids.map((id) => ({ id })),
-      padding: narrow ? ONE_CARD : 0.2,
-      maxZoom: 1,
-      // Slow enough to follow with the eyes: the camera eases out to the
-      // origin, then glides with the value for the length of its trip.
-      duration: journey.reduced ? 0 : (leaving ? 520 : 1100) / p.speed,
-      interpolate: "smooth",
-    });
+    const ids = [transfer!.fromArea, transfer!.toArea].filter(
+      (area, i, all) => all.indexOf(area) === i,
+    );
+    frameCards(
+      target as CardArea,
+      ids,
+      false,
+      journey.reduced ? 0 : (leaving ? 520 : 1100) / p.speed,
+    );
     // The camera moves with the phase of the journey, not with every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [follow, narrow, target, journey.runKey, journey.active]);
+  }, [follow, target, journey.runKey, journey.active]);
   // A waiting prompt must never sit outside the view.
   useEffect(() => {
     if (!p.awaitingInput) return;
@@ -423,45 +516,54 @@ function CanvasScene(p: Props) {
         box.right > view.right ||
         box.bottom > view.bottom)
     )
-      fitView({
-        nodes: [{ id: "input" }, { id: "code" }],
-        padding: 0.15,
-        maxZoom: 1,
-        duration: 180,
-      });
-  }, [p.awaitingInput, fitView]);
+      frameCards("input", ["input", "code"], false, 180);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.awaitingInput]);
   // The editor needs room; while editing it may overlap its neighbours.
   const shown = useMemo(() => {
-    const sized = nodes.map((n) =>
-      n.id === "code"
-        ? {
-            ...n,
-            zIndex: p.editing ? 10 : 0,
-            style: {
-              width: p.editing ? CODE_EDITING_WIDTH : CODE_WIDTH,
-              height: layouts[layout].codeHeight,
-            },
-          }
-        : n.id === "input"
+    const cardSize = (width: number, height: number) =>
+      size.width ? canvasCardSize(size, width, height) : { width, height };
+    const sized = nodes
+      .map((n) =>
+        n.id === "code"
           ? {
               ...n,
-              hidden: !showInput,
-              style: { width: CARD_WIDTH, height: INPUT_HEIGHT },
+              zIndex: p.editing ? 10 : 0,
+              style: {
+                ...cardSize(
+                  p.editing ? CODE_EDITING_WIDTH : CODE_WIDTH,
+                  layouts[layout].codeHeight,
+                ),
+              },
             }
-          : n.id === "steps"
+          : n.id === "input"
             ? {
                 ...n,
-                hidden: !showSteps,
-                style: { width: CARD_WIDTH, height: STEPS_HEIGHT },
+                hidden: !showInput,
+                style: cardSize(CARD_WIDTH, INPUT_HEIGHT),
               }
-            : n.id === "heap"
-              ? { ...n, hidden: !showHeap }
-              : n.id === "loop"
-                ? { ...n, hidden: !showLoop }
-                : n.id === "components" || n.id === "browser"
-                  ? { ...n, hidden: !p.browserPanel }
-                  : n,
-    );
+            : n.id === "steps"
+              ? {
+                  ...n,
+                  hidden: !showSteps,
+                  style: cardSize(CARD_WIDTH, STEPS_HEIGHT),
+                }
+              : n.id === "heap"
+                ? { ...n, hidden: !showHeap }
+                : n.id === "loop"
+                  ? { ...n, hidden: !showLoop }
+                  : n.id === "components" || n.id === "browser"
+                    ? { ...n, hidden: !p.browserPanel }
+                    : n,
+      )
+      .map((n) =>
+        n.id === "code"
+          ? n
+          : {
+              ...n,
+              style: { ...n.style, width: cardSize(CARD_WIDTH, 330).width },
+            },
+      );
     // Cards grow with their content; whatever sits below makes room. While a
     // card is being dragged the layout stays still under the pointer.
     if (sized.some((n) => n.dragging)) return sized;
@@ -489,6 +591,7 @@ function CanvasScene(p: Props) {
     showSteps,
     showLoop,
     layout,
+    size,
   ]);
   // Rails follow cards that were moved out of the way.
   const settled = shown.map((n) => n.position.y).join();
@@ -501,6 +604,15 @@ function CanvasScene(p: Props) {
       <div
         ref={canvas}
         className="execution-canvas"
+        data-compact={size.height > 0 && size.height < 360}
+        data-constrained={size.height > 0 && size.height < 490}
+        style={
+          size.height
+            ? ({
+                "--canvas-card-height": `${canvasCardSize(size, CARD_WIDTH, 10000).height}px`,
+              } as CSSProperties)
+            : undefined
+        }
         data-execution-canvas
         aria-label="Execution canvas"
       >
@@ -512,11 +624,13 @@ function CanvasScene(p: Props) {
             notifyLayout();
           }}
           onMove={notifyLayout}
+          onMoveStart={(event) => {
+            if (event) camera.current = null;
+          }}
           onNodeDrag={notifyLayout}
           onNodeDragStop={notifyLayout}
           fitView
-          fitViewOptions={FIT}
-          minZoom={0.25}
+          minZoom={0.1}
           maxZoom={2.5}
           nodesConnectable={false}
           deleteKeyCode={null}
@@ -540,6 +654,33 @@ function CanvasScene(p: Props) {
           onFollow={() => setFollowChoice(!follow)}
           steps={showSteps}
           onSteps={() => setStepsChoice(!showSteps)}
+          onFit={() => {
+            setFollowChoice(false);
+            frameCards("code", undefined, true, journey.reduced ? 0 : 180);
+          }}
+          onFocus={() => {
+            if (target && transfer)
+              frameCards(
+                target as CardArea,
+                [transfer.fromArea, transfer.toArea],
+                false,
+                journey.reduced ? 0 : 180,
+              );
+          }}
+          cards={shown.filter((n) => !n.hidden).map((n) => n.data.area)}
+          selected={selected}
+          onManualZoom={() => {
+            camera.current = null;
+          }}
+          onCard={(area) => {
+            setFollowChoice(false);
+            frameCards(
+              area === "all" ? "code" : area,
+              area === "all" ? undefined : [area],
+              area === "all",
+              journey.reduced ? 0 : 180,
+            );
+          }}
         />
       </div>
     </SceneContext.Provider>

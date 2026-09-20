@@ -39,17 +39,25 @@ function draw(node: DomNode, act: Act): ReactNode {
     // A controlled input: what it shows is the state. Typing only records
     // what was typed; the program's onChange runs in the interpreter.
     const typing = act && node.listeners.includes("change");
+    const checkbox = attribute("type") === "checkbox";
     return createElement("input", {
       ...props,
       onClick: undefined,
-      type: attribute("type") === "checkbox" ? "checkbox" : "text",
-      value: attribute("value") ?? "",
+      type: checkbox ? "checkbox" : "text",
+      value: attribute("value") ?? (checkbox ? undefined : ""),
+      checked: checkbox ? attribute("checked") === "true" : undefined,
+      disabled: attribute("disabled") === "true",
       placeholder: attribute("placeholder"),
       readOnly: !typing,
       "data-clickable": typing ? true : undefined,
       onChange: typing
-        ? (e: { target: { value: string } }) =>
-            act({ kind: "input", target: node.id, value: e.target.value })
+        ? (e: { target: { value: string; checked: boolean } }) =>
+            act({
+              kind: "input",
+              target: node.id,
+              value: e.target.value,
+              ...(checkbox ? { checked: e.target.checked } : {}),
+            })
         : undefined,
     });
   }
@@ -69,14 +77,17 @@ function draw(node: DomNode, act: Act): ReactNode {
 export function BrowserPanel({
   dom,
   waiting,
+  interactionLimitReached = false,
   onInteract,
 }: {
   dom: DomNode[];
   /** The program is done for now: a click on the page is the next step. */
   waiting: boolean;
+  interactionLimitReached?: boolean;
   onInteract: (action: Interaction) => void;
 }) {
-  const act = waiting ? onInteract : undefined;
+  const accepting = waiting && !interactionLimitReached;
+  const act = accepting ? onInteract : undefined;
   return (
     <section className="panel browser-panel" aria-label="Browser">
       <div className="panel-heading">
@@ -84,12 +95,16 @@ export function BrowserPanel({
           <Globe size={15} /> Browser
         </h2>
         <span className="browser-address">
-          {waiting ? "waiting for a click" : "localhost"}
+          {interactionLimitReached
+            ? "interaction limit reached"
+            : accepting
+              ? "waiting for a click"
+              : "localhost"}
         </span>
       </div>
       <div
         className="browser-page nodrag nopan"
-        data-waiting={waiting}
+        data-waiting={accepting}
         data-anchor="browser-page"
       >
         {dom.length === 0 ? (

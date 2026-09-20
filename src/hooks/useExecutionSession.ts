@@ -7,6 +7,8 @@ import { predictionFor } from "../trace/prediction";
 import { activeLoop } from "../trace/loops";
 import { useJourneyClock } from "../animation/useJourney";
 
+export const INTERACTION_LIMIT = 60;
+
 /** Playback owns the cursor and recorded inputs; the editor only supplies source. */
 export function useExecutionSession(
   code: string,
@@ -46,6 +48,10 @@ export function useExecutionSession(
   );
   const state = step?.state ?? initialState;
   const atEnd = index >= trace.steps.length - 1;
+  const interactionLimitReached =
+    !!trace.pendingInteraction &&
+    atEnd &&
+    interactions.length >= INTERACTION_LIMIT;
   const pendingInput = atEnd ? trace.pendingInput : undefined;
   // A program that fails on its own can still be watched up to its error;
   // one that cannot run (a syntax error, a visualizer limit) cannot.
@@ -186,7 +192,7 @@ export function useExecutionSession(
   function interact(action: Interaction) {
     if (!trace.pendingInteraction || !atEnd || editing) return;
     // Every key typed is one interaction, so the room is generous.
-    if (interactions.length >= 60) return;
+    if (interactionLimitReached) return;
     setInteractions((previous) => [...previous, action]);
     setRestoring(false);
     setMotionPaused(false);
@@ -213,6 +219,9 @@ export function useExecutionSession(
       const target = e.target as HTMLElement;
       if (e.key === "Tab") tabbedIntoCard = true;
       if (
+        document.querySelector(
+          'dialog[open], [role="dialog"][aria-modal="true"]',
+        ) ||
         ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
         target.isContentEditable ||
         target.closest("[data-owns-keys]") ||
@@ -289,7 +298,9 @@ export function useExecutionSession(
     score,
     answerInput,
     interact,
-    waitingForClick: !!trace.pendingInteraction && atEnd,
+    waitingForClick:
+      !!trace.pendingInteraction && atEnd && !interactionLimitReached,
+    interactionLimitReached,
     seek,
   };
 }

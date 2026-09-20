@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   arranged,
   CARD_GAP,
+  canvasFrame,
+  canvasCardSize,
   layoutBounds,
   layoutFor,
   layouts,
@@ -68,6 +70,98 @@ describe("canvas layout", () => {
                 a.y + a.h <= b.y ||
                 b.y + b.h <= a.y,
             ).toBe(true);
+    }
+  });
+});
+
+describe("readable canvas framing", () => {
+  const cards = [
+    { id: "code", x: 30, y: 35, width: 430, height: 690 },
+    { id: "memory", x: 510, y: 35, width: 385, height: 335 },
+    { id: "heap", x: 955, y: 35, width: 385, height: 400 },
+    { id: "evaluation", x: 1400, y: 35, width: 385, height: 400 },
+    { id: "console", x: 1400, y: 495, width: 385, height: 230 },
+  ];
+
+  it.each([
+    { width: 768, height: 750 },
+    { width: 1366, height: 480 },
+  ])(
+    "opens on readable code when the whole scene is too small at $width px",
+    (size) => {
+      const frame = canvasFrame(size, cards, "code");
+      expect(frame.focused).toBe(true);
+      expect(frame.zoom * 13).toBeGreaterThanOrEqual(12);
+      expect(frame.x + 30 * frame.zoom).toBeGreaterThanOrEqual(12);
+      expect(frame.y + 35 * frame.zoom).toBeLessThanOrEqual(78);
+    },
+  );
+
+  it("preserves a legible overview on a large canvas", () => {
+    const frame = canvasFrame({ width: 2560, height: 937 }, cards, "code");
+    expect(frame.focused).toBe(false);
+    expect(frame.zoom).toBe(1);
+    expect(frame.x + 1785).toBeLessThan(2560);
+    expect(frame.y + 725).toBeLessThan(937);
+  });
+
+  it("lets the explicit overview show every card even below the reading scale", () => {
+    const frame = canvasFrame({ width: 768, height: 750 }, cards, "code", true);
+    expect(frame.focused).toBe(false);
+    expect(frame.zoom).toBeLessThan(12 / 13);
+    for (const card of cards) {
+      expect(frame.x + card.x * frame.zoom).toBeGreaterThanOrEqual(0);
+      expect(frame.x + (card.x + card.width) * frame.zoom).toBeLessThanOrEqual(
+        768,
+      );
+      expect(frame.y + card.y * frame.zoom).toBeGreaterThanOrEqual(0);
+      expect(frame.y + (card.y + card.height) * frame.zoom).toBeLessThanOrEqual(
+        750,
+      );
+    }
+  });
+
+  it("keeps a short phone's first code lines visible at native text size", () => {
+    const size = { width: 320, height: 260 };
+    const code = { ...cards[0], ...canvasCardSize(size, 430, 690) };
+    const frame = canvasFrame(size, [code, ...cards.slice(1)], "code");
+    expect(frame.zoom).toBe(1);
+    expect(code.width).toBe(296);
+    const top = frame.y + code.y;
+    // Header and the first three lines fit above the bottom of the canvas.
+    expect(top + 40 + 3 * 32).toBeLessThan(260);
+    expect(top + code.height).toBeLessThanOrEqual(248);
+  });
+
+  it("uses the adapted code width before the first phone measurement arrives", () => {
+    const frame = canvasFrame({ width: 390, height: 580 }, cards, "code");
+    expect(frame.zoom).toBe(1);
+    expect(frame.x + 30).toBe(12);
+    expect(frame.x + 30 + 366).toBe(378);
+    expect(frame.y + 35).toBe(78);
+  });
+
+  it("frames a distant active card without shrinking to include the origin", () => {
+    const frame = canvasFrame({ width: 768, height: 450 }, cards, "console");
+    expect(frame.zoom).toBe(1);
+    expect(frame.x + 1400).toBeGreaterThanOrEqual(12);
+    expect(frame.y + 495).toBeLessThanOrEqual(78);
+    expect(frame.y + 725).toBeLessThan(450);
+  });
+
+  it("keeps a selected card at the top while its measured height catches up after resize", () => {
+    for (const height of [86, 249]) {
+      const memory = { id: "memory", x: 510, y: 35, width: 296, height };
+      const frame = canvasFrame(
+        { width: 320, height: 325 },
+        [memory],
+        "memory",
+      );
+      expect(frame.zoom).toBe(1);
+      expect(frame.x + memory.x).toBe(12);
+      expect(frame.y + memory.y).toBe(64);
+      // The expanded card remains entirely above the canvas's bottom inset.
+      expect(frame.y + memory.y + 249).toBeLessThanOrEqual(313);
     }
   });
 });

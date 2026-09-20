@@ -1448,22 +1448,34 @@ export class Interpreter {
       const fn = action.kind === "click" ? listener?.click : listener?.change;
       if (!listener || !fn) continue;
       const node = listener.node;
-      const line = this.line(node);
+      // The interaction travels to the callback itself, which can be declared
+      // away from its JSX listener. Modeled natives have no source body.
+      const handler = this.functionTable.get(fn.id)?.node ?? node;
       this.emit(
         {
           type: "interaction",
-          line,
+          line: this.line(handler),
           kind: action.kind,
           target: action.target,
           tag: listener.tag,
           typed: action.kind === "input" ? action.value : undefined,
+          ...(action.kind === "input" && action.checked !== undefined
+            ? { checked: action.checked }
+            : {}),
         },
-        node,
+        handler,
       );
-      // The handler receives an event: e.target.value is what was typed.
+      // The handler receives the input's value and, for a checkbox, checked.
       const target = this.allocate(
         "object",
-        action.kind === "input" ? [["value", action.value]] : [],
+        action.kind === "input"
+          ? [
+              ["value", action.value],
+              ...(action.checked === undefined
+                ? []
+                : ([["checked", action.checked]] as [string, Value][])),
+            ]
+          : [],
         node,
       );
       const event = this.allocate(
@@ -1477,6 +1489,9 @@ export class Interpreter {
       yield* this.callFunction(node as unknown as Call, fn, [event]);
       yield* this.flushRenders();
       this.runEventLoop();
+      // Nothing is in flight now: keep state, handlers and effects, and let
+      // discarded events and render temporaries leave the heap.
+      this.sweep();
     }
     if (!this.listeners.size) return false;
     this.emit({
@@ -3504,8 +3519,8 @@ export class Interpreter {
   private retainedBindings() {
     return this.retained.flatMap((e) => [...e.bindings.values()]);
   }
-  /** Between statements of global code nothing is in flight, so a kept scope
-      that no variable can reach any more is really gone. */
+  /** Between global statements or completed interactions nothing is in flight,
+      so a kept scope that no root can reach any more is really gone. */
   private sweep() {
     const reachable = new Set<Environment>();
     const objects = new Set<string>();

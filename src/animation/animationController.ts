@@ -163,6 +163,21 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
           tone: "amber",
         },
       ];
+    case "interaction":
+      return [
+        {
+          from: `dom-${event.target}`,
+          fromArea: "browser",
+          fromLabel: `<${event.tag}>`,
+          to: `code-${event.line}`,
+          toArea: "code",
+          toLabel: `Handler · line ${event.line}`,
+          label: event.kind === "click" ? "onClick" : "onChange",
+          value:
+            event.kind === "click" ? "click" : (event.checked ?? event.typed),
+          tone: "blue",
+        },
+      ];
     // React mode: a render goes to the Components card, a commit to the page.
     case "render":
       return [

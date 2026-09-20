@@ -209,6 +209,16 @@ export const examples = [
     code: 'function App() {\n  const [nome, setNome] = useState("");\n\n  return (\n    <div>\n      <input\n        value={nome}\n        onChange={(e) => setNome(e.target.value)}\n        placeholder="seu nome"\n      />\n      <p>Olá, {nome || "?"}</p>\n    </div>\n  );\n}\n\nrender(<App />);',
   },
   {
+    id: "react-checkbox",
+    mode: "react",
+    name: "Checkbox & disabled",
+    filename: "Settings.jsx",
+    concept: "A checkbox sends a boolean, not its text value.",
+    description:
+      "Toggle the checkbox: checked becomes state, and the text field follows disabled.",
+    code: 'function App() {\n  const [enabled, setEnabled] = useState(true);\n  const [name, setName] = useState("");\n\n  return (\n    <div>\n      <label>\n        <input\n          type="checkbox"\n          checked={enabled}\n          onChange={(e) => setEnabled(e.target.checked)}\n        />\n        Enabled\n      </label>\n      <input\n        value={name}\n        disabled={!enabled}\n        onChange={(e) => setName(e.target.value)}\n        placeholder="Your name"\n      />\n      <p>{enabled ? name || "Ready" : "Paused"}</p>\n    </div>\n  );\n}\n\nrender(<App />);',
+  },
+  {
     id: "react-list",
     mode: "react",
     name: "Props & lists",

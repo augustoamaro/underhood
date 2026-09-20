@@ -7,11 +7,14 @@ import {
   BookOpen,
   Code2,
   Command,
+  ChevronDown,
   Keyboard,
   Link as LinkIcon,
+  MoreHorizontal,
 } from "lucide-react";
 import { version } from "../package.json";
 import { describeChanges } from "./trace/changes";
+import { describeEvent } from "./trace/describeEvent";
 import { encodeProgram, modeFromHash, programFromHash } from "./share";
 import { ComponentsPanel } from "./visualization/ComponentsPanel";
 import { BrowserPanel } from "./visualization/BrowserPanel";
@@ -35,7 +38,10 @@ import { HeapPanel } from "./visualization/HeapPanel";
 import { EventLoopPanel } from "./visualization/EventLoopPanel";
 import { StepsPanel } from "./visualization/StepsPanel";
 import { InputPanel } from "./visualization/InputPanel";
-import { useExecutionSession } from "./hooks/useExecutionSession";
+import {
+  INTERACTION_LIMIT,
+  useExecutionSession,
+} from "./hooks/useExecutionSession";
 import { ExecutionCanvas } from "./visualization/ExecutionCanvas";
 import { ExecutionTimeline } from "./components/ExecutionTimeline";
 
@@ -58,6 +64,7 @@ export default function App() {
   const [editing, setEditing] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [predicting, setPredicting] = useState(false);
   const [explaining, setExplaining] = useState<string>();
   const [shared, setShared] = useState<"copied" | "in-address-bar">();
@@ -102,6 +109,7 @@ export default function App() {
     seek,
     interact,
     waitingForClick,
+    interactionLimitReached,
   } = useExecutionSession(
     code,
     editing,
@@ -146,7 +154,14 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (e.key !== "?" || target.closest("input, textarea, select")) return;
+      if (
+        e.key !== "?" ||
+        target.closest("input, textarea, select, [data-owns-keys]") ||
+        document.querySelector(
+          'dialog[open], [role="dialog"][aria-modal="true"]',
+        )
+      )
+        return;
       e.preventDefault();
       setShortcutsOpen(true);
     };
@@ -205,6 +220,16 @@ export default function App() {
     setPlaying(false);
     setHelpOpen(true);
   }
+  function openShortcuts() {
+    setPlaying(false);
+    setShortcutsOpen(true);
+  }
+  const shareLabel =
+    shared === "copied"
+      ? "Link copied"
+      : shared === "in-address-bar"
+        ? "Link is in the address bar"
+        : "Share";
   return (
     <MotionConfig reducedMotion="user">
       <JourneyContext.Provider value={journey}>
@@ -267,30 +292,60 @@ export default function App() {
                 title="Copy a link that opens this exact program"
               >
                 <LinkIcon size={15} />{" "}
-                <span aria-live="polite">
-                  {shared === "copied"
-                    ? "Link copied"
-                    : shared === "in-address-bar"
-                      ? "Link is in the address bar"
-                      : "Share"}
-                </span>
+                <span aria-live="polite">{shareLabel}</span>
               </button>
               <button className="nav-button" onClick={openGuide}>
                 <BookOpen size={15} /> How it works
               </button>
-              <button
-                className="nav-button"
-                onClick={() => {
-                  setPlaying(false);
-                  setShortcutsOpen(true);
-                }}
-              >
+              <button className="nav-button" onClick={openShortcuts}>
                 <Keyboard size={15} /> Shortcuts
               </button>
               <span className="version-tag">
                 MVP <span>{version.split(".").slice(0, 2).join(".")}</span>
               </span>
             </nav>
+            <details
+              className="mobile-actions"
+              data-owns-keys
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.currentTarget.open = false;
+                  e.currentTarget.querySelector("summary")?.focus();
+                }
+              }}
+            >
+              <summary aria-label="More actions" title="More actions">
+                <MoreHorizontal size={19} />
+              </summary>
+              <nav aria-label="Application actions">
+                <button type="button" onClick={shareProgram}>
+                  <LinkIcon size={16} />
+                  <span aria-live="polite">{shareLabel}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    const details = e.currentTarget.closest("details")!;
+                    details.open = false;
+                    details.querySelector("summary")?.focus();
+                    openGuide();
+                  }}
+                >
+                  <BookOpen size={16} /> How it works
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    const details = e.currentTarget.closest("details")!;
+                    details.open = false;
+                    details.querySelector("summary")?.focus();
+                    openShortcuts();
+                  }}
+                >
+                  <Keyboard size={16} /> Shortcuts
+                </button>
+              </nav>
+            </details>
           </header>
           <main
             className="workspace runtime-workspace"
@@ -337,17 +392,19 @@ export default function App() {
                           ? "Check your code"
                           : event?.type === "error"
                             ? "Stopped with an error"
-                            : event?.type === "wait-interaction"
-                              ? "Waiting for your click"
-                              : pendingInput
-                                ? "Waiting for input"
-                                : playing
-                                  ? "Running"
-                                  : event?.type === "complete"
-                                    ? "Complete"
-                                    : index >= 0
-                                      ? "Paused"
-                                      : "Ready when you are"}
+                            : interactionLimitReached
+                              ? "Interaction limit reached"
+                              : event?.type === "wait-interaction"
+                                ? "Waiting for your click"
+                                : pendingInput
+                                  ? "Waiting for input"
+                                  : playing
+                                    ? "Running"
+                                    : event?.type === "complete"
+                                      ? "Complete"
+                                      : index >= 0
+                                        ? "Paused"
+                                        : "Ready when you are"}
                     </span>
                     <span className="step-counter">
                       <b>{String(index + 1).padStart(2, "0")}</b> /{" "}
@@ -379,6 +436,17 @@ export default function App() {
                   </div>
                   <button className="button" onClick={startEditing}>
                     Edit code
+                  </button>
+                </div>
+              )}
+              {interactionLimitReached && (
+                <div className="session-notice" role="status">
+                  <span>
+                    {INTERACTION_LIMIT} interactions recorded. Reset to start a
+                    new run, or explore earlier steps.
+                  </span>
+                  <button type="button" className="button" onClick={reset}>
+                    Start a new run
                   </button>
                 </div>
               )}
@@ -421,6 +489,7 @@ export default function App() {
                   <BrowserPanel
                     dom={state.react?.dom ?? []}
                     waiting={waitingForClick && journey.settled}
+                    interactionLimitReached={interactionLimitReached}
                     onInteract={interact}
                   />
                 ) : undefined
@@ -470,39 +539,71 @@ export default function App() {
                 />
               }
             />
-            <div className="hud hud-bottom">
-              <CurrentStep
-                event={event}
-                index={index}
-                changes={describeChanges(
-                  trace.steps[index - 1]?.state ?? initialState,
-                  state,
-                )}
-              />
-              <ExecutionTimeline
-                trace={trace}
-                index={index}
-                disabled={editing || blocked}
-                onSeek={seek}
-                legend={
-                  <div className="value-legend">
-                    <span>
-                      <i className="legend-swatch violet-swatch" /> Store
-                    </span>
-                    <span>
-                      <i className="legend-swatch blue-swatch" /> Read &
-                      evaluate
-                    </span>
-                    <span>
-                      <i className="legend-swatch amber-swatch" /> Update &
-                      return
-                    </span>
-                    <span>
-                      <i className="legend-swatch green-swatch" /> Output
-                    </span>
-                  </div>
+            <div className="hud hud-bottom" data-expanded={detailsOpen}>
+              <span
+                id="compact-step-summary"
+                className="visually-hidden mobile-step-status"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+              >
+                {interactionLimitReached
+                  ? "Interaction limit reached"
+                  : describeEvent(event).title}
+              </span>
+              <button
+                type="button"
+                className="step-details-toggle"
+                aria-label={
+                  detailsOpen ? "Hide step details" : "Show step details"
                 }
-              />
+                aria-expanded={detailsOpen}
+                aria-controls="execution-details"
+                aria-describedby="compact-step-summary"
+                onClick={() => setDetailsOpen((open) => !open)}
+              >
+                <span>
+                  {interactionLimitReached
+                    ? "Interaction limit reached"
+                    : describeEvent(event).title}
+                </span>
+                <ChevronDown size={17} />
+              </button>
+              <div className="execution-details" id="execution-details">
+                <CurrentStep
+                  event={event}
+                  interactionLimitReached={interactionLimitReached}
+                  index={index}
+                  changes={describeChanges(
+                    trace.steps[index - 1]?.state ?? initialState,
+                    state,
+                  )}
+                />
+                <ExecutionTimeline
+                  trace={trace}
+                  index={index}
+                  disabled={editing || blocked}
+                  onSeek={seek}
+                  legend={
+                    <div className="value-legend">
+                      <span>
+                        <i className="legend-swatch violet-swatch" /> Store
+                      </span>
+                      <span>
+                        <i className="legend-swatch blue-swatch" /> Read &
+                        evaluate
+                      </span>
+                      <span>
+                        <i className="legend-swatch amber-swatch" /> Update &
+                        return
+                      </span>
+                      <span>
+                        <i className="legend-swatch green-swatch" /> Output
+                      </span>
+                    </div>
+                  }
+                />
+              </div>
             </div>
             {!editing && <ReferenceArrows revision={`${revision}-${index}`} />}
             {!editing && <MovingValue key={`${revision}-${index}`} />}
