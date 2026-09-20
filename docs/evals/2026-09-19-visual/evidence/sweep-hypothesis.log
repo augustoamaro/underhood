@@ -1,0 +1,12 @@
+program: render(<input type="checkbox" checked={true} disabled={true} />);
+trace.error: undefined
+simulated DOM: [{"id":"dom-1","tag":"input","attributes":[{"name":"type","value":"checkbox"},{"name":"checked","value":"true"},{"name":"disabled","value":"true"}],"listeners":[],"children":[]}]
+rendered input: [
+  '<input data-anchor="dom-dom-1" data-dom-node="dom-1" type="checkbox" readOnly="" value=""/>'
+]
+counter interactions: 1 error: undefined steps: 46 pending: true heap: 0 text: 1
+counter interactions: 10 error: undefined steps: 289 pending: true heap: 0 text: 10
+counter interactions: 49 error: undefined steps: 1342 pending: true heap: 0 text: 49
+counter interactions: 50 error: undefined steps: 1369 pending: true heap: 0 text: 50
+counter interactions: 51 error: undefined steps: 1396 pending: true heap: 0 text: 51
+counter interactions: 60 error: undefined steps: 1639 pending: true heap: 0 text: 60
