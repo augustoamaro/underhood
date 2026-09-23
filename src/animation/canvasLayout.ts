@@ -2,6 +2,7 @@ import type { JourneyPhase } from "./animationController";
 
 export type CardArea =
   | "steps"
+  | "table"
   | "input"
   | "code"
   | "memory"
@@ -34,6 +35,8 @@ export const layouts: Record<LayoutKind, Layout> = {
       // React mode: what rendered, and the page, right of everything else.
       components: { x: 1845, y: 35 },
       browser: { x: 1845, y: 495 },
+      // Under the steps, above what the program asks; placed by `arranged`.
+      table: { x: -415, y: 479 },
     },
     codeHeight: 690,
   },
@@ -51,6 +54,8 @@ export const layouts: Record<LayoutKind, Layout> = {
       loop: { x: 1845, y: 315 },
       components: { x: 2290, y: 35 },
       browser: { x: 2290, y: 315 },
+      // Under the steps, above what the program asks; placed by `arranged`.
+      table: { x: -415, y: 479 },
     },
     codeHeight: 510,
   },
@@ -64,8 +69,10 @@ export const CARD_WIDTH = 385;
 export const CODE_WIDTH = 430;
 export const INPUT_HEIGHT = 320;
 export const STEPS_HEIGHT = 400;
+export const TABLE_HEIGHT = 400;
 const cardHeights: Record<Exclude<CardArea, "code">, number> = {
   steps: STEPS_HEIGHT,
+  table: TABLE_HEIGHT,
   input: INPUT_HEIGHT,
   heap: 400,
   memory: 335,
@@ -88,8 +95,9 @@ export function arranged(
   hasSteps = true,
   hasLoop = false,
   hasReact = false,
+  hasTable = false,
 ): Layout {
-  const plain = arrangedPlain(kind, hasHeap, hasSteps, hasLoop);
+  const plain = arrangedPlain(kind, hasHeap, hasSteps, hasLoop, hasTable);
   if (!hasReact) return plain;
   // React mode: what rendered and the page sit right beside the code, and
   // everything else moves one column over.
@@ -116,17 +124,22 @@ function arrangedPlain(
   hasHeap: boolean,
   hasSteps = true,
   hasLoop = false,
+  hasTable = false,
 ): Layout {
-  // Without the steps card, what the program asks takes its place.
-  const base: Layout = hasSteps
-    ? layouts[kind]
-    : {
-        ...layouts[kind],
-        positions: {
-          ...layouts[kind].positions,
-          input: layouts[kind].positions.steps,
-        },
-      };
+  // Left of the code, top down: the steps, the trace table, then what the
+  // program asks. A card that is off leaves its place to the ones below.
+  const top = layouts[kind].positions.steps;
+  const column = { ...layouts[kind].positions };
+  let y = top.y;
+  for (const [area, on, height] of [
+    ["steps", hasSteps, STEPS_HEIGHT],
+    ["table", hasTable, TABLE_HEIGHT],
+    ["input", true, INPUT_HEIGHT],
+  ] as const) {
+    column[area] = { x: top.x, y };
+    if (on) y += height + CARD_GAP;
+  }
+  const base: Layout = { ...layouts[kind], positions: column };
   // The event loop card sits under the heap; without a heap it takes its place.
   const withLoop: Layout =
     hasLoop && !hasHeap
@@ -162,12 +175,14 @@ export function layoutBounds(
   hasHeap = false,
   hasSteps = true,
   hasLoop = false,
+  hasTable = false,
 ) {
   const areas = (Object.keys(layout.positions) as CardArea[]).filter(
     (area) =>
       (hasInput || area !== "input") &&
       (hasHeap || area !== "heap") &&
       (hasLoop || area !== "loop") &&
+      (hasTable || area !== "table") &&
       area !== "components" &&
       area !== "browser" &&
       (hasSteps || area !== "steps"),
@@ -192,14 +207,17 @@ export function layoutFor(
   hasInput = false,
   hasHeap = false,
   hasSteps = true,
+  hasTable = false,
 ): LayoutKind {
   if (width <= 0 || height <= 0) return "grid";
   const fit = (kind: LayoutKind) => {
     const bounds = layoutBounds(
-      arranged(kind, hasHeap, hasSteps),
+      arranged(kind, hasHeap, hasSteps, false, false, hasTable),
       hasInput,
       hasHeap,
       hasSteps,
+      false,
+      hasTable,
     );
     return Math.min(width / bounds.width, height / bounds.height);
   };

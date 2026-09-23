@@ -10,6 +10,8 @@ import {
   layoutFor,
   layouts,
   settle,
+  STEPS_HEIGHT,
+  TABLE_HEIGHT,
 } from "../src/animation/canvasLayout";
 
 describe("canvas layout", () => {
@@ -73,6 +75,72 @@ describe("canvas layout", () => {
                 b.y + b.h <= a.y,
             ).toBe(true);
     }
+  });
+});
+
+describe("the column left of the code", () => {
+  it.each(["grid", "row"] as const)(
+    "stacks the steps, the trace table and the program's input in %s",
+    (kind) => {
+      const { positions } = arranged(kind, false, true, false, false, true);
+      expect(positions.table.x).toBe(positions.steps.x);
+      expect(positions.input.x).toBe(positions.steps.x);
+      expect(positions.table.y).toBe(
+        positions.steps.y + STEPS_HEIGHT + CARD_GAP,
+      );
+      expect(positions.input.y).toBe(
+        positions.table.y + TABLE_HEIGHT + CARD_GAP,
+      );
+      const boxes = layoutBounds(
+        arranged(kind, true, true, false, false, true),
+        true,
+        true,
+        true,
+        false,
+        true,
+      ).boxes;
+      for (const a of boxes)
+        for (const b of boxes)
+          if (a !== b)
+            expect(
+              a.x + a.width <= b.x ||
+                b.x + b.width <= a.x ||
+                a.y + a.height <= b.y ||
+                b.y + b.height <= a.y,
+            ).toBe(true);
+    },
+  );
+
+  it("moves the trace table to the top when the steps card is off", () => {
+    const { positions } = arranged("grid", false, false, false, false, true);
+    expect(positions.table).toEqual(layouts.grid.positions.steps);
+    expect(positions.input.y).toBe(positions.table.y + TABLE_HEIGHT + CARD_GAP);
+  });
+
+  it("leaves every arrangement as it was while the trace table is off", () => {
+    for (const kind of ["grid", "row"] as const) {
+      expect(arranged(kind, false, true).positions.input).toEqual(
+        layouts[kind].positions.input,
+      );
+      expect(arranged(kind, false, false).positions.input).toEqual(
+        layouts[kind].positions.steps,
+      );
+    }
+  });
+
+  it("counts the trace table in the scene only while it is on", () => {
+    const off = layoutBounds(arranged("grid", false, true), true);
+    const on = layoutBounds(
+      arranged("grid", false, true, false, false, true),
+      true,
+      false,
+      true,
+      false,
+      true,
+    );
+    expect(on.boxes).toHaveLength(off.boxes.length + 1);
+    expect(on.height).toBeGreaterThan(off.height);
+    expect(on.width).toBe(off.width);
   });
 });
 

@@ -106,6 +106,7 @@ const cardLabels: Record<CardArea, string> = {
   components: "Components",
   browser: "Browser",
   steps: "Steps",
+  table: "Trace table",
 };
 
 /** The wheel zooms the canvas, except over card content that can scroll. */
@@ -232,8 +233,10 @@ function CanvasTools({
   const journey = useJourney();
   const transfer = journey.transfers[journey.active];
   const active = [transfer?.fromArea, transfer?.toArea].filter(
-    // Every area a value can travel to is a card; the steps card is not one.
-    (area): area is Exclude<CardArea, "steps"> => !!area && area in positions,
+    // Every area a value can travel to is a card; the steps and the table
+    // are not.
+    (area): area is Exclude<CardArea, "steps" | "table"> =>
+      !!area && area in positions,
   );
   const duration = journey.reduced ? 0 : 180;
   return (
