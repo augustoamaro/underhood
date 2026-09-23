@@ -217,7 +217,9 @@ export type CardBox = {
 };
 export type CanvasSize = { width: number; height: number };
 
-/** Hold both ends in view until delivery, then return to reading the result.
+/** Hold both ends in view until delivery, then return to reading the result:
+ * the pair stays framed while its text is still readable, and otherwise the
+ * destination opens at full size with the origin beside it where it fits.
  * Source and travel share a camera target so pickup finishes before departure. */
 export function followCanvasTarget(
   phase: JourneyPhase,
@@ -225,7 +227,7 @@ export function followCanvasTarget(
   to: CardArea,
 ): { area: CardArea; ids: string[]; overview: boolean } {
   const overview = (phase === "source" || phase === "travel") && from !== to;
-  return { area: to, ids: overview ? [from, to] : [to], overview };
+  return { area: to, ids: from === to ? [to] : [from, to], overview };
 }
 
 export type FollowCameraState = {
@@ -285,48 +287,98 @@ export function canvasCardSize(
 
 /** Keep the overview only when its 13px code is still at least 12px. Otherwise
  * open at the requested card's top, retaining readable text and nearby cards.
- * The explicit overview is allowed to trade reading size for orientation. */
+ * The explicit overview is allowed to trade reading size for orientation.
+ * `scene` is every card on the canvas: around what must show, the view holds
+ * the rest of the scene rather than empty canvas. */
 export function canvasFrame(
   size: CanvasSize,
   boxes: CardBox[],
   focusId = "code",
   overview = false,
+  scene: CardBox[] = boxes,
 ) {
   if (!boxes.length || size.width <= 0 || size.height <= 0)
     return { x: 0, y: 0, zoom: 1, focused: false };
   // Use the same preferred-to-visible width as the rendered cards. React
   // Flow's measurements can still describe the previous viewport on first
   // load or resize; they must not make the camera shrink already-sized text.
-  boxes = boxes.map((box) => ({
+  const visible = (box: CardBox) => ({
     ...box,
     width: canvasCardSize(size, box.width, box.height).width,
-  }));
+  });
+  boxes = boxes.map(visible);
+  const all = [...scene.map(visible), ...boxes];
   const padding = canvasPadding(size);
   const width = Math.max(1, size.width - padding.left - padding.right);
   const height = Math.max(1, size.height - padding.top - padding.bottom);
-  const left = Math.min(...boxes.map((b) => b.x));
-  const top = Math.min(...boxes.map((b) => b.y));
-  const boundsWidth = Math.max(...boxes.map((b) => b.x + b.width)) - left;
-  const boundsHeight = Math.max(...boxes.map((b) => b.y + b.height)) - top;
-  const fit = Math.min(1, width / boundsWidth, height / boundsHeight);
-  // A selected card stays anchored while its contents resize. Centering its
-  // temporarily smaller measured height can leave the expanded card clipped.
+  const group = { x: spanOf(boxes, "x"), y: spanOf(boxes, "y") };
+  const fit = Math.min(
+    1,
+    width / (group.x.to - group.x.from),
+    height / (group.y.to - group.y.from),
+  );
+  const at = (zoom: number, x: number, y: number, focused: boolean) => ({
+    x: padding.left - x * zoom,
+    y: padding.top - y * zoom,
+    zoom,
+    focused,
+  });
   if (overview || (boxes.length > 1 && fit >= 12 / 13)) {
-    return {
-      x: padding.left + (width - boundsWidth * fit) / 2 - left * fit,
-      y: padding.top + (height - boundsHeight * fit) / 2 - top * fit,
-      zoom: fit,
-      focused: false,
-    };
+    const across = width / fit;
+    const down = height / fit;
+    return at(
+      fit,
+      viewStart(group.x, centred(group.x, across), spanOf(all, "x"), across),
+      viewStart(group.y, centred(group.y, down), spanOf(all, "y"), down),
+      false,
+    );
   }
   const card = boxes.find((b) => b.id === focusId) ?? boxes[0];
   const zoom = Math.min(1, width / card.width);
-  return {
-    x: padding.left - card.x * zoom,
-    y: padding.top - card.y * zoom,
+  const across = width / zoom;
+  const down = height / zoom;
+  // Across, the other requested cards stay beside the card where they fit.
+  // Down, it leans toward the top of them: a selected card stays anchored
+  // while its contents resize, since centring its temporarily smaller
+  // measured height can leave the expanded card clipped.
+  return at(
     zoom,
-    focused: true,
+    viewStart(
+      spanOf([card], "x"),
+      centred(group.x, across),
+      spanOf(all, "x"),
+      across,
+    ),
+    viewStart(spanOf([card], "y"), group.y.from, spanOf(all, "y"), down, false),
+    true,
+  );
+}
+type Span = { from: number; to: number };
+function spanOf(boxes: CardBox[], axis: "x" | "y"): Span {
+  const length = axis === "x" ? "width" : "height";
+  return {
+    from: Math.min(...boxes.map((b) => b[axis])),
+    to: Math.max(...boxes.map((b) => b[axis] + b[length])),
   };
+}
+const centred = ({ from, to }: Span, view: number) => (from + to - view) / 2;
+/** Where the view starts on one axis, in canvas units. `whole` always shows
+ * in full, or from its start when it is longer than the view. Within that the
+ * view leans toward `wanted`, but stops at the scene's edges, so a card at the
+ * end of the layout brings its neighbours instead of empty canvas. A scene
+ * that fits shows entirely: centred, or from the top down. */
+function viewStart(
+  whole: Span,
+  wanted: number,
+  scene: Span,
+  view: number,
+  centre = true,
+) {
+  if (scene.to - scene.from <= view)
+    return centre ? centred(scene, view) : scene.from;
+  const min = Math.max(scene.from, Math.min(whole.to - view, whole.from));
+  const max = Math.min(scene.to - view, whole.from);
+  return Math.min(max, Math.max(min, wanted));
 }
 /**
  * Cards grow with their content. Working from the top, each card that would

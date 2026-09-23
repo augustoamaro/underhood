@@ -127,9 +127,144 @@ describe("following values between distant cards", () => {
       const frame = frameAt(phase, { width: 390, height: 580 });
       expect(frame.zoom).toBe(1);
       expect(frame.x + 3400).toBe(12);
-      expect(frame.y + 1295).toBe(78);
+      // Whole, between the top inset and the bottom one.
+      expect(frame.y + 1295).toBeGreaterThanOrEqual(78);
+      expect(frame.y + 1295 + 230).toBeLessThanOrEqual(568);
     },
   );
+});
+
+describe("following values to cards at the edge of the scene", () => {
+  // Value vs reference on a wide desktop: the heap sits beside memory, so
+  // the expression lab and the console form the last column.
+  const scene = [
+    { id: "code", x: 30, y: 35, width: 430, height: 580 },
+    { id: "memory", x: 510, y: 35, width: 385, height: 335 },
+    { id: "heap", x: 955, y: 35, width: 385, height: 400 },
+    { id: "evaluation", x: 1400, y: 35, width: 385, height: 400 },
+    { id: "stack", x: 510, y: 495, width: 385, height: 230 },
+    { id: "console", x: 1400, y: 495, width: 385, height: 230 },
+  ];
+  const frameAt = (
+    phase: "travel" | "receive",
+    from: string,
+    to: string,
+    size: { width: number; height: number },
+    cards = scene,
+  ) => {
+    const plan = followCanvasTarget(
+      phase,
+      from as "memory",
+      to as "evaluation",
+    );
+    return canvasFrame(
+      size,
+      cards.filter((card) => plan.ids.includes(card.id)),
+      plan.area,
+      plan.overview,
+      cards,
+    );
+  };
+  const onScreen = (
+    frame: ReturnType<typeof canvasFrame>,
+    size: { width: number; height: number },
+    id: string,
+    cards = scene,
+  ) => {
+    const card = cards.find((c) => c.id === id)!;
+    return (
+      frame.x + card.x * frame.zoom >= 0 &&
+      frame.x + (card.x + card.width) * frame.zoom <= size.width
+    );
+  };
+  const whole = (
+    frame: ReturnType<typeof canvasFrame>,
+    size: { width: number; height: number },
+    id: string,
+    cards = scene,
+  ) => {
+    const card = cards.find((c) => c.id === id)!;
+    return (
+      onScreen(frame, size, id, cards) &&
+      frame.y + card.y * frame.zoom >= 0 &&
+      frame.y + (card.y + card.height) * frame.zoom <= size.height
+    );
+  };
+
+  it("keeps the origin beside the destination on arrival when both read at full size", () => {
+    const size = { width: 2560, height: 709 };
+    const flight = frameAt("travel", "memory", "evaluation", size);
+    const arrival = frameAt("receive", "memory", "evaluation", size);
+    // Nothing to zoom into: the camera stays where the flight ended.
+    expect(arrival).toEqual(flight);
+    expect(arrival.zoom).toBe(1);
+    expect(onScreen(arrival, size, "memory")).toBe(true);
+    expect(onScreen(arrival, size, "evaluation")).toBe(true);
+  });
+
+  it("keeps a tall origin in view beside the destination when only its height stops the pair from fitting", () => {
+    const size = { width: 2560, height: 709 };
+    const tall = scene.map((card) =>
+      card.id === "code" ? { ...card, height: 690 } : card,
+    );
+    const arrival = frameAt("receive", "code", "evaluation", size, tall);
+    expect(arrival.zoom).toBe(1);
+    expect(arrival.y + 35).toBe(78);
+    expect(onScreen(arrival, size, "code", tall)).toBe(true);
+    expect(onScreen(arrival, size, "evaluation", tall)).toBe(true);
+  });
+
+  it.each([
+    { width: 1440, height: 620 },
+    { width: 768, height: 450 },
+  ])(
+    "brings the neighbours of a last-column destination instead of empty canvas at $width px",
+    (size) => {
+      const arrival = frameAt("receive", "code", "evaluation", size);
+      expect(arrival.zoom).toBe(1);
+      expect(onScreen(arrival, size, "evaluation")).toBe(true);
+      // The scene's right edge meets the canvas's right inset.
+      expect(arrival.x + 1785).toBe(size.width - 24);
+    },
+  );
+
+  it("stops at the scene's edges around a readable pair instead of centring it in empty canvas", () => {
+    const size = { width: 2560, height: 709 };
+    const flight = frameAt("travel", "memory", "evaluation", size);
+    expect(flight.zoom).toBe(1);
+    // The pair's top meets the top inset, so the row below shows as well.
+    expect(flight.y + 35).toBe(78);
+    expect(whole(flight, size, "memory")).toBe(true);
+    expect(whole(flight, size, "evaluation")).toBe(true);
+  });
+
+  it("shows the row above a bottom-row destination instead of empty canvas below it", () => {
+    const size = { width: 2560, height: 709 };
+    // Memory and the console are too far apart to read together.
+    const arrival = frameAt("receive", "memory", "console", size);
+    expect(arrival.zoom).toBe(1);
+    expect(whole(arrival, size, "console")).toBe(true);
+    // The scene's bottom meets the canvas's bottom inset...
+    expect(arrival.y + 725).toBe(709 - 12);
+    // ...so most of memory, where the value came from, stays in view.
+    expect(arrival.y + 370).toBeGreaterThan(78 + 335 / 2);
+    // Choosing the console from the card menu frames it the same way.
+    const chosen = canvasFrame(
+      size,
+      scene.filter((card) => card.id === "console"),
+      "console",
+      false,
+      scene,
+    );
+    expect(chosen.y).toBe(arrival.y);
+  });
+
+  it("keeps the top of a card taller than the view", () => {
+    const size = { width: 1440, height: 400 };
+    const frame = canvasFrame(size, [scene[0]], "code", false, scene);
+    expect(frame.zoom).toBe(1);
+    expect(frame.y + 35).toBe(78);
+  });
 });
 
 describe("changing controls while the Follow camera moves", () => {
@@ -243,8 +378,9 @@ describe("readable canvas framing", () => {
     const frame = canvasFrame({ width: 768, height: 450 }, cards, "console");
     expect(frame.zoom).toBe(1);
     expect(frame.x + 1400).toBeGreaterThanOrEqual(12);
-    expect(frame.y + 495).toBeLessThanOrEqual(78);
-    expect(frame.y + 725).toBeLessThan(450);
+    // Whole, with the cards above it rather than empty canvas below.
+    expect(frame.y + 495).toBeGreaterThanOrEqual(78);
+    expect(frame.y + 725).toBe(450 - 12);
   });
 
   it("keeps a selected card at the top while its measured height catches up after resize", () => {

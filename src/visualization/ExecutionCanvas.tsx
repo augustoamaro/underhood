@@ -347,6 +347,8 @@ function CanvasTools({
     </div>
   );
 }
+/** What the camera keeps framed until someone moves it by hand. */
+type CameraSubject = { area: CardArea; ids?: string[]; overview: boolean };
 function CanvasScene(p: Props) {
   const [nodes, setNodes, onNodesChange] =
     useNodesState<CardNode>(initialNodes);
@@ -356,11 +358,10 @@ function CanvasScene(p: Props) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [reading, setReading] = useState(false);
   const [selected, setSelected] = useState<CardArea | "all">("code");
-  const camera = useRef<{
-    area: CardArea;
-    ids?: string[];
-    overview: boolean;
-  } | null>({ area: "code", overview: false });
+  const camera = useRef<CameraSubject | null>({
+    area: "code",
+    overview: false,
+  });
   const [layout, setLayout] = useState<LayoutKind>("grid");
   const hasInput = useRef(false);
   const showInput = !!p.inputPanel;
@@ -383,10 +384,16 @@ function CanvasScene(p: Props) {
     overview = false,
     duration = 0,
   ) {
+    aim({ area, ids, overview }, duration);
+  }
+  const aimed = useRef<{ x: number; y: number; zoom: number } | null>(null);
+  /** Point the camera at a subject. With `onlyIfMoved`, a subject whose
+      framing has not changed is left alone, so a glide in progress runs on. */
+  function aim(view: CameraSubject, duration = 0, onlyIfMoved = false) {
     const box = canvas.current?.getBoundingClientRect();
     if (!box) return;
-    const boxes = getNodes()
-      .filter((n) => !n.hidden && (!ids || ids.includes(n.id)))
+    const scene = getNodes()
+      .filter((n) => !n.hidden)
       .map((n) => ({
         id: n.id,
         ...n.position,
@@ -398,15 +405,26 @@ function CanvasScene(p: Props) {
             : CARD_WIDTH,
         height: n.measured?.height ?? (Number(n.style?.height) || 330),
       }));
+    const boxes = scene.filter((b) => !view.ids || view.ids.includes(b.id));
     if (!boxes.length) return;
-    camera.current = { area, ids, overview };
-    const frame = canvasFrame(box, boxes, area, overview);
-    if (!ids && !overview) setReading(frame.focused);
-    setSelected(overview || (!ids && !frame.focused) ? "all" : area);
-    void setViewport(
-      { x: frame.x, y: frame.y, zoom: frame.zoom },
-      { duration },
+    camera.current = view;
+    const frame = canvasFrame(box, boxes, view.area, view.overview, scene);
+    const target = { x: frame.x, y: frame.y, zoom: frame.zoom };
+    const last = aimed.current;
+    if (
+      onlyIfMoved &&
+      last &&
+      Math.abs(last.x - target.x) < 0.5 &&
+      Math.abs(last.y - target.y) < 0.5 &&
+      Math.abs(last.zoom - target.zoom) < 0.001
+    )
+      return;
+    aimed.current = target;
+    if (!view.ids && !view.overview) setReading(frame.focused);
+    setSelected(
+      view.overview || (!view.ids && !frame.focused) ? "all" : view.area,
     );
+    void setViewport(target, { duration });
   }
   function arrange() {
     const box = canvas.current?.getBoundingClientRect();
@@ -459,7 +477,7 @@ function CanvasScene(p: Props) {
   useEffect(() => {
     resizeFrame.current = () => {
       const view = camera.current;
-      if (view) frameCards(view.area, view.ids, view.overview);
+      if (view) aim(view);
     };
   });
   useEffect(() => {
@@ -630,6 +648,24 @@ function CanvasScene(p: Props) {
     const frame = requestAnimationFrame(notifyLayout);
     return () => cancelAnimationFrame(frame);
   }, [settled]);
+  // A camera aimed at particular cards keeps them whole as they grow. Cards
+  // below make room, so a framed pair can otherwise drift out of view.
+  const heights = shown
+    .filter((n) => !n.hidden)
+    .map((n) => Math.round(n.measured?.height ?? 0))
+    .join();
+  const regrow = useRef(() => {});
+  useEffect(() => {
+    regrow.current = () => {
+      const view = camera.current;
+      if (view?.ids && !getNodes().some((n) => n.dragging))
+        aim(view, journey.reduced ? 0 : 300 / p.speed, true);
+    };
+  });
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => regrow.current());
+    return () => cancelAnimationFrame(frame);
+  }, [heights]);
   return (
     <SceneContext.Provider value={value}>
       <div
