@@ -92,6 +92,8 @@
   background: #a596fa14;
 }
 .trace-table tbody tr[aria-current="step"] th {
+  /* The same tint, opaque: the line number stays fixed over the row. */
+  background: #232330;
   box-shadow: inset 2px 0 var(--violet);
 }
 .trace-table tbody tr[aria-current="step"] th button {

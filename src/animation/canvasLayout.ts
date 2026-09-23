@@ -35,8 +35,8 @@ export const layouts: Record<LayoutKind, Layout> = {
       // React mode: what rendered, and the page, right of everything else.
       components: { x: 1845, y: 35 },
       browser: { x: 1845, y: 495 },
-      // Under the steps, above what the program asks; placed by `arranged`.
-      table: { x: -415, y: 479 },
+      // Top of the column when on, above the steps; placed by `arranged`.
+      table: { x: -415, y: 35 },
     },
     codeHeight: 690,
   },
@@ -54,8 +54,8 @@ export const layouts: Record<LayoutKind, Layout> = {
       loop: { x: 1845, y: 315 },
       components: { x: 2290, y: 35 },
       browser: { x: 2290, y: 315 },
-      // Under the steps, above what the program asks; placed by `arranged`.
-      table: { x: -415, y: 479 },
+      // Top of the column when on, above the steps; placed by `arranged`.
+      table: { x: -415, y: 35 },
     },
     codeHeight: 510,
   },
@@ -126,14 +126,16 @@ function arrangedPlain(
   hasLoop = false,
   hasTable = false,
 ): Layout {
-  // Left of the code, top down: the steps, the trace table, then what the
-  // program asks. A card that is off leaves its place to the ones below.
+  // Left of the code, top down: the trace table, the steps, then what the
+  // program asks. The table is only there when asked for, so it takes the
+  // top, level with the code, where the camera keeps it. A card that is off
+  // leaves its place to the ones below.
   const top = layouts[kind].positions.steps;
   const column = { ...layouts[kind].positions };
   let y = top.y;
   for (const [area, on, height] of [
-    ["steps", hasSteps, STEPS_HEIGHT],
     ["table", hasTable, TABLE_HEIGHT],
+    ["steps", hasSteps, STEPS_HEIGHT],
     ["input", true, INPUT_HEIGHT],
   ] as const) {
     column[area] = { x: top.x, y };

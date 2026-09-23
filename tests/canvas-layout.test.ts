@@ -80,16 +80,18 @@ describe("canvas layout", () => {
 
 describe("the column left of the code", () => {
   it.each(["grid", "row"] as const)(
-    "stacks the steps, the trace table and the program's input in %s",
+    "stacks the trace table, the steps and the program's input in %s",
     (kind) => {
       const { positions } = arranged(kind, false, true, false, false, true);
-      expect(positions.table.x).toBe(positions.steps.x);
-      expect(positions.input.x).toBe(positions.steps.x);
-      expect(positions.table.y).toBe(
-        positions.steps.y + STEPS_HEIGHT + CARD_GAP,
+      // The table the learner turned on takes the top, level with the code.
+      expect(positions.table).toEqual(layouts[kind].positions.steps);
+      expect(positions.steps.x).toBe(positions.table.x);
+      expect(positions.input.x).toBe(positions.table.x);
+      expect(positions.steps.y).toBe(
+        positions.table.y + TABLE_HEIGHT + CARD_GAP,
       );
       expect(positions.input.y).toBe(
-        positions.table.y + TABLE_HEIGHT + CARD_GAP,
+        positions.steps.y + STEPS_HEIGHT + CARD_GAP,
       );
       const boxes = layoutBounds(
         arranged(kind, true, true, false, false, true),
@@ -111,7 +113,7 @@ describe("the column left of the code", () => {
     },
   );
 
-  it("moves the trace table to the top when the steps card is off", () => {
+  it("keeps the trace table at the top when the steps card is off", () => {
     const { positions } = arranged("grid", false, false, false, false, true);
     expect(positions.table).toEqual(layouts.grid.positions.steps);
     expect(positions.input.y).toBe(positions.table.y + TABLE_HEIGHT + CARD_GAP);
