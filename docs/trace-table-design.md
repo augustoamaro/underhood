@@ -40,8 +40,10 @@ new ones, so a table would mislead.
 From left to right:
 
 - **Line**: the program line that ran.
-- **Check**: what that line decided, such as `i < 3 → true`, or what it returned,
-  such as `← 3`.
+- **Check**: what that line decided, such as `i < 3 → true`, or what it
+  returned, such as `← 3`. A test that is its own answer reads as it is:
+  `while (true)` shows `true`. An implicit return, or a bare `return;`, shows
+  nothing.
 - **One column per variable**, grouped under the scope it was declared in:
   `global` first, then one group per function (`add()`), holding its
   parameters and locals. Every call of a function shares that function's
@@ -55,7 +57,7 @@ From left to right:
   only its reference (`→ #1`). So `same[2] = 3` changes the `#1` column, not
   `list` or `same`: two names, one box, as on the canvas.
 - **Output**: what `console.log` printed on that line, as the Console card shows
-  it.
+  it: strings bare, objects as they looked when printed.
 
 In order:
 
@@ -79,15 +81,21 @@ A row is one execution of one program line, as on paper:
   row when it already holds something; the next step starts a new one. So
   `for (let i = 0; i < 2; i++) s += i;` reads as rows `i 0`, `i < 2 → true`,
   `s 0`, `i 1`, `i < 2 → true`, and so on.
-- Structural steps never open a row by themselves: entering a loop body,
-  looping back, leaving a loop or a function, completion. They fall on the
-  closing `}` or only change the block, so they would add empty rows.
+- Structural steps never open a row by themselves. These are entering a loop
+  body, looping back, leaving a loop, entering or leaving a function, the event
+  loop picking up a callback, and completion. They fall on the closing `}`, only
+  change the block, or are the runtime's work rather than a line.
+- A call's arguments are written on the line that made the call, under the
+  function's group, as a teacher writes them. The function's own lines follow
+  as rows of their own.
 - A line that ran but changed nothing (a bare call) keeps its row, with empty
   cells.
 
 ### Cells
 
-- A row shows only what changed on it, as on paper.
+- A row shows only what changed on it, as on paper. An assignment always
+  writes its value, even when it is the same one: `s += i` with both at 0 still
+  writes `s 0`.
 - In each column, the value that is current at the step being shown stands out.
   The older values above it are dimmed, the screen's version of crossing them
   out.
@@ -217,9 +225,10 @@ Uses `interpret(code)`, as the other trace tests do. It covers:
 - a one-line `for` loop: one row per condition, body and update;
 - value and reference: `list` and `same` hold `→ #1`, and `same[2] = 3` writes
   only the `#1` column;
-- a function: parameters on the signature line under `add()`, `← 3` in Check,
-  the result declared under `global`, and a second call reusing `add()`'s
-  columns;
+- a function: arguments on the call's line under `add()`, `← 3` in Check, the
+  result declared under `global`, and a second call reusing `add()`'s columns;
+- recursion, with one column for `n` across calls;
+- a runtime error, a pending prompt, and a timer callback;
 - a closure updating a global, written in the global column;
 - output;
 - no column for a declared function.
