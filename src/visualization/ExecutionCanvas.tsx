@@ -53,6 +53,7 @@ import {
 } from "../animation/canvasLayout";
 import { Menu } from "../components/Menu";
 import { MemoryPanel } from "./MemoryPanel";
+import { scrollsItself } from "./wheel";
 import { ExecutionFlow } from "./ExecutionFlow";
 import { CallStack } from "./CallStack";
 import { ConsolePanel } from "./ConsolePanel";
@@ -126,11 +127,17 @@ function useScrollBeforeZoom() {
         node && node !== card;
         node = node.parentElement
       ) {
-        const overflow = getComputedStyle(node).overflowY;
+        const { overflowX, overflowY } = getComputedStyle(node);
         if (
           node.tagName === "TEXTAREA" ||
-          ((overflow === "auto" || overflow === "scroll") &&
-            node.scrollHeight > node.clientHeight + 1)
+          scrollsItself(e, {
+            overflowX,
+            overflowY,
+            scrollWidth: node.scrollWidth,
+            clientWidth: node.clientWidth,
+            scrollHeight: node.scrollHeight,
+            clientHeight: node.clientHeight,
+          })
         ) {
           e.stopPropagation();
           return;
