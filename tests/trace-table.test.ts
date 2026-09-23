@@ -1,0 +1,221 @@
+import { describe, expect, it } from "vitest";
+import { interpret } from "../src/interpreter/interpreter";
+import { traceTable } from "../src/trace/traceTable";
+
+const table = (code: string, inputs?: string[]) =>
+  traceTable(interpret(code, { inputs }).steps);
+/** Rows as a teacher would read them: the line, what it decided, what it
+ * wrote, what it printed. */
+const rows = (code: string, inputs?: string[]) =>
+  table(code, inputs).rows.map((row) => ({
+    line: row.line,
+    check: row.check.map((cell) => cell.text),
+    cells: Object.fromEntries(
+      Object.entries(row.cells).map(([key, cell]) => [key, cell.text]),
+    ),
+    output: row.output.map((cell) => cell.text),
+  }));
+const row = (
+  line: number,
+  cells: Record<string, string> = {},
+  check: string[] = [],
+  output: string[] = [],
+) => ({ line, check, cells, output });
+
+const WHILE =
+  "let i = 0, s = 0;\nwhile (i < 3) {\n  s += i;\n  i++;\n}\nconsole.log(s);";
+const ADD =
+  "function add(a, b) {\n  return a + b;\n}\nconst r = add(1, 2);\nconst q = add(r, 4);";
+const REFERENCE =
+  "const list = [1, 2];\nconst same = list;\nsame[2] = 3;\nconsole.log(list);";
+const COUNTER =
+  "let count = 0;\nfunction inc() {\n  count++;\n}\ninc();\ninc();";
+const FACTORIAL =
+  "function fat(n) {\n  if (n <= 1) return 1;\n  return n * fat(n - 1);\n}\nconst r = fat(3);";
+const LONG = "let s = 0;\nfor (let i = 0; i < 400; i++) {\n  s += i;\n}";
+
+describe("trace table rows", () => {
+  it("writes a while loop line by line, the condition on every turn", () => {
+    expect(rows(WHILE)).toEqual([
+      row(1, { "global:i": "0", "global:s": "0" }),
+      row(2, {}, ["i < 3 → true"]),
+      // s += i with s = 0 and i = 0 still writes 0, as on paper.
+      row(3, { "global:s": "0" }),
+      row(4, { "global:i": "1" }),
+      row(2, {}, ["i < 3 → true"]),
+      row(3, { "global:s": "1" }),
+      row(4, { "global:i": "2" }),
+      row(2, {}, ["i < 3 → true"]),
+      row(3, { "global:s": "3" }),
+      row(4, { "global:i": "3" }),
+      row(2, {}, ["i < 3 → false"]),
+      row(6, {}, [], ["3"]),
+    ]);
+  });
+
+  it("gives each turn of a one-line for loop its own rows", () => {
+    expect(rows("let s = 0;\nfor (let i = 0; i < 2; i++) s += i;")).toEqual([
+      row(1, { "global:s": "0" }),
+      row(2, { "global:i": "0" }),
+      row(2, {}, ["i < 2 → true"]),
+      row(2, { "global:s": "0" }),
+      row(2, { "global:i": "1" }),
+      row(2, {}, ["i < 2 → true"]),
+      row(2, { "global:s": "1" }),
+      row(2, { "global:i": "2" }),
+      row(2, {}, ["i < 2 → false"]),
+    ]);
+  });
+
+  it("puts arguments on the call's line and returns in Check", () => {
+    expect(rows(ADD)).toEqual([
+      row(4, { "add:a": "1", "add:b": "2" }),
+      row(2, {}, ["← 3"]),
+      row(4, { "global:r": "3" }),
+      row(5, { "add:a": "3", "add:b": "4" }),
+      row(2, {}, ["← 7"]),
+      row(5, { "global:q": "7" }),
+    ]);
+  });
+
+  it("follows recursion in one column per variable, returns as they come back", () => {
+    expect(rows(FACTORIAL)).toEqual([
+      row(5, { "fat:n": "3" }),
+      row(2, {}, ["n <= 1 → false"]),
+      row(3, { "fat:n": "2" }),
+      row(2, {}, ["n <= 1 → false"]),
+      row(3, { "fat:n": "1" }),
+      row(2, {}, ["n <= 1 → true", "← 1"]),
+      row(3, {}, ["← 2"]),
+      row(3, {}, ["← 6"]),
+      row(5, { "global:r": "6" }),
+    ]);
+  });
+
+  it("shows a reference as the way to a box, and the box's contents in its own column", () => {
+    expect(rows(REFERENCE)).toEqual([
+      row(1, { "#1": "[1, 2]", "global:list": "→ #1" }),
+      row(2, { "global:same": "→ #1" }),
+      // Writing through `same` changes the box, not either name.
+      row(3, { "#1": "[1, 2, 3]" }),
+      row(4, {}, [], ["[1, 2, 3]"]),
+    ]);
+  });
+
+  it("writes a global changed inside a function in the global column", () => {
+    expect(rows(COUNTER)).toEqual([
+      row(1, { "global:count": "0" }),
+      row(5),
+      row(3, { "global:count": "1" }),
+      row(6),
+      row(3, { "global:count": "2" }),
+    ]);
+  });
+
+  it("reads `while (true)` without an arrow", () => {
+    expect(
+      rows(
+        "let i = 0;\nwhile (true) {\n  if (i === 2) break;\n  i++;\n}",
+      ).slice(0, 3),
+    ).toEqual([
+      row(1, { "global:i": "0" }),
+      row(2, {}, ["true"]),
+      row(3, {}, ["i === 2 → false"]),
+    ]);
+  });
+
+  it("prints output as the Console card does: strings bare", () => {
+    expect(
+      rows(
+        'const n = 5;\nif (n > 3) {\n  console.log("big");\n} else {\n  console.log("small");\n}',
+      ),
+    ).toEqual([
+      row(1, { "global:n": "5" }),
+      row(2, {}, ["n > 3 → true"]),
+      row(3, {}, [], ["big"]),
+    ]);
+    expect(
+      rows('const name = prompt("Name?");\nconsole.log("Hi", name);', ["Ana"]),
+    ).toEqual([row(1, { "global:name": '"Ana"' }), row(2, {}, [], ["Hi Ana"])]);
+  });
+
+  it("keeps a row for a prompt still waiting for its answer", () => {
+    expect(
+      rows('const name = prompt("Name?");\nconsole.log("Hi", name);'),
+    ).toEqual([row(1)]);
+  });
+
+  it("stops where a runtime error ends the run", () => {
+    expect(rows("let a = 1;\na.b.c = 2;\nlet z = 3;")).toEqual([
+      row(1, { "global:a": "1" }),
+      row(2),
+    ]);
+  });
+
+  it("leaves the event loop out: a callback's lines are rows, its pickup is not", () => {
+    expect(
+      rows(
+        "console.log(1);\nsetTimeout(() => {\n  console.log(3);\n}, 0);\nconsole.log(2);",
+      ),
+    ).toEqual([
+      row(1, {}, [], ["1"]),
+      row(2),
+      row(5, {}, [], ["2"]),
+      row(2),
+      row(3, {}, [], ["3"]),
+    ]);
+  });
+
+  it("builds a long run's table in one pass", () => {
+    const long = table(LONG).rows;
+    // One row for s, one for i = 0, then condition, s and i on every turn,
+    // and the last condition.
+    expect(long).toHaveLength(1203);
+    expect(long.at(-1)!.check.map((cell) => cell.text)).toEqual([
+      "i < 400 → false",
+    ]);
+  });
+
+  it("keeps every cell inside its row's steps, so seeking to the row's end shows it all", () => {
+    for (const code of [WHILE, ADD, REFERENCE, COUNTER, FACTORIAL])
+      for (const r of table(code).rows)
+        for (const cell of [
+          ...Object.values(r.cells),
+          ...r.check,
+          ...r.output,
+        ]) {
+          expect(cell.step).toBeGreaterThanOrEqual(r.first);
+          expect(cell.step).toBeLessThanOrEqual(r.last);
+        }
+  });
+});
+
+describe("trace table columns", () => {
+  it("lists globals, then each function's group in call order, then boxes", () => {
+    expect(
+      table(ADD).columns.map(({ key, group, kind }) => [key, group, kind]),
+    ).toEqual([
+      ["global:r", "global", "variable"],
+      ["global:q", "global", "variable"],
+      ["add:a", "add()", "variable"],
+      ["add:b", "add()", "variable"],
+    ]);
+    expect(
+      table(REFERENCE).columns.map(({ key, group, kind }) => [
+        key,
+        group,
+        kind,
+      ]),
+    ).toEqual([
+      ["global:list", "global", "variable"],
+      ["global:same", "global", "variable"],
+      ["#1", "heap", "box"],
+    ]);
+  });
+
+  it("gives a declared function no column", () => {
+    expect(table(COUNTER).columns.map((column) => column.key)).toEqual([
+      "global:count",
+    ]);
+  });
+});
