@@ -119,12 +119,14 @@ A row is one execution of one program line, as on paper:
 
 The card goes in the column left of the code, stacked in this order:
 
-1. Steps (when on)
-2. Trace table
+1. Trace table
+2. Steps (when on)
 3. Program input (when the program prompts)
 
-With Steps off, the table moves up to the top of that column. Settling already
-pushes the cards below down when one grows.
+The table only shows when the learner asks for it, so it takes the top, level
+with the code, where the camera keeps it. Below the Steps card it would fall
+under the fold on an ordinary desktop, since Steps is on by default on wide
+screens. Settling already pushes the cards below down when one grows.
 
 Width and scrolling:
 

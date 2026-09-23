@@ -40,7 +40,7 @@ The page itself never scrolls. Source code, memory, expression evaluation, stack
 
 Keyboard (**?** shows the full list): **Space** plays or pauses, **→** steps forward, **←** goes back, **R** resets. In the editor, **Tab** inserts two spaces and **Ctrl/Cmd + Enter** applies changes. Shortcuts are inactive while typing or while any dialog is open. Clicking inside a card keeps them active; a card reached with **Tab** owns the arrow keys instead (**Enter** selects it, arrows reposition it).
 
-The canvas opens on a readable view of the code whenever fitting all cards would make its text too small, including tablets and short laptops. **Show card** switches between panels; **Fit all cards** is an explicit overview. **Follow the value** frames both active cards during transport, then brings the destination back to reading size on arrival, even when the cards have been dragged apart. Choosing a card or the overview turns Follow off; **More canvas controls** holds Follow, Steps, Focus and Reset positions. On a phone, card content scrolls inside the available space. Tap the step summary to expand its explanation and timeline; **More actions** keeps Share and help within reach. Resizing the canvas preserves dragged card positions.
+The canvas opens on a readable view of the code whenever fitting all cards would make its text too small, including tablets and short laptops. **Show card** switches between panels; **Fit all cards** is an explicit overview. **Follow the value** frames both active cards during transport, then brings the destination back to reading size on arrival, even when the cards have been dragged apart. Choosing a card or the overview turns Follow off; **More canvas controls** holds Follow, Steps, Trace table, Focus and Reset positions. **Trace table** (JS·TS) fills in a dry run table as the program runs: one row per line executed, conditions and returns, one column per variable and per heap box, and the output. Clicking a row goes to it. On a phone, card content scrolls inside the available space. Tap the step summary to expand its explanation and timeline; **More actions** keeps Share and help within reach. Resizing the canvas preserves dragged card positions.
 
 The interface follows the system's reduced-motion preference. The state and explanatory text remain available when movement is disabled.
 
@@ -78,6 +78,7 @@ Source code
 - `src/components/Menu.tsx`: the listbox behind the example picker and the speed control, in place of the platform's select popup.
 - `src/components/Arrowed.tsx`: draws every arrow that would otherwise be typed, so it is the same shape at every size. Code is set without ligatures, because a learner has to see the three characters of `===`.
 - `src/visualization/StepsPanel.tsx`, `Dust.tsx`: the run so far in words, and what a value leaves behind when it stops existing.
+- `src/trace/traceTable.ts`, `src/visualization/TraceTablePanel.tsx`: the run as a dry run table, derived once from the trace and drawn as of the current step.
 - `src/components/ShortcutsDialog.tsx`: the keyboard shortcuts list, opened from the header or with **?**.
 - `src/components/PromptDialog.tsx`: the modal that collects a `prompt()` answer. Escape cancels, which returns `null`, as `window.prompt` does.
 - `src/visualization/TemplateAssembly.tsx`: inserts evaluated operands between literal string segments.
