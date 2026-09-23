@@ -162,6 +162,24 @@ Follow verification: distant active cards stay together in view during transport
 
 Left for later: context, `useReducer`, `useRef`, `useMemo` / `useCallback`, and optionally sharing the recorded interaction history. Current share links reopen the program from the beginning.
 
+### 6. Dry run table (idea, not started)
+
+The classic paper exercise (_teste de mesa_): one column per variable, plus
+one for output, and one row per step that changes something, filled in as the
+program runs. Every step's state is already recorded, so the table can be read
+from the trace instead of computed again.
+
+To decide before building:
+
+- Where it lives: a card beside the others (as Steps is), a view in the bottom
+  panel, or something to print or export.
+- Which rows: every step, or only those that change a variable; how a loop
+  reads (one row per iteration?).
+- How scopes, the heap and references fit a flat table: `list → #1`, and
+  perhaps columns for the boxes themselves.
+- Whether it doubles as an exercise with Predict: the learner fills in the
+  next row before stepping.
+
 ### Probably never
 
 Modules, the DOM, `fetch`, generators, real TypeScript type checking.
