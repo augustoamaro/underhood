@@ -1,9 +1,48 @@
 "use client";
 import { useLayoutEffect, useState } from "react";
 import {
-  referencePaths,
-  type ReferenceEnds,
+  referenceRoutes,
+  type Box,
+  type Reference,
 } from "../animation/referenceGeometry";
+
+const awaiting = (element: Element) =>
+  element.classList.contains("value-awaiting");
+const EVERYWHERE: Box = {
+  left: -Infinity,
+  top: -Infinity,
+  right: Infinity,
+  bottom: Infinity,
+};
+const NOWHERE: Box = { left: 0, top: 0, right: 0, bottom: 0 };
+const clipping = (element: Element) => {
+  const style = getComputedStyle(element);
+  return /auto|scroll|hidden|clip/.test(
+    `${style.overflow} ${style.overflowX} ${style.overflowY}`,
+  );
+};
+/** The list a box scrolls in, inside its card. */
+function scrollingParent(element: Element) {
+  for (
+    let parent = element.parentElement;
+    parent && !parent.classList.contains("react-flow__node");
+    parent = parent.parentElement
+  )
+    if (clipping(parent)) return parent;
+}
+/** How long a change keeps moving things: rows and boxes sliding in. */
+const SETTLE_MS = 800;
+/** A box smaller than this has not really come into view. */
+const SEEN = 14;
+const overlap = (a: Box, b: Box): Box | undefined => {
+  const box = {
+    left: Math.max(a.left, b.left),
+    top: Math.max(a.top, b.top),
+    right: Math.min(a.right, b.right),
+    bottom: Math.min(a.bottom, b.bottom),
+  };
+  return box.right > box.left && box.bottom > box.top ? box : undefined;
+};
 
 type Arrow = {
   key: string;
@@ -12,6 +51,7 @@ type Arrow = {
   from?: string;
   path: string;
   faded: boolean;
+  offscreen?: "above" | "below";
 };
 
 /**
@@ -48,12 +88,32 @@ export function ReferenceArrows({ revision }: { revision: string }) {
         width: view.width,
         height: view.height,
       });
-      const inside = (r: DOMRect) =>
-        r.right > view.left &&
-        r.left < view.right &&
-        r.bottom > view.top &&
-        r.top < view.bottom;
-      const found: (Omit<Arrow, "path"> & ReferenceEnds)[] = [];
+      const canvasBox: Box = view;
+      // What a card lets show of an element: every list or card around it
+      // that scrolls or clips its contents. The canvas is the camera's part.
+      const clips = new Map<Element, Box>();
+      const clipOf = (element: Element): Box => {
+        const parent = element.parentElement;
+        if (!parent || parent === canvas || parent === surface)
+          return EVERYWHERE;
+        const known = clips.get(parent);
+        if (known) return known;
+        const outer = parent.classList.contains("react-flow__node")
+          ? EVERYWHERE
+          : clipOf(parent);
+        const clip = !clipping(parent)
+          ? outer
+          : (overlap(outer, parent.getBoundingClientRect()) ?? NOWHERE);
+        clips.set(parent, clip);
+        return clip;
+      };
+      const local = (box: Box): Box => ({
+        left: box.left - origin.left,
+        top: box.top - origin.top,
+        right: box.right - origin.left,
+        bottom: box.bottom - origin.top,
+      });
+      const found: (Omit<Arrow, "path"> & Reference)[] = [];
       surface
         .querySelectorAll<HTMLElement>("[data-ref-to]")
         .forEach((chip, index) => {
@@ -61,50 +121,88 @@ export function ReferenceArrows({ revision }: { revision: string }) {
           const box = surface.querySelector<HTMLElement>(
             `[data-heap-box="${to}"]`,
           );
-          if (!box) return;
+          // A reference still on its way, or a box not yet made, has no
+          // arrow: drawing it would give the answer before the step does.
+          if (!box || awaiting(chip) || awaiting(box)) return;
           const a = chip.getBoundingClientRect(),
             b = box.getBoundingClientRect();
-          if (!inside(a) || !inside(b)) return;
-          // Leave from the side of the chip that faces the box.
-          const leftward = b.left + b.width / 2 < a.left;
-          const sameCard = chip.closest(".heap-panel") !== null;
+          // A name out of sight, in its card or off the canvas, has no arrow.
+          const chipView = overlap(clipOf(chip), canvasBox);
+          const seenChip = chipView && overlap(a, chipView);
+          if (!seenChip || seenChip.bottom - seenChip.top < a.height / 2)
+            return;
+          const list = clipOf(box);
+          const inList = overlap(b, list);
+          let target: Reference["target"];
+          if (inList && inList.bottom - inList.top >= SEEN) {
+            // Off the canvas is the camera's business: no arrow.
+            const seen = overlap(inList, canvasBox);
+            if (!seen || seen.bottom - seen.top < SEEN) return;
+            target = local(seen);
+          } else {
+            // Scrolled out of its card: point at the edge it went past.
+            const edge = b.top < list.top ? "above" : "below";
+            const y = edge === "above" ? list.top : list.bottom;
+            if (y < view.top || y > view.bottom) return;
+            // Across, the list's own room: not its scrollbar.
+            const scroller = scrollingParent(box);
+            const outer = scroller?.getBoundingClientRect() ?? b;
+            const left = outer.left + (scroller?.clientLeft ?? 0);
+            const width = scroller?.clientWidth || outer.width;
+            target = {
+              edge,
+              y: y - origin.top,
+              left: left - origin.left,
+              right: left + width - origin.left,
+            };
+          }
+          const holder = chip.closest<HTMLElement>("[data-heap-box]");
+          const row = chip.closest(".variable-row");
           found.push({
             key: `${index}-${to}`,
             to,
-            from: chip.closest<HTMLElement>("[data-heap-box]")?.dataset.heapBox,
+            from: holder?.dataset.heapBox,
+            holder: holder ? local(holder.getBoundingClientRect()) : undefined,
+            listRight: holder
+              ? local(
+                  (scrollingParent(holder) ?? holder).getBoundingClientRect(),
+                ).right
+              : undefined,
             faded:
               !!chip.closest(".card-dimmed") || !!box.closest(".card-dimmed"),
-            x1: (leftward ? a.left : a.right) - origin.left,
-            y1: a.top + a.height / 2 - origin.top,
-            x2:
-              (sameCard ? b.right : leftward ? b.right : b.left) - origin.left,
-            top: b.top - origin.top,
-            height: b.height,
-            leftward,
-            sameCard,
+            chip: local(a),
+            row: row ? local(row.getBoundingClientRect()) : undefined,
+            inHeap: chip.closest(".heap-panel") !== null,
+            target,
           });
         });
-      const paths = referencePaths(found);
-      const next: Arrow[] = found.map(({ key, to, from, faded }, i) => ({
-        key,
-        to,
-        from,
-        faded,
-        path: paths[i],
-      }));
+      const routes = referenceRoutes(found);
+      const next: Arrow[] = found.flatMap(({ key, to, from, faded }, i) => {
+        const route = routes[i];
+        return route ? [{ key, to, from, faded, ...route }] : [];
+      });
       setArrows(next);
     };
+    // Rows and boxes slide into place after whatever added or moved them, so
+    // keep measuring for a moment after each change, until they settle.
+    let until = 0;
+    const tick = () => {
+      measure();
+      frame = performance.now() < until ? requestAnimationFrame(tick) : 0;
+    };
     const schedule = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measure);
+      until = performance.now() + SETTLE_MS;
+      if (!frame) frame = requestAnimationFrame(tick);
     };
     schedule();
     const observer = new ResizeObserver(schedule);
     observer.observe(surface);
     surface.querySelectorAll(".panel").forEach((e) => observer.observe(e));
-    const attributes = new MutationObserver(schedule);
-    attributes.observe(surface, {
+    // A class that changes, and a row, chip or box that comes or goes.
+    const changes = new MutationObserver(schedule);
+    changes.observe(surface, {
       subtree: true,
+      childList: true,
       attributes: true,
       attributeFilter: ["class", "data-focus-path"],
     });
@@ -114,15 +212,19 @@ export function ReferenceArrows({ revision }: { revision: string }) {
       );
       setHot(target?.dataset.refTo ?? target?.dataset.heapBox);
     };
+    // Leaving the canvas lets go too; nothing else would clear it.
+    const leave = () => setHot(undefined);
     surface.addEventListener("pointerover", over);
+    surface.addEventListener("pointerleave", leave);
     surface.addEventListener("scroll", schedule, true);
     window.addEventListener("resize", schedule);
     window.addEventListener("underhood:canvas-layout", schedule);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
-      attributes.disconnect();
+      changes.disconnect();
       surface.removeEventListener("pointerover", over);
+      surface.removeEventListener("pointerleave", leave);
       surface.removeEventListener("scroll", schedule, true);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("underhood:canvas-layout", schedule);
@@ -150,8 +252,9 @@ export function ReferenceArrows({ revision }: { revision: string }) {
           d={arrow.path}
           // Touching a box lights every arrow that reaches it and every one
           // that leaves it for another box.
-          data-hot={hot === arrow.to || hot === arrow.from}
+          data-hot={!!hot && (hot === arrow.to || hot === arrow.from)}
           data-faded={arrow.faded}
+          data-offscreen={arrow.offscreen}
           markerEnd="url(#reference-head)"
         />
       ))}

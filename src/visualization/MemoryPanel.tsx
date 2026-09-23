@@ -3,6 +3,7 @@ import { Arrowed } from "../components/Arrowed";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Dust, turnToDust } from "./Dust";
 import { useJourney } from "../animation/useJourney";
+import { notifyLayout } from "../animation/canvasLayout";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Box, Braces, Database, Link2, LockKeyhole } from "lucide-react";
 import {
@@ -130,7 +131,12 @@ export function MemoryPanel({
                 </div>
               ) : (
                 <div className="variables">
-                  <AnimatePresence initial={false}>
+                  {/* A row that arrives, moves or leaves carries its arrow
+                    to the heap with it: the arrows have to be told. */}
+                  <AnimatePresence
+                    initial={false}
+                    onExitComplete={notifyLayout}
+                  >
                     {context.variables.map((variable) => {
                       const changed = activeId === variable.id;
                       const updating = event?.type === "assign" && changed;
@@ -149,6 +155,8 @@ export function MemoryPanel({
                           animate={{ opacity: 1 }}
                           exit={reduced ? { opacity: 0 } : turnToDust}
                           transition={{ duration: reduced ? 0 : 0.35 / speed }}
+                          onAnimationComplete={notifyLayout}
+                          onLayoutAnimationComplete={notifyLayout}
                         >
                           <Dust />
                           <span className="variable-kind" title={variable.kind}>

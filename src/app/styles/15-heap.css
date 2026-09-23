@@ -117,6 +117,10 @@
 .reference-arrows path[data-faded="true"] {
   opacity: 0.18;
 }
+/* The box has scrolled out of its card: the arrow stops at the list's edge. */
+.reference-arrows path[data-offscreen] {
+  stroke-dasharray: 4 3;
+}
 .reference-arrows path[data-hot="true"] {
   stroke: #cfe0fb;
   stroke-width: 2;
