@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { MotionConfig } from "framer-motion";
 import Link from "next/link";
 import {
@@ -15,6 +15,7 @@ import {
 import { version } from "../package.json";
 import { describeChanges } from "./trace/changes";
 import { describeEvent } from "./trace/describeEvent";
+import { traceTable } from "./trace/traceTable";
 import { encodeProgram, modeFromHash, programFromHash } from "./share";
 import { ComponentsPanel } from "./visualization/ComponentsPanel";
 import { BrowserPanel } from "./visualization/BrowserPanel";
@@ -37,6 +38,7 @@ import { ReferenceArrows } from "./visualization/ReferenceArrows";
 import { HeapPanel } from "./visualization/HeapPanel";
 import { EventLoopPanel } from "./visualization/EventLoopPanel";
 import { StepsPanel } from "./visualization/StepsPanel";
+import { TraceTablePanel } from "./visualization/TraceTablePanel";
 import { InputPanel } from "./visualization/InputPanel";
 import {
   INTERACTION_LIMIT,
@@ -117,6 +119,11 @@ export default function App() {
     breakpoints,
     predicting,
     mode,
+  );
+  // One pass over the whole run; stepping only changes how much of it shows.
+  const table = useMemo(
+    () => (mode === "js" ? traceTable(trace.steps) : undefined),
+    [mode, trace.steps],
   );
   // A shared link carries its program in the fragment, which never leaves the
   // browser. The server renders without it; the client then sees the real one.
@@ -478,6 +485,11 @@ export default function App() {
               }
               stepsPanel={
                 <StepsPanel steps={trace.steps} index={index} onSeek={seek} />
+              }
+              tablePanel={
+                table ? (
+                  <TraceTablePanel table={table} index={index} onSeek={seek} />
+                ) : undefined
               }
               componentsPanel={
                 mode === "react" ? (

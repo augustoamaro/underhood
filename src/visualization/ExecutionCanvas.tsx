@@ -27,6 +27,7 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  Table2,
   Ellipsis,
 } from "lucide-react";
 import { useJourney } from "../animation/useJourney";
@@ -36,6 +37,7 @@ import {
   CODE_WIDTH,
   INPUT_HEIGHT,
   STEPS_HEIGHT,
+  TABLE_HEIGHT,
   arranged,
   canvasCardSize,
   canvasFrame,
@@ -67,6 +69,8 @@ type Props = {
   codePanel: ReactNode;
   /** The run so far, in words. */
   stepsPanel: ReactNode;
+  /** JS·TS only: the run as a dry run table, one row per line executed. */
+  tablePanel?: ReactNode;
   /** Ask where a variable's value came from. */
   onExplain: (variableId: string) => void;
   /** Present only for programs that call prompt(). */
@@ -145,9 +149,15 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
   const transfer = journey.transfers[journey.active];
   const source = transfer?.fromArea === data.area;
   const destination = transfer?.toArea === data.area;
-  // The steps card is a record, never part of a journey: it stays readable.
+  // The steps and the trace table are records, never part of a journey:
+  // they stay readable.
   const dimmed =
-    p.focus && !!transfer && !source && !destination && data.area !== "steps";
+    p.focus &&
+    !!transfer &&
+    !source &&
+    !destination &&
+    data.area !== "steps" &&
+    data.area !== "table";
   const ref = useScrollBeforeZoom();
   return (
     <div
@@ -169,6 +179,8 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
         p.codePanel
       ) : data.area === "steps" ? (
         p.stepsPanel
+      ) : data.area === "table" ? (
+        p.tablePanel
       ) : data.area === "input" ? (
         p.inputPanel
       ) : data.area === "heap" ? (
@@ -209,6 +221,8 @@ function CanvasTools({
   onFollow,
   steps,
   onSteps,
+  table,
+  onTable,
   onFit,
   onFocus,
   cards,
@@ -221,6 +235,8 @@ function CanvasTools({
   onFollow: () => void;
   steps: boolean;
   onSteps: () => void;
+  table: boolean;
+  onTable?: () => void;
   onFit: () => void;
   onFocus: () => void;
   cards: CardArea[];
@@ -327,6 +343,17 @@ function CanvasTools({
               <ListChecks size={15} />
               <span>Steps card</span>
             </button>
+            {onTable && (
+              <button
+                aria-label="Trace table"
+                aria-pressed={table}
+                title="Fill in a dry run table as the program runs"
+                onClick={onTable}
+              >
+                <Table2 size={15} />
+                <span>Trace table</span>
+              </button>
+            )}
             <button
               aria-label="Follow the value"
               aria-pressed={follow}
@@ -377,6 +404,10 @@ function CanvasScene(p: Props) {
   const [roomy, setRoomy] = useState(false);
   const showSteps = stepsChoice ?? roomy;
   const hasSteps = useRef(false);
+  // Off until asked for, and only where there is a table to show.
+  const [tableChoice, setTableChoice] = useState(false);
+  const showTable = tableChoice && !!p.tablePanel;
+  const hasTable = useRef(false);
   const hasHeap = useRef(false);
   const hasLoop = useRef(false);
   const hasReact = useRef(false);
@@ -438,6 +469,7 @@ function CanvasScene(p: Props) {
           hasInput.current,
           hasHeap.current,
           hasSteps.current,
+          hasTable.current,
         )
       : "grid";
     setLayout(kind);
@@ -450,6 +482,7 @@ function CanvasScene(p: Props) {
           hasSteps.current,
           hasLoop.current,
           hasReact.current,
+          hasTable.current,
         ).positions[n.data.area],
       })),
     );
@@ -474,8 +507,9 @@ function CanvasScene(p: Props) {
     hasLoop.current = showLoop;
     hasReact.current = showReact;
     hasSteps.current = showSteps;
+    hasTable.current = showTable;
     arrangeLatest.current();
-  }, [showInput, showHeap, showSteps, showLoop, showReact]);
+  }, [showInput, showHeap, showSteps, showLoop, showReact, showTable]);
   const resizeFrame = useRef(() => {});
   useEffect(() => {
     resizeFrame.current = () => {
@@ -600,13 +634,19 @@ function CanvasScene(p: Props) {
                   hidden: !showSteps,
                   style: cardSize(CARD_WIDTH, STEPS_HEIGHT),
                 }
-              : n.id === "heap"
-                ? { ...n, hidden: !showHeap }
-                : n.id === "loop"
-                  ? { ...n, hidden: !showLoop }
-                  : n.id === "components" || n.id === "browser"
-                    ? { ...n, hidden: !p.browserPanel }
-                    : n,
+              : n.id === "table"
+                ? {
+                    ...n,
+                    hidden: !showTable,
+                    style: cardSize(CARD_WIDTH, TABLE_HEIGHT),
+                  }
+                : n.id === "heap"
+                  ? { ...n, hidden: !showHeap }
+                  : n.id === "loop"
+                    ? { ...n, hidden: !showLoop }
+                    : n.id === "components" || n.id === "browser"
+                      ? { ...n, hidden: !p.browserPanel }
+                      : n,
       )
       .map((n) =>
         n.id === "code"
@@ -641,6 +681,7 @@ function CanvasScene(p: Props) {
     showInput,
     showHeap,
     showSteps,
+    showTable,
     showLoop,
     layout,
     size,
@@ -724,6 +765,8 @@ function CanvasScene(p: Props) {
           onFollow={() => setFollowChoice(!follow)}
           steps={showSteps}
           onSteps={() => setStepsChoice(!showSteps)}
+          table={showTable}
+          onTable={p.tablePanel ? () => setTableChoice(!showTable) : undefined}
           onFit={() => {
             setFollowChoice(false);
             frameCards("code", undefined, true, journey.reduced ? 0 : 180);
