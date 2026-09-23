@@ -19,6 +19,7 @@
 @import "./styles/14-dialogs.css";
 @import "./styles/15-heap.css";
 @import "./styles/16-steps.css";
+@import "./styles/17-trace-table.css";
 
 @theme inline {
   --font-sans: "Inter Variable", sans-serif;
