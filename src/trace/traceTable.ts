@@ -44,7 +44,11 @@ const STRUCTURAL = new Set<ExecutionEvent["type"]>([
   "loop-exit",
   "function-exit",
   "scope-exit",
+  // The event loop's work, not a line: picking up a callback, and a function
+  // that stops at `await` (it has left the stack, so the step would be
+  // credited to whatever runs next).
   "dequeued",
+  "await",
   "complete",
   "error",
 ]);
@@ -80,11 +84,19 @@ export function traceTable(steps: TraceStep[]): TraceTable {
     const frame =
       state.stack.at(event.type === "function-call" ? -2 : -1) ??
       initialState.stack[0];
-    // An implicit return, or a bare `return;`, says nothing worth a row.
+    // An implicit return, or a bare `return;`, says nothing worth a row, and
+    // neither does the runtime's own work: the event loop calling what it
+    // picked up, or a function at `await` scheduling its way back.
+    const after = steps[step - 1]?.event.type;
     const silent =
       STRUCTURAL.has(event.type) ||
-      (event.type === "return" && event.value === undefined);
+      (event.type === "return" && event.value === undefined) ||
+      (event.type === "function-call" && after === "dequeued") ||
+      (event.type === "queued" && after === "await");
     if (turns(event) && row && holds(row)) closed = true;
+    // After the wait, nothing belongs to the row that scheduled the work: a
+    // callback's parameters open a row in the callback's own frame.
+    if (event.type === "dequeued") row = undefined;
     const open = () => {
       const opened: TraceRow = {
         line: event.line,

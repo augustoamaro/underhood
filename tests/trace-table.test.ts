@@ -161,9 +161,36 @@ describe("trace table rows", () => {
       row(1, {}, [], ["1"]),
       row(2),
       row(5, {}, [], ["2"]),
-      row(2),
       row(3, {}, [], ["3"]),
     ]);
+  });
+
+  it("gives the setTimeout line only its own steps, not the wait after it", () => {
+    const scheduled = table(
+      "console.log(1);\nsetTimeout(() => {\n  console.log(2);\n}, 0);",
+    ).rows.find((r) => r.line === 2)!;
+    // Seeking to the row's end stops at the line, before the timer fires.
+    expect(scheduled.last).toBe(scheduled.first);
+  });
+
+  it("writes a callback's parameters in its own frame when the event loop calls it", () => {
+    const code = "Promise.resolve(4).then((v) => {\n  console.log(v);\n});";
+    const called = table(code).rows.find((r) =>
+      Object.keys(r.cells).some((key) => key.endsWith(":v")),
+    );
+    expect(called?.frame).not.toBe("global");
+    // The promise settling afterwards is a real change to its box, so the
+    // callback's output is not necessarily the last row.
+    expect(rows(code)).toContainEqual(row(2, {}, [], ["4"]));
+  });
+
+  it("does not credit an awaiting function's line to the code that goes on", () => {
+    const awaiting = table(
+      "async function f() {\n  const v = await 5;\n  console.log(v);\n}\nf();\nconsole.log(0);",
+    ).rows.filter(
+      (r) => r.frame === "global" && (r.line === 2 || r.line === 3),
+    );
+    expect(awaiting).toEqual([]);
   });
 
   it("builds a long run's table in one pass", () => {
