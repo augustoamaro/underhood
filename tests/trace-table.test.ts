@@ -204,6 +204,25 @@ describe("trace table rows", () => {
     expect(awaiting).toEqual([]);
   });
 
+  it("costs less than running the program, however many boxes the heap holds", () => {
+    // A linked list: every step carries up to 180 boxes that did not change.
+    const code =
+      "let head = null;\nfor (let i = 0; i < 180; i++) {\n  head = { value: i, next: head };\n}";
+    const best = (work: () => void) => {
+      let fastest = Infinity;
+      for (let i = 0; i < 3; i++) {
+        const start = performance.now();
+        work();
+        fastest = Math.min(fastest, performance.now() - start);
+      }
+      return fastest;
+    };
+    const steps = interpret(code).steps;
+    expect(best(() => traceTable(steps))).toBeLessThan(
+      best(() => interpret(code)),
+    );
+  });
+
   it("builds a long run's table in one pass", () => {
     const long = table(LONG).rows;
     // One row for s, one for i = 0, then condition, s and i on every turn,

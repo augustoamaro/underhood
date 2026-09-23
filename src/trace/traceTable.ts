@@ -2,6 +2,7 @@ import {
   formatValue,
   initialState,
   type ExecutionEvent,
+  type HeapObject,
   type RuntimeState,
   type TraceStep,
 } from "./events";
@@ -75,6 +76,8 @@ export function traceTable(steps: TraceStep[]): TraceTable {
   // group as it is first entered.
   const groups = new Map<string, TraceColumn[]>([["global", []]]);
   const boxes: TraceColumn[] = [];
+  // Each box's text as last written, and the snapshot object it came from.
+  const shown = new Map<string, { object: HeapObject; text: string }>();
   const owner = new Map<string, TraceColumn>();
   const rows: TraceRow[] = [];
   let row: TraceRow | undefined;
@@ -167,16 +170,14 @@ export function traceTable(steps: TraceStep[]): TraceTable {
         write(columnOf(variable.id, variable.name), text);
       }
     // A box shows its contents one level deep: a change inside a nested box
-    // is that box's, not its holder's.
-    const had = new Map(
-      before.heap.map((object) => [
-        object.id,
-        formatValue({ kind: "ref", id: object.id }, before.heap),
-      ]),
-    );
+    // is that box's, not its holder's. A box that did not change is the same
+    // snapshot object as a step before, so it is not formatted again.
     for (const object of state.heap) {
+      const known = shown.get(object.id);
+      if (known?.object === object) continue;
       const text = formatValue({ kind: "ref", id: object.id }, state.heap);
-      if (had.get(object.id) === text) continue;
+      shown.set(object.id, { object, text });
+      if (known?.text === text) continue;
       let column = boxes.find((c) => c.key === object.id);
       if (!column) {
         column = {
