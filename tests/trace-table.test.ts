@@ -11,7 +11,11 @@ const rows = (code: string, inputs?: string[]) =>
     line: row.line,
     check: row.check.map((cell) => cell.text),
     cells: Object.fromEntries(
-      Object.entries(row.cells).map(([key, cell]) => [key, cell.text]),
+      // What the line leaves in each column: its last write.
+      Object.entries(row.cells).map(([key, writes]) => [
+        key,
+        writes.at(-1)!.text,
+      ]),
     ),
     output: row.output.map((cell) => cell.text),
   }));
@@ -165,6 +169,13 @@ describe("trace table rows", () => {
     ]);
   });
 
+  it("keeps every write to a column within one line, in order", () => {
+    const [first] = table("let a = 1; a = 2; a = 3;").rows;
+    expect([first.cells["global:a"]].flat().map((write) => write.text)).toEqual(
+      ["1", "2", "3"],
+    );
+  });
+
   it("gives the setTimeout line only its own steps, not the wait after it", () => {
     const scheduled = table(
       "console.log(1);\nsetTimeout(() => {\n  console.log(2);\n}, 0);",
@@ -207,7 +218,7 @@ describe("trace table rows", () => {
     for (const code of [WHILE, ADD, REFERENCE, COUNTER, FACTORIAL])
       for (const r of table(code).rows)
         for (const cell of [
-          ...Object.values(r.cells),
+          ...Object.values(r.cells).flat(),
           ...r.check,
           ...r.output,
         ]) {

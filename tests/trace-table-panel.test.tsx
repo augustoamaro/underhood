@@ -66,6 +66,20 @@ describe("Trace table card", () => {
     expect(texts(bodyRows()[0])).toEqual(["1", "", "0", ""]);
   });
 
+  it("shows a line's latest write so far when a column is written more than once", async () => {
+    const steps = interpret("let a = 1; a = 2; a = 3;").steps;
+    const two = steps.findIndex(
+      (step) =>
+        step.state.contexts[0].variables.find((v) => v.name === "a")?.value ===
+        2,
+    );
+    await render(two, traceTable(steps));
+    expect(names()).toEqual(["Line", "Check", "a", "Output"]);
+    const a = bodyRows()[0].children[2];
+    expect(a.textContent).toBe("2");
+    expect(a.hasAttribute("data-current")).toBe(true);
+  });
+
   it("marks the current row and the current value in each column", async () => {
     // The fourth row is `i++` on the first turn: i becomes 1.
     await render(loop.rows[3].last);

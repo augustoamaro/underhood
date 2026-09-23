@@ -26,7 +26,9 @@ export type TraceRow = {
   first: number;
   last: number;
   check: TraceCell[];
-  cells: Record<string, TraceCell>;
+  /** Every write a line makes to a column, in order: a row read partway
+   * through shows the last one made by then. */
+  cells: Record<string, TraceCell[]>;
   output: TraceCell[];
 };
 export type TraceTable = { columns: TraceColumn[]; rows: TraceRow[] };
@@ -125,6 +127,10 @@ export function traceTable(steps: TraceStep[]): TraceTable {
       return current;
     };
     if (!silent) into();
+    const write = (column: TraceColumn, text: string) => {
+      const cells = into().cells;
+      (cells[column.key] ??= []).push({ text, step });
+    };
     // A variable's column is its function's, fixed where it first appears.
     const columnOf = (id: string, name: string) => {
       const known = owner.get(id);
@@ -158,10 +164,7 @@ export function traceTable(steps: TraceStep[]): TraceTable {
         if (variable.kind === "function") continue;
         const text = formatValue(variable.value);
         if (was.get(variable.id) === text && variable.id !== touched) continue;
-        into().cells[columnOf(variable.id, variable.name).key] = {
-          text,
-          step,
-        };
+        write(columnOf(variable.id, variable.name), text);
       }
     // A box shows its contents one level deep: a change inside a nested box
     // is that box's, not its holder's.
@@ -184,7 +187,7 @@ export function traceTable(steps: TraceStep[]): TraceTable {
         };
         boxes.push(column);
       }
-      into().cells[column.key] = { text, step };
+      write(column, text);
     }
     // As the Console card prints it: strings bare, objects as they were.
     const printed = new Set(before.console.map((entry) => entry.id));

@@ -32,8 +32,9 @@ export function TraceTablePanel({
   const latest = useMemo(() => {
     const at = new Map<string, number>();
     for (const row of table.rows.slice(0, reached))
-      for (const [key, cell] of Object.entries(row.cells))
-        if (cell.step <= index) at.set(key, cell.step);
+      for (const [key, writes] of Object.entries(row.cells))
+        for (const write of writes)
+          if (write.step <= index) at.set(key, write.step);
     return at;
   }, [table, index, reached]);
   const columns = table.columns.filter((column) => latest.has(column.key));
@@ -127,19 +128,19 @@ export function TraceTablePanel({
                     ))}
                   </td>
                   {columns.map((column) => {
-                    const cell = row.cells[column.key];
-                    const shown = cell && cell.step <= index;
+                    // The last write this line had made by the step shown.
+                    const cell = seen(row.cells[column.key] ?? []).at(-1);
                     return (
                       <td
                         key={column.key}
                         className="table-value"
                         data-current={
-                          shown && latest.get(column.key) === cell.step
+                          cell && latest.get(column.key) === cell.step
                             ? true
                             : undefined
                         }
                       >
-                        {shown ? cell.text : ""}
+                        {cell?.text ?? ""}
                       </td>
                     );
                   })}
