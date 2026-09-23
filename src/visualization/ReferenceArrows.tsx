@@ -1,5 +1,9 @@
 "use client";
 import { useLayoutEffect, useState } from "react";
+import {
+  referencePaths,
+  type ReferenceEnds,
+} from "../animation/referenceGeometry";
 
 type Arrow = {
   key: string;
@@ -49,7 +53,7 @@ export function ReferenceArrows({ revision }: { revision: string }) {
         r.left < view.right &&
         r.bottom > view.top &&
         r.top < view.bottom;
-      const next: Arrow[] = [];
+      const found: (Omit<Arrow, "path"> & ReferenceEnds)[] = [];
       surface
         .querySelectorAll<HTMLElement>("[data-ref-to]")
         .forEach((chip, index) => {
@@ -63,24 +67,31 @@ export function ReferenceArrows({ revision }: { revision: string }) {
           if (!inside(a) || !inside(b)) return;
           // Leave from the side of the chip that faces the box.
           const leftward = b.left + b.width / 2 < a.left;
-          const x1 = (leftward ? a.left : a.right) - origin.left,
-            y1 = a.top + a.height / 2 - origin.top;
           const sameCard = chip.closest(".heap-panel") !== null;
-          const x2 =
-              (sameCard ? b.right : leftward ? b.right : b.left) - origin.left,
-            y2 = b.top + Math.min(18, b.height / 2) - origin.top;
-          const reach = sameCard ? 46 : Math.max(40, Math.abs(x2 - x1) / 2);
-          const c1 = x1 + (leftward ? -reach : reach),
-            c2 = x2 + (sameCard || leftward ? reach : -reach);
-          next.push({
+          found.push({
             key: `${index}-${to}`,
             to,
             from: chip.closest<HTMLElement>("[data-heap-box]")?.dataset.heapBox,
-            path: `M ${x1} ${y1} C ${c1} ${y1}, ${c2} ${y2}, ${x2} ${y2}`,
             faded:
               !!chip.closest(".card-dimmed") || !!box.closest(".card-dimmed"),
+            x1: (leftward ? a.left : a.right) - origin.left,
+            y1: a.top + a.height / 2 - origin.top,
+            x2:
+              (sameCard ? b.right : leftward ? b.right : b.left) - origin.left,
+            top: b.top - origin.top,
+            height: b.height,
+            leftward,
+            sameCard,
           });
         });
+      const paths = referencePaths(found);
+      const next: Arrow[] = found.map(({ key, to, from, faded }, i) => ({
+        key,
+        to,
+        from,
+        faded,
+        path: paths[i],
+      }));
       setArrows(next);
     };
     const schedule = () => {
