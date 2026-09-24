@@ -639,6 +639,14 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         route: ["React", name],
       };
     }
+    case "render-skip":
+      return {
+        title: `${event.name} does not render: memo found the same props.`,
+        detail: `React.memo compared each prop with last render's, with Object.is, and none changed. React keeps what ${event.name} returned last time, and everything inside it, without calling it.`,
+        label: "Skip render",
+        tone: "green",
+        route: ["React", event.name],
+      };
     case "element":
       return {
         title: `<${event.tag}> becomes an element.`,

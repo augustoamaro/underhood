@@ -89,6 +89,9 @@ type Rendered =
 type Instance = {
   node: TreeNode;
   record: ElementRecord;
+  /** What the JSX named: the component, or memo's wrapper around it. */
+  type: FunctionValue;
+  /** What runs: the component itself. */
   fn: FunctionValue;
   hooks: {
     kind: HookKind;
@@ -302,6 +305,8 @@ export class Interpreter {
       environment?: Environment;
       /** The class a method belongs to, which is where `super` starts. */
       homeClassId?: string;
+      /** memo(Component): the component this wrapper stands for. */
+      memoOf?: FunctionValue;
       /** `resolve`, `reject`: the interpreter's own, with no body to step. */
       native?: (args: Operand[], node: t.Node, receiver?: Value) => Evaluated;
     }
@@ -1035,10 +1040,40 @@ export class Interpreter {
         continue;
       }
       const kept =
-        before?.kind === "component" && before.instance.fn.id === record.type.id
+        before?.kind === "component" &&
+        before.instance.type.id === record.type.id
           ? before.instance
           : undefined;
       if (before && !kept) this.removals.push(before);
+      // memo: nothing of its own asked, and every prop the same, so React
+      // keeps last render's output, down to the page nodes.
+      if (
+        kept &&
+        !kept.dirty &&
+        this.memoOf(record.type) &&
+        this.sameProps(kept.node.props, record)
+      ) {
+        kept.record = record;
+        kept.node.cause = "skipped";
+        tree.push(kept.node);
+        this.reactCopy = undefined;
+        this.emit(
+          {
+            type: "render-skip",
+            line: this.line(record.node),
+            instanceId: kept.node.id,
+            name: record.tag,
+            cause: { kind: "memo-skip", parent: parent ?? "render()" },
+          },
+          record.node,
+        );
+        out.push({
+          kind: "component",
+          instance: kept,
+          children: kept.rendered,
+        });
+        continue;
+      }
       out.push(yield* this.renderInstance(kept, record, tree, parent));
     }
     if (!shared) this.removals.push(...old.filter((r) => !pairing.used.has(r)));
@@ -1064,7 +1099,10 @@ export class Interpreter {
         round: this.reactRound,
       },
       record,
-      fn: record.type as FunctionValue,
+      type: record.type as FunctionValue,
+      fn:
+        this.memoOf(record.type as FunctionValue) ??
+        (record.type as FunctionValue),
       hooks: [],
       cursor: 0,
       dirty: false,
@@ -1157,6 +1195,46 @@ export class Interpreter {
       record.tag,
     );
     return { kind: "component", instance, children: instance.rendered };
+  }
+  /** Last render's props against this element's, as React.memo compares. */
+  private sameProps(
+    before: { name: string; value: Value }[],
+    record: ElementRecord,
+  ): boolean {
+    // Several children are a new array on every render, as in React.
+    if (record.children.length > 1) return false;
+    const next: [string, Value][] = [...record.props];
+    if (record.children.length === 1)
+      next.push(["children", record.children[0]]);
+    return (
+      before.length === next.length &&
+      next.every(([name, value]) =>
+        before.some((p) => p.name === name && sameValue(p.value, value)),
+      )
+    );
+  }
+  /** memo(Row): a function standing for Row that renders only for new props. */
+  private *memo(call: t.CallExpression): Run<Evaluated> {
+    const line = this.line(call);
+    const [given] = yield* this.evaluateArguments(call.arguments);
+    const inner = given?.value;
+    if (!isFunctionValue(inner) || this.isNative(inner.id))
+      throw new InterpreterError(
+        `memo needs a component, like memo(Row); it got ${formatValue(inner, this.heapSnapshot())}.`,
+        line,
+        "TypeError",
+      );
+    const wrapper = this.makeNative(inner.name, inner.params, (_args, node) => {
+      throw new InterpreterError(
+        `${inner.name} is wrapped in memo: render it as <${inner.name} />, not as a call.`,
+        this.line(node),
+      );
+    });
+    this.functionTable.get(wrapper.id)!.memoOf = inner;
+    return { value: wrapper, source: { kind: "code", line } };
+  }
+  private memoOf(fn: FunctionValue): FunctionValue | undefined {
+    return this.functionTable.get(fn.id)?.memoOf;
   }
   /** What a component receives: its attributes, and its children as one. */
   private propsOf(record: ElementRecord): [string, Value][] {
@@ -1693,7 +1771,8 @@ export class Interpreter {
       }
       const line = item.kind === "host" ? this.line(item.record.node) : 1;
       if (item.kind === "text") {
-        const dom = item.from?.kind === "text" ? item.from.dom : undefined;
+        // A subtree memo kept is already on the page: its nodes only move.
+        const dom = item.from?.kind === "text" ? item.from.dom : item.dom;
         if (dom) {
           item.dom = dom;
           this.moveTo(container, dom, index);
@@ -1724,7 +1803,7 @@ export class Interpreter {
         index++;
         continue;
       }
-      const kept = item.from?.kind === "host" ? item.from.dom : undefined;
+      const kept = item.from?.kind === "host" ? item.from.dom : item.dom;
       if (kept) {
         item.dom = kept;
         this.moveTo(container, kept, index, item.record.node);
@@ -4563,6 +4642,7 @@ export class Interpreter {
       if (hook === "useEffect") return yield* this.useEffect(node);
       if (hook === "useRef") return yield* this.useRef(node);
       if (hook === "useReducer") return yield* this.useReducer(node);
+      if (hook === "memo") return yield* this.memo(node);
     }
     if (t.isAwaitExpression(node)) {
       const awaited = yield* this.evaluate(node.argument);

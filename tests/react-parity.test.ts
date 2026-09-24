@@ -33,6 +33,9 @@ function realReact(code: string): string {
     "useEffect",
     "useRef",
     "useReducer",
+    "memo",
+    "useMemo",
+    "useCallback",
     "render",
     js,
   )(
@@ -41,6 +44,9 @@ function realReact(code: string): string {
     React.useEffect,
     React.useRef,
     React.useReducer,
+    React.memo,
+    React.useMemo,
+    React.useCallback,
     (element: React.ReactElement) => {
       page = renderToStaticMarkup(element);
     },

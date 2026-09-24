@@ -111,6 +111,9 @@ async function compareWithReact(code: string) {
       "useEffect",
       "useRef",
       "useReducer",
+      "memo",
+      "useMemo",
+      "useCallback",
       "render",
       "console",
       js,
@@ -120,6 +123,9 @@ async function compareWithReact(code: string) {
       React.useEffect,
       React.useRef,
       React.useReducer,
+      React.memo,
+      React.useMemo,
+      React.useCallback,
       (element: React.ReactElement) => referenceRoot.render(element),
       { log: (...values: unknown[]) => logs.push(values) },
     );
@@ -313,5 +319,27 @@ render(<List />);`);
     await page.interact("more");
     await page.interact("both");
     await page.interact("more");
+  });
+
+  it("skips what React.memo skips, and renders what it renders", async () => {
+    const page =
+      await compareWithReact(`const Row = React.memo(function Row({ label, onPick }) {
+  console.log("Row", label);
+  return <li><button id={label} type="button" onClick={() => onPick(label)}>{label}</button></li>;
+});
+function List() {
+  const [n, setN] = useState(0);
+  const [names, setNames] = useState(["a", "b"]);
+  console.log("List", n);
+  return <div>
+    <button id="more" type="button" onClick={() => setN(n + 1)}>More</button>
+    <button id="flip" type="button" onClick={() => setNames([...names].reverse())}>Flip</button>
+    <ul>{names.map((name) => <Row key={name} label={name} onPick={setN} />)}</ul>
+  </div>;
+}
+render(<List />);`);
+    await page.interact("more");
+    await page.interact("flip");
+    await page.interact("a");
   });
 });

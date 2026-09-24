@@ -26,7 +26,7 @@ const lastRenders = (trace: ReturnType<typeof react>) => {
   const from = trace.steps.findLastIndex((s) => s.event.type === "interaction");
   return trace.steps
     .slice(from)
-    .filter((s) => s.event.type === "render")
+    .filter((s) => s.event.type === "render" || s.event.type === "render-skip")
     .map((s) => describeEvent(s.event).title);
 };
 
@@ -156,5 +156,83 @@ describe("the count and the chip", () => {
     const click = trace.steps.findIndex((s) => s.event.type === "interaction");
     expect(tree(trace, click)[0].renders).toBe(1);
     expect(tree(trace)[0].renders).toBe(2);
+  });
+});
+
+const memoList = (
+  row: string,
+  pass: string,
+) => `const Row = memo(function Row({ label, onPick }) {
+  const [hits, setHits] = useState(0);
+  console.log("Row", label);
+  return <li><button onClick={() => setHits(hits + 1)}>{label}{hits}</button></li>;
+});
+function List() {
+  const [n, setN] = useState(0);
+  const [names, setNames] = useState(["a", "b"]);
+  return (
+    <div>
+      <button onClick={() => setN(n + 1)}>More</button>
+      <button onClick={() => setNames([...names].reverse())}>Flip</button>
+      <ul>
+        {names.map((name) => <${row} key={name} label={name} ${pass} />)}
+      </ul>
+    </div>
+  );
+}
+render(<List />);`;
+
+describe("React.memo", () => {
+  const skipped = "Row does not render: memo found the same props.";
+  it("skips a memo child with the same props, in a step of its own", () => {
+    const trace = clicking(memoList("Row", ""), [0]);
+    expect(lastRenders(trace)).toEqual([
+      "Render List again: setN(n + 1) asked for it (line 11).",
+      skipped,
+      skipped,
+    ]);
+    const [list] = trace.steps.at(-1)!.state.react!.tree;
+    expect(list.children.map((c) => [c.renders, c.cause])).toEqual([
+      [1, "skipped"],
+      [1, "skipped"],
+    ]);
+  });
+  it("skips a memo child given a setter", () => {
+    const trace = clicking(memoList("Row", "onPick={setN}"), [0]);
+    expect(lastRenders(trace).slice(1)).toEqual([skipped, skipped]);
+  });
+  it("renders a memo child whose inline function is new", () => {
+    const trace = clicking(memoList("Row", "onPick={() => setN(0)}"), [0]);
+    expect(lastRenders(trace)[1]).toMatch(
+      /its parent List rendered, and onPick changed/,
+    );
+  });
+  it("renders a memo child whose own state changed", () => {
+    const trace = clicking(memoList("Row", ""), [2]);
+    expect(lastRenders(trace)).toEqual([
+      "Render Row again: setHits(hits + 1) asked for it (line 4).",
+    ]);
+  });
+  it("moves skipped keyed rows on the page, keeping their nodes", () => {
+    const code = memoList("Row", "");
+    const ids = (dom: DomNode[]) => all(dom, "li").map((li) => li.id);
+    const before = ids(react(code).steps.at(-1)!.state.react!.dom);
+    const trace = clicking(code, [1]);
+    expect(ids(trace.steps.at(-1)!.state.react!.dom)).toEqual(
+      [...before].reverse(),
+    );
+    expect(lastRenders(trace).slice(1)).toEqual([skipped, skipped]);
+  });
+  it("accepts React.memo, and refuses calling a memo component as a function", () => {
+    expect(
+      react(memoList("Row", "").replace("memo(", "React.memo(")).error,
+    ).toBeUndefined();
+    expect(
+      react("const Row = memo(function Row() {\n  return <p />;\n});\nRow({});")
+        .error?.message,
+    ).toMatch(/render it as <Row \/>/);
+    expect(react("const Row = memo(3);").error?.message).toMatch(
+      /memo needs a component/,
+    );
   });
 });

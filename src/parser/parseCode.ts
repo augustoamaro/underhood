@@ -366,6 +366,9 @@ export function parseCode(code: string, mode: "js" | "react" = "js"): t.File {
           "useEffect",
           "useRef",
           "useReducer",
+          "memo",
+          "useMemo",
+          "useCallback",
         ]
       : []),
   ]);

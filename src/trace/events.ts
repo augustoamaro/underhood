@@ -320,6 +320,13 @@ type EventPayload =
       cause: RenderCause;
     }
   | {
+      /** React.memo compared the props and kept the last render's output. */
+      type: "render-skip";
+      instanceId: string;
+      name: string;
+      cause: Extract<RenderCause, { kind: "memo-skip" }>;
+    }
+  | {
       type: "hook-state";
       index: number;
       value: Value;
