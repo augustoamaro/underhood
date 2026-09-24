@@ -134,3 +134,40 @@ render(<App />);`;
     expect(ref.entries[0].value).toBeNull();
   });
 });
+
+describe("useReducer: dispatch sends an action, the reducer works out the state", () => {
+  const counter = `function reducer(state, action) {
+  if (action.type === "add") return state + action.by;
+  return state;
+}
+function App() {
+  const [n, dispatch] = useReducer(reducer, 0);
+  return <button onClick={() => dispatch({ type: "add", by: 2 })}>{n}</button>;
+}
+render(<App />);`;
+  it("runs the reducer on the next render, as a call the learner watches", () => {
+    const trace = clicking(counter, [0, 0]);
+    expect(page(trace)).toBe("4");
+    const calls = trace.steps.filter(
+      (s) => s.event.type === "function-call" && s.event.name === "reducer",
+    );
+    expect(calls).toHaveLength(2);
+  });
+  it("starts from init(initialArg) when given a third argument", () => {
+    const code = counter.replace(
+      "useReducer(reducer, 0)",
+      "useReducer(reducer, 5, (x) => x * 2)",
+    );
+    expect(page(react(code))).toBe("10");
+  });
+  it("hands back the same dispatch on every render", () => {
+    const code = `function App() {
+  const [n, dispatch] = useReducer((s) => s + 1, 0);
+  const first = useRef(null);
+  if (!first.current) first.current = dispatch;
+  return <button onClick={() => dispatch()}>{String(first.current === dispatch)} {n}</button>;
+}
+render(<App />);`;
+    expect(page(clicking(code, [0, 0]))).toBe("true 2");
+  });
+});

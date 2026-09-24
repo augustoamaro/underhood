@@ -291,6 +291,8 @@ type EventPayload =
       value: Value;
       /** The value it already has, by Object.is: React asks for no render. */
       same?: boolean;
+      /** useReducer's dispatch: the value is an action, not the new state. */
+      dispatch?: boolean;
     }
   | {
       type: "interaction";

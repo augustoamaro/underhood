@@ -1161,6 +1161,92 @@ export class Interpreter {
       call,
     );
   }
+  /**
+   * useReducer: like useState, but what the program sends is an action.
+   * dispatch only queues it; on the next render the reducer this render was
+   * given works out the new state, one action at a time, as ordinary calls.
+   * dispatch is the same function on every render, as in React.
+   */
+  private *useReducer(call: t.CallExpression): Run<Evaluated> {
+    const line = this.line(call);
+    const instance = this.rendering;
+    if (!instance)
+      throw new InterpreterError(
+        "useReducer only works inside a component, while it renders.",
+        line,
+      );
+    const [reducer, initialArg, init] = yield* this.evaluateArguments(
+      call.arguments,
+    );
+    if (!isFunctionValue(reducer?.value))
+      throw new InterpreterError(
+        `useReducer needs a function, (state, action) => next state; it got ${formatValue(reducer?.value, this.heapSnapshot())}.`,
+        line,
+        "TypeError",
+      );
+    const index = instance.cursor++;
+    const first = index >= instance.hooks.length;
+    if (first) {
+      const initial = isFunctionValue(init?.value)
+        ? (yield* this.callFunction(call, init.value, [initialArg])).value
+        : initialArg?.value;
+      const slot: Instance["hooks"][number] = {
+        kind: "reducer",
+        value: initial,
+        pending: [],
+      };
+      slot.fn = this.makeNative("dispatch", ["action"], (args, node) => {
+        if (this.rendering)
+          throw new InterpreterError(
+            `${instance.node.name} dispatches while it renders, which asks for another render, and another. Dispatch in a handler instead.`,
+            this.line(node),
+          );
+        slot.pending.push(args[0]?.value);
+        instance.dirty = true;
+        this.emit(
+          {
+            type: "state-queue",
+            line: this.line(node),
+            name: instance.node.name,
+            index,
+            value: args[0]?.value,
+            dispatch: true,
+          },
+          node,
+        );
+        return {
+          value: undefined,
+          source: { kind: "code", line: this.line(node) },
+        };
+      });
+      instance.hooks.push(slot);
+    }
+    const slot = instance.hooks[index];
+    for (const action of slot.pending.splice(0))
+      slot.value = (yield* this.callFunction(call, reducer.value, [
+        { value: slot.value, source: { kind: "code", line } },
+        { value: action, source: { kind: "code", line } },
+      ])).value;
+    this.emit(
+      {
+        type: "hook-state",
+        line,
+        index,
+        value: slot.value,
+        first,
+        hook: "reducer",
+      },
+      call,
+    );
+    return this.allocate(
+      "array",
+      [
+        ["0", slot.value],
+        ["1", slot.fn!],
+      ],
+      call,
+    );
+  }
   /** Every component whose state was set renders again, once, then the page. */
   private *flushRenders(): Run<void> {
     for (let round = 0; this.instances.some((i) => i.dirty); round++) {
@@ -4284,6 +4370,11 @@ export class Interpreter {
         !this.hasBinding("useRef")
       )
         return yield* this.useRef(node);
+      if (
+        t.isIdentifier(callee, { name: "useReducer" }) &&
+        !this.hasBinding("useReducer")
+      )
+        return yield* this.useReducer(node);
     }
     if (t.isAwaitExpression(node)) {
       const awaited = yield* this.evaluate(node.argument);

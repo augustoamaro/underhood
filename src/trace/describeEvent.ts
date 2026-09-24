@@ -419,6 +419,18 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         ],
       };
     case "hook-state":
+      if (event.hook === "reducer")
+        return {
+          title: event.first
+            ? `useReducer #${event.index + 1}: first render, so it starts at ${f(event.value)}.`
+            : `useReducer #${event.index + 1}: after the actions sent, it is ${f(event.value)}.`,
+          detail: event.first
+            ? "React keeps the state outside the function, and gives back a dispatch that stays the same function on every render."
+            : "Each action dispatched since the last render went through the reducer, in order: that is where this value comes from.",
+          label: "Read state",
+          tone: "blue",
+          route: ["React", "Component"],
+        };
       if (event.hook === "ref")
         return {
           title: event.first
@@ -443,6 +455,15 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         route: ["React", "Component"],
       };
     case "state-queue":
+      if (event.dispatch)
+        return {
+          title: `Dispatch ${f(event.value)} to ${event.name}'s reducer.`,
+          detail:
+            "dispatch only sends the action. On the next render React hands it to the reducer, with the state so far, and the reducer works out what comes next.",
+          label: "Dispatch",
+          tone: "amber",
+          route: ["Handler", "React"],
+        };
       if (event.same)
         return {
           title: `${event.name} already has this same value: no new render.`,
