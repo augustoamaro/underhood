@@ -4,6 +4,10 @@ import {
   formatValue as f,
   type ExecutionEvent,
 } from "./events";
+/** Code inside the words: `name`, `0 + 1`. The Rich component sets it in
+    the code face; plain() takes the marks out for a title attribute. */
+const c = (code: string) => `\`${code}\``;
+export const plain = (text: string) => text.replace(/`/g, "");
 export type EventDescription = {
   title: string;
   detail: string;
@@ -47,14 +51,14 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           event.kind === "alert"
             ? "The message is closed."
             : event.value === null
-              ? "Input cancelled → null."
-              : `Receive ${f(event.value)}.`,
+              ? "Input cancelled → `null`."
+              : `Receive \`${f(event.value)}\`.`,
         detail:
           event.kind === "confirm"
-            ? "confirm returns true for OK and false for Cancel."
+            ? "`confirm` returns `true` for OK and `false` for Cancel."
             : event.kind === "alert"
-              ? "alert returns undefined: it only waits until you press OK."
-              : "prompt returns text, even when you type digits. Number(...) can convert that text into a number.",
+              ? "`alert` returns `undefined`: it only waits until you press OK."
+              : "`prompt` returns text, even when you type digits. `Number(...)` can convert that text into a number.",
         label: "Receive input",
         tone: "blue",
         route: ["Program input", "Value"],
@@ -63,19 +67,19 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title: "Build the template string.",
         detail:
-          "Evaluate each ${…} expression, turn its result into text, and insert it between the fixed parts.",
+          "Evaluate each `${…}` expression, turn its result into text, and insert it between the fixed parts.",
         label: "Build string",
         tone: "blue",
         route: ["Values", "Insert into text", "String"],
       };
     case "declare":
       return {
-        title: `Give ${event.name} a place in memory.`,
+        title: `Give \`${event.name}\` a place in memory.`,
         detail: event.hoisted
-          ? `var is hoisted: ${event.name} exists from the start of its function, holding undefined, long before its own line runs.`
+          ? `\`var\` is hoisted: \`${event.name}\` exists from the start of its function, holding \`undefined\`, long before its own line runs.`
           : isFunctionValue(event.value)
-            ? `A function is a value too. ${event.name} now holds ${f(event.value)}, and the function remembers the scope it was created in.`
-            : `${event.kind === "const" ? "Create a constant" : "Create a variable"} named ${event.name} and store ${f(event.value)} in it.`,
+            ? `A function is a value too. \`${event.name}\` now holds \`${f(event.value)}\`, and the function remembers the scope it was created in.`
+            : `${event.kind === "const" ? "Create a constant" : "Create a variable"} named \`${event.name}\` and store \`${f(event.value)}\` in it.`,
         label: "Declare variable",
         tone: "violet",
         route: [
@@ -89,23 +93,23 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "read":
       return {
-        title: `Read ${event.name} from memory.`,
-        detail: `Its current value is ${f(event.value)}. JavaScript copies this value to use it; the variable stays in memory.`,
+        title: `Read \`${event.name}\` from memory.`,
+        detail: `Its current value is \`${f(event.value)}\`. JavaScript copies this value to use it; the variable stays in memory.`,
         label: "Read value",
         tone: "blue",
         route: ["Memory", "Expression"],
       };
     case "assign":
       return {
-        title: `Update ${event.name}: ${f(event.previousValue)} → ${f(event.value)}.`,
-        detail: `Store the new value in the same variable. ${event.name} now holds ${f(event.value)}.`,
+        title: `Update \`${event.name}\`: \`${f(event.previousValue)}\` → \`${f(event.value)}\`.`,
+        detail: `Store the new value in the same variable. \`${event.name}\` now holds \`${f(event.value)}\`.`,
         label: "Update value",
         tone: "amber",
         route: ["Expression", "Memory"],
       };
     case "evaluate":
       return {
-        title: `${event.resolved} → ${f(event.value)}`,
+        title: `\`${event.resolved}\` → \`${f(event.value)}\``,
         detail:
           "Bring the values together and apply the operator. The result can now be used by the next action.",
         label: "Evaluate expression",
@@ -114,7 +118,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "condition":
       return {
-        title: `${event.resolved} → ${event.result}`,
+        title: `\`${event.resolved}\` → \`${event.result}\``,
         detail: event.result
           ? `The condition is true. ${event.switchCase ? "This case matches: execution enters the switch here." : event.ternary ? "The expression becomes the value before the colon." : event.loopId ? "The loop can run another iteration." : "Execution will follow the if branch."}`
           : `The condition is false. ${event.switchCase ? "Not this case. The switch tries the next one." : event.ternary ? "The expression becomes the value after the colon." : event.loopId ? "Execution will leave the loop." : "Execution will skip the if branch."}`,
@@ -127,7 +131,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         title:
           event.branch === "skip"
             ? "Skip the block."
-            : `Enter the ${event.branch === "then" ? "if" : "else"} branch.`,
+            : `Enter the \`${event.branch === "then" ? "if" : "else"}\` branch.`,
         detail: "Only the selected branch runs. The other path is skipped.",
         label: "Choose a path",
         tone: "green",
@@ -192,7 +196,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           };
     case "loop-break":
       return {
-        title: "break: stop the loop now.",
+        title: "`break`: stop the loop now.",
         detail:
           "The rest of the body is skipped and the condition is not checked again.",
         label: "Break",
@@ -201,7 +205,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "loop-continue":
       return {
-        title: "continue: skip to the next iteration.",
+        title: "`continue`: skip to the next iteration.",
         detail:
           event.loopKind === "for"
             ? "The rest of the body is skipped. The update still runs before the condition is checked."
@@ -215,7 +219,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return event.reason === "break"
         ? {
             title: "Leave the loop.",
-            detail: `break ended the loop during iteration ${event.iteration}; execution continues after it.`,
+            detail: `\`break\` ended the loop during iteration ${event.iteration}; execution continues after it.`,
             label: "Exit loop",
             tone: "rose",
             route: ["break", "Next statement"],
@@ -232,13 +236,13 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title: `Create ${
           event.className
-            ? `${/^[aeiou]/i.test(event.className) ? "an" : "a"} ${event.className}`
+            ? `${/^[aeiou]/i.test(event.className) ? "an" : "a"} \`${event.className}\``
             : event.objectType === "array"
               ? "an array"
               : "an object"
-        } in the heap: ${event.objectId}.`,
+        } in the heap: \`${event.objectId}\`.`,
         detail: event.className
-          ? `A box of its own, shaped by ${event.className}. The methods are not in it: they live with the class, and every box of that class shares them.`
+          ? `A box of its own, shaped by \`${event.className}\`. The methods are not in it: they live with the class, and every box of that class shares them.`
           : "Arrays and objects do not fit inside a variable. They live in the heap, and what gets passed around is a reference to them: the way to reach that box.",
         label: "Create object",
         tone: "violet",
@@ -246,10 +250,10 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "property-read":
       return {
-        title: `Read ${event.objectId}[${event.key}]: ${f(event.value)}.`,
+        title: `Read \`${event.objectId}[${event.key}]\`: \`${f(event.value)}\`.`,
         detail:
           event.value === undefined
-            ? "That entry does not exist, so the result is undefined. Nothing is created by reading."
+            ? "That entry does not exist, so the result is `undefined`. Nothing is created by reading."
             : "Follow the reference to the box, then take a copy of that entry.",
         label: "Read property",
         tone: "blue",
@@ -257,7 +261,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "property-write":
       return {
-        title: `Set ${event.objectId}[${event.key}] to ${f(event.value)}.`,
+        title: `Set \`${event.objectId}[${event.key}]\` to \`${f(event.value)}\`.`,
         detail:
           "The box itself changes. Every variable that holds a reference to it sees the new value, because they all point at the same box.",
         label: "Write property",
@@ -266,7 +270,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "property-delete":
       return {
-        title: `Remove ${event.objectId}[${event.key}].`,
+        title: `Remove \`${event.objectId}[${event.key}]\`.`,
         detail:
           event.objectType === "array"
             ? "The entry is gone and the array is one shorter. Whoever holds a reference to this box sees it shrink."
@@ -277,7 +281,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "throw":
       return {
-        title: `throw ${f(event.value)}: stop right here.`,
+        title: `\`throw ${f(event.value)}\`: stop right here.`,
         detail:
           "Normal execution ends at this line. JavaScript now looks for the nearest catch, leaving every block and function on the way.",
         label: "Throw",
@@ -286,26 +290,26 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "catch":
       return {
-        title: `Caught ${f(event.value)}.`,
-        detail: `${event.unwound ? `${event.unwound} ${event.unwound === 1 ? "call was" : "calls were"} abandoned on the way here. ` : ""}${event.name ? `The thrown value is now in ${event.name}, and ` : "E"}xecution continues inside the catch block.`,
+        title: `Caught \`${f(event.value)}\`.`,
+        detail: `${event.unwound ? `${event.unwound} ${event.unwound === 1 ? "call was" : "calls were"} abandoned on the way here. ` : ""}${event.name ? `The thrown value is now in \`${event.name}\`, and ` : "E"}xecution continues inside the catch block.`,
         label: "Catch",
         tone: "amber",
         route: ["Throw", "Catch block"],
       };
     case "finally":
       return {
-        title: "finally: this part always runs.",
+        title: "`finally`: this part always runs.",
         detail:
-          "Whether the try finished, threw, or returned, the finally block runs before execution moves on.",
+          "Whether the `try` finished, threw, or returned, the `finally` block runs before execution moves on.",
         label: "Finally",
         tone: "violet",
         route: ["Try", "Finally"],
       };
     case "switch-break":
       return {
-        title: "break: leave the switch.",
+        title: "`break`: leave the switch.",
         detail:
-          "Without this break, execution would run on into the next case.",
+          "Without this `break`, execution would run on into the next case.",
         label: "Break",
         tone: "rose",
         route: ["Case", "After the switch"],
@@ -314,21 +318,21 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title:
           event.level === "error"
-            ? `Report ${event.values.map((v) => f(v)).join(", ") || "an empty line"} as an error in the console.`
+            ? `Report ${event.values.map((v) => c(f(v))).join(", ") || "an empty line"} as an error in the console.`
             : event.level === "warn"
-              ? `Warn ${event.values.map((v) => f(v)).join(", ") || "with an empty line"} in the console.`
-              : `Send ${event.values.map((v) => f(v)).join(", ") || "an empty line"} to the console.`,
+              ? `Warn ${event.values.map((v) => c(f(v))).join(", ") || "with an empty line"} in the console.`
+              : `Send ${event.values.map((v) => c(f(v))).join(", ") || "an empty line"} to the console.`,
         detail:
           event.level === "error" || event.level === "warn"
-            ? `console.${event.level} prints like console.log, marked as ${event.level === "error" ? "an error" : "a warning"}. It does not stop anything: the program carries on.`
-            : "console.log displays these values as output. Their original variables stay in memory.",
+            ? `\`console.${event.level}\` prints like \`console.log\`, marked as ${event.level === "error" ? "an error" : "a warning"}. It does not stop anything: the program carries on.`
+            : "`console.log` displays these values as output. Their original variables stay in memory.",
         label: "Console output",
         tone: "green",
         route: ["Values", "Console"],
       };
     case "function-declare":
       return {
-        title: `Make ${event.name} available.`,
+        title: `Make \`${event.name}\` available.`,
         detail:
           "The function declaration is registered when this context is created. Its body runs only when it is called.",
         label: "Register function",
@@ -337,7 +341,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "function-call":
       return {
-        title: `Call ${event.name}(${event.args.map((v) => f(v)).join(", ")}).`,
+        title: `Call \`${event.name}(${event.args.map((v) => f(v)).join(", ")})\`.`,
         detail:
           "Push a new frame onto the call stack. The caller waits while this function executes.",
         label: "Call function",
@@ -346,9 +350,9 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "function-enter":
       return {
-        title: `Create the ${event.name}() context.`,
+        title: `Create the \`${event.name}()\` context.`,
         detail: event.params.length
-          ? `Copy the arguments into local parameters: ${event.params.map((p) => `${p.name} = ${f(p.value)}`).join(", ")}.`
+          ? `Copy the arguments into local parameters: ${event.params.map((p) => c(`${p.name} = ${f(p.value)}`)).join(", ")}.`
           : "This function gets its own execution context for local variables.",
         label: "Pass arguments",
         tone: "blue",
@@ -356,15 +360,15 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "return":
       return {
-        title: `Return ${f(event.value)} to the caller.`,
-        detail: `The value leaves ${event.functionName}(). Execution will resume where this function was called.`,
+        title: `Return \`${f(event.value)}\` to the caller.`,
+        detail: `The value leaves \`${event.functionName}()\`. Execution will resume where this function was called.`,
         label: "Return value",
         tone: "amber",
         route: ["Function", "Caller"],
       };
     case "function-exit":
       return {
-        title: `${event.name}() is finished.`,
+        title: `\`${event.name}()\` is finished.`,
         detail:
           "Pop its frame off the call stack and remove its local context. The returned value is ready for the caller.",
         label: "Pop stack frame",
@@ -391,11 +395,11 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title:
           event.queue === "timer"
-            ? `Set a timer for ${event.due} ms: ${event.label}.`
-            : `Line up ${event.label} as a microtask.`,
+            ? `Set a timer for ${event.due} ms: \`${event.label}\`.`
+            : `Line up \`${event.label}\` as a microtask.`,
         detail:
           event.queue === "timer"
-            ? "setTimeout does not wait here and now: it leaves the function for later, and the program carries on to the next line."
+            ? "`setTimeout` does not wait here and now: it leaves the function for later, and the program carries on to the next line."
             : "A settled promise does not call its function at once. It joins the microtask queue, which runs as soon as the program's own code is finished, and before any timer.",
         label: event.queue === "timer" ? "Set timer" : "Queue microtask",
         tone: "violet",
@@ -405,8 +409,8 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title:
           event.queue === "timer"
-            ? `${event.moved ? `The clock moves to ${event.at} ms. ` : ""}Run the timer: ${event.label}.`
-            : `Run the next microtask: ${event.label}.`,
+            ? `${event.moved ? `The clock moves to ${event.at} ms. ` : ""}Run the timer: \`${event.label}\`.`
+            : `Run the next microtask: \`${event.label}\`.`,
         detail:
           event.queue === "timer"
             ? "Nothing is running and no microtask is waiting, so the earliest timer is due. Its function is called like any other."
@@ -421,7 +425,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
     case "hook-state":
       if (event.hook === "memo" || event.hook === "callback") {
         const memo = event.hook === "memo";
-        const hook = `${memo ? "useMemo" : "useCallback"} #${event.index + 1}`;
+        const hook = `\`${memo ? "useMemo" : "useCallback"}\` #${event.index + 1}`;
         const why = event.first
           ? "first render"
           : event.everyRender
@@ -430,16 +434,16 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         return {
           title: event.kept
             ? memo
-              ? `${hook}: the dependencies are the same, so it keeps ${f(event.value)}.`
+              ? `${hook}: the dependencies are the same, so it keeps \`${f(event.value)}\`.`
               : `${hook}: the dependencies are the same, so it hands back the same function.`
             : memo
               ? event.first
-                ? `${hook}: ${why}, so it works the value out: ${f(event.value)}.`
-                : `${hook}: ${why}, so it works it out again: ${f(event.value)}.`
+                ? `${hook}: ${why}, so it works the value out: \`${f(event.value)}\`.`
+                : `${hook}: ${why}, so it works it out again: \`${f(event.value)}\`.`
               : `${hook}: ${why}, so it keeps ${event.first ? "this" : "the new"} function.`,
           detail: memo
-            ? "React compares each dependency with last render's, with Object.is. Only when one changed does it call the function again; otherwise it hands back the value it kept."
-            : "A function written in a component is a new function on every render. useCallback hands back the one it kept while the dependencies are the same, so a memo child receiving it sees the same prop.",
+            ? "React compares each dependency with last render's, with `Object.is`. Only when one changed does it call the function again; otherwise it hands back the value it kept."
+            : "A function written in a component is a new function on every render. `useCallback` hands back the one it kept while the dependencies are the same, so a memo child receiving it sees the same prop.",
           label: memo ? "Read memo" : "Read callback",
           tone: "blue",
           route: ["React", "Component"],
@@ -448,10 +452,10 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       if (event.hook === "reducer")
         return {
           title: event.first
-            ? `useReducer #${event.index + 1}: first render, so it starts at ${f(event.value)}.`
-            : `useReducer #${event.index + 1}: after the actions sent, it is ${f(event.value)}.`,
+            ? `\`useReducer\` #${event.index + 1}: first render, so it starts at \`${f(event.value)}\`.`
+            : `\`useReducer\` #${event.index + 1}: after the actions sent, it is \`${f(event.value)}\`.`,
           detail: event.first
-            ? "React keeps the state outside the function, and gives back a dispatch that stays the same function on every render."
+            ? "React keeps the state outside the function, and gives back a `dispatch` that stays the same function on every render."
             : "Each action dispatched since the last render went through the reducer, in order: that is where this value comes from.",
           label: "Read state",
           tone: "blue",
@@ -460,22 +464,22 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       if (event.hook === "ref")
         return {
           title: event.first
-            ? `useRef #${event.index + 1}: first render, so React makes a box, ${f(event.value)}.`
-            : `useRef #${event.index + 1}: the same box as before, ${f(event.value)}.`,
+            ? `\`useRef\` #${event.index + 1}: first render, so React makes a box, \`${f(event.value)}\`.`
+            : `\`useRef\` #${event.index + 1}: the same box as before, \`${f(event.value)}\`.`,
           detail: event.first
-            ? "The box { current } lives outside the function, like state. Changing box.current asks for no render: the page shows it only when something else renders."
-            : "React hands back the very same box on every render. current holds whatever was last put in it.",
+            ? "The box `{ current }` lives outside the function, like state. Changing `box.current` asks for no render: the page shows it only when something else renders."
+            : "React hands back the very same box on every render. `current` holds whatever was last put in it.",
           label: "Read ref",
           tone: "blue",
           route: ["React", "Component"],
         };
       return {
         title: event.first
-          ? `useState #${event.index + 1}: first render, so it starts at ${f(event.value)}.`
-          : `useState #${event.index + 1}: this render, it is ${f(event.value)}.`,
+          ? `\`useState\` #${event.index + 1}: first render, so it starts at \`${f(event.value)}\`.`
+          : `\`useState\` #${event.index + 1}: this render, it is \`${f(event.value)}\`.`,
         detail: event.first
           ? "React keeps this value for the component, outside the function. The argument is only used this first time."
-          : "The function ran again from the top, but the state did not start over: React hands back what it kept, by the order of the useState calls.",
+          : "The function ran again from the top, but the state did not start over: React hands back what it kept, by the order of the `useState` calls.",
         label: "Read state",
         tone: "blue",
         route: ["React", "Component"],
@@ -483,25 +487,25 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
     case "state-queue":
       if (event.dispatch)
         return {
-          title: `Dispatch ${f(event.value)} to ${event.name}'s reducer.`,
+          title: `Dispatch \`${f(event.value)}\` to \`${event.name}\`'s reducer.`,
           detail:
-            "dispatch only sends the action. On the next render React hands it to the reducer, with the state so far, and the reducer works out what comes next.",
+            "`dispatch` only sends the action. On the next render React hands it to the reducer, with the state so far, and the reducer works out what comes next.",
           label: "Dispatch",
           tone: "amber",
           route: ["Handler", "React"],
         };
       if (event.same)
         return {
-          title: `${event.name} already has this same value: no new render.`,
+          title: `\`${event.name}\` already has this same value: no new render.`,
           detail: isReference(event.value)
-            ? "React compares the new value with the old one using Object.is. An array or object changed in place is still the same box, so React sees nothing new. Make a new one instead: [...items, next]."
-            : "React compares the new value with the old one using Object.is. Nothing changed, so nothing renders.",
+            ? "React compares the new value with the old one using `Object.is`. An array or object changed in place is still the same box, so React sees nothing new. Make a new one instead: `[...items, next]`."
+            : "React compares the new value with the old one using `Object.is`. Nothing changed, so nothing renders.",
           label: "Same state",
           tone: "amber",
           route: ["Handler", "React"],
         };
       return {
-        title: `Ask React for a new render of ${event.name}, with ${f(event.value)}.`,
+        title: `Ask React for a new render of \`${event.name}\`, with \`${f(event.value)}\`.`,
         detail:
           "Setting state does not change the variable: this render's value stays what it is. React notes the request, and renders the component again once this handler is done.",
         label: "Queue state",
@@ -513,11 +517,11 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         title:
           event.kind === "input"
             ? event.checked === undefined
-              ? `You typed ${JSON.stringify(event.typed ?? "")}: run its onChange.`
-              : `You ${event.checked ? "checked" : "unchecked"} the checkbox: run its onChange.`
+              ? `You typed \`${JSON.stringify(event.typed ?? "")}\`: run its \`onChange\`.`
+              : `You ${event.checked ? "checked" : "unchecked"} the checkbox: run its \`onChange\`.`
             : event.kind === "submit"
-              ? "You sent the form: run its onSubmit."
-              : `You clicked <${event.tag}>: run its onClick.`,
+              ? "You sent the form: run its `onSubmit`."
+              : `You clicked \`<${event.tag}>\`: run its \`onClick\`.`,
         detail:
           "The page called back into the program. The function that runs is the one the last render put there, and it still sees that render's values.",
         label:
@@ -533,7 +537,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title: "A browser would now reload the page.",
         detail:
-          "Sending a form reloads the page unless onSubmit calls e.preventDefault(). Everything React kept, every piece of state, would start over. The visualizer keeps the page so you can see what happened.",
+          "Sending a form reloads the page unless `onSubmit` calls `e.preventDefault()`. Everything React kept, every piece of state, would start over. The visualizer keeps the page so you can see what happened.",
         label: "Page reload",
         tone: "rose",
         route: ["Form", "Browser"],
@@ -549,7 +553,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "effect-run":
       return {
-        title: `Run effect #${event.index + 1} of ${event.name}, now that the page is up to date.`,
+        title: `Run effect #${event.index + 1} of \`${event.name}\`, now that the page is up to date.`,
         detail:
           "An effect never runs during the render. React waits until the page matches the description, then runs the effects whose dependencies changed (all of them, the first time).",
         label: "Run effect",
@@ -558,7 +562,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "effect-cleanup":
       return {
-        title: `Clean up effect #${event.index + 1} of ${event.name}.`,
+        title: `Clean up effect #${event.index + 1} of \`${event.name}\`.`,
         detail:
           "What the effect returned last time runs now: before the effect runs again, or because the component is leaving the page.",
         label: "Clean up effect",
@@ -567,16 +571,16 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "dom-move":
       return {
-        title: `Commit: move <${event.tag}> to position ${event.to + 1}.`,
+        title: `Commit: move \`<${event.tag}>\` to position ${event.to + 1}.`,
         detail:
-          "Its key says it is the same item as before, so React keeps the node, with everything inside it, and only changes where it sits.",
+          "Its `key` says it is the same item as before, so React keeps the node, with everything inside it, and only changes where it sits.",
         label: "Move node",
         tone: "green",
         route: ["Components", "Browser"],
       };
     case "dom-text":
       return {
-        title: `Commit: the text ${JSON.stringify(event.previous)} becomes ${JSON.stringify(event.text)}.`,
+        title: `Commit: the text \`${JSON.stringify(event.previous)}\` becomes \`${JSON.stringify(event.text)}\`.`,
         detail:
           "React compared the new description with the last one. Everything else matched, so this text is the only thing it touches on the page.",
         label: "Update text",
@@ -585,7 +589,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "dom-attribute":
       return {
-        title: `Commit: set ${event.name} to ${JSON.stringify(event.value)}.`,
+        title: `Commit: set \`${event.name}\` to \`${JSON.stringify(event.value)}\`.`,
         detail:
           "The node stays; only this attribute differs from the last render.",
         label: "Update attribute",
@@ -595,24 +599,24 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
     case "dom-focus":
       return event.blur
         ? {
-            title: `The <${event.tag}> lets go of the focus.`,
+            title: `The \`<${event.tag}>\` lets go of the focus.`,
             detail:
-              "blur() is a method of the node itself, reached through the ref. React has no say in it: the page changes at once.",
+              "`blur()` is a method of the node itself, reached through the ref. React has no say in it: the page changes at once.",
             label: "Blur",
             tone: "green",
             route: ["Ref", "Browser"],
           }
         : {
-            title: `Focus the <${event.tag}>: the cursor goes there.`,
+            title: `Focus the \`<${event.tag}>\`: the cursor goes there.`,
             detail:
-              "ref.current is the node on the page, not a copy. focus() is its own method, so the page changes at once, with no render.",
+              "`ref.current` is the node on the page, not a copy. `focus()` is its own method, so the page changes at once, with no render.",
             label: "Focus",
             tone: "green",
             route: ["Ref", "Browser"],
           };
     case "dom-remove":
       return {
-        title: `Commit: remove <${event.tag}> from the browser.`,
+        title: `Commit: remove \`<${event.tag}>\` from the browser.`,
         detail:
           "The new description has nothing in this place, so the node leaves the page.",
         label: "Remove node",
@@ -623,8 +627,8 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       const { cause, name } = event;
       const parentSaid = (parent: string) =>
         parent === "render()"
-          ? "render() was called again"
-          : `its parent ${parent} rendered`;
+          ? "`render()` was called again"
+          : `its parent \`${parent}\` rendered`;
       const names = (list: string[]) =>
         list.length === 1
           ? list[0]
@@ -635,32 +639,32 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         const [one] = cause.asked;
         const who =
           cause.asked.length === 1
-            ? `${one.call} asked for it (line ${one.line})`
+            ? `\`${one.call}\` asked for it (line ${one.line})`
             : `${names(
                 [...new Set(cause.asked.map((a) => a.name))].map((name) => {
                   const calls = cause.asked.filter(
                     (a) => a.name === name,
                   ).length;
-                  return calls > 1 ? `${calls} calls to ${name}` : name;
+                  return calls > 1 ? `${calls} calls to \`${name}\`` : c(name);
                 }),
               )} asked for it`;
-        title = `Render ${name} again: ${who}${cause.parent ? `, and ${parentSaid(cause.parent)}` : ""}.`;
+        title = `Render \`${name}\` again: ${who}${cause.parent ? `, and ${parentSaid(cause.parent)}` : ""}.`;
         detail =
           "Setting state asked React for this render. The function runs again from the top, and each hook hands back what React kept, with what was asked for applied.";
       } else if (cause.kind === "parent" && cause.changed.length) {
         const [one] = cause.changed;
         const what =
           cause.changed.length === 1 && one.name !== "children"
-            ? `${one.name} changed (${one.before} → ${one.after})`
-            : `${names(cause.changed.map((c) => c.name))} changed`;
-        title = `Render ${name} again: ${parentSaid(cause.parent)}, and ${what}.`;
+            ? `\`${one.name}\` changed (\`${one.before}\` → \`${one.after}\`)`
+            : `${names(cause.changed.map((p) => c(p.name)))} changed`;
+        title = `Render \`${name}\` again: ${parentSaid(cause.parent)}, and ${what}.`;
         detail =
           "When a component renders, React renders every component in what it returned. This time a prop is different, so there is something new to show.";
       } else if (cause.kind === "parent" || cause.kind === "memo-skip") {
-        title = `Render ${name} again: ${parentSaid(cause.parent)}. Its props are the same as before.`;
-        detail = `React renders every child of a component that rendered, even when its props are the same. React.memo(${name}) would skip this render.`;
+        title = `Render \`${name}\` again: ${parentSaid(cause.parent)}. Its props are the same as before.`;
+        detail = `React renders every child of a component that rendered, even when its props are the same. \`React.memo(${name})\` would skip this render.`;
       } else {
-        title = `Render ${name}: call it like any function.`;
+        title = `Render \`${name}\`: call it like any function.`;
         detail =
           "A component is a function. React calls it with its props and keeps what it returns: a description of what should be on the page. Nothing is on the page yet.";
       }
@@ -675,15 +679,15 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
     case "render-bailout":
       return event.early
         ? {
-            title: `${event.name} does not render: the update gives back the same state.`,
+            title: `\`${event.name}\` does not render: the update gives back the same state.`,
             detail:
-              "React worked the update out right away and compared the result with the current state, with Object.is. Nothing changed, so there is nothing to render.",
+              "React worked the update out right away and compared the result with the current state, with `Object.is`. Nothing changed, so there is nothing to render.",
             label: "Skip render",
             tone: "green",
             route: ["React", event.name],
           }
         : {
-            title: `${event.name} keeps its last output: its state is the same as before.`,
+            title: `\`${event.name}\` keeps its last output: its state is the same as before.`,
             detail:
               "The updates asked for ended where they started. React ran the component, saw every state unchanged, and stops here: no child renders, and the page stays as it is.",
             label: "Skip children",
@@ -692,15 +696,15 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           };
     case "render-skip":
       return {
-        title: `${event.name} does not render: memo found the same props.`,
-        detail: `React.memo compared each prop with last render's, with Object.is, and none changed. React keeps what ${event.name} returned last time, and everything inside it, without calling it.`,
+        title: `\`${event.name}\` does not render: memo found the same props.`,
+        detail: `\`React.memo\` compared each prop with last render's, with \`Object.is\`, and none changed. React keeps what \`${event.name}\` returned last time, and everything inside it, without calling it.`,
         label: "Skip render",
         tone: "green",
         route: ["React", event.name],
       };
     case "element":
       return {
-        title: `<${event.tag}> becomes an element.`,
+        title: `\`<${event.tag}>\` becomes an element.`,
         detail:
           "JSX is not HTML. It is an expression, and its value is a small description: which tag or component, which props, which children. The page has not changed.",
         label: "Create element",
@@ -709,7 +713,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "dom-create":
       return {
-        title: `Commit: create <${event.tag}> in the browser${event.text ? `, saying ${JSON.stringify(event.text)}` : ""}.`,
+        title: `Commit: create \`<${event.tag}>\` in the browser${event.text ? `, saying \`${JSON.stringify(event.text)}\`` : ""}.`,
         detail:
           "Every component has rendered, so React knows the whole description. Now it makes the page match it, one node at a time.",
         label: "Create node",
@@ -718,7 +722,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "await":
       return {
-        title: `${event.name}() waits here, for ${f(event.value)}.`,
+        title: `\`${event.name}()\` waits here, for \`${f(event.value)}\`.`,
         detail:
           "The function steps aside and the stack is free again: whatever the program was doing carries on. When what it waits for is settled, a microtask brings this function back, right here.",
         label: "Wait",

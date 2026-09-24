@@ -13,7 +13,7 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import { describeChanges } from "./trace/changes";
-import { describeEvent } from "./trace/describeEvent";
+import { describeEvent, plain } from "./trace/describeEvent";
 import { traceTable } from "./trace/traceTable";
 import { encodeProgram, modeFromHash, programFromHash } from "./share";
 import { ComponentsPanel } from "./visualization/ComponentsPanel";
@@ -588,7 +588,7 @@ export default function App() {
               >
                 {interactionLimitReached
                   ? "Interaction limit reached"
-                  : describeEvent(event).title}
+                  : plain(describeEvent(event).title)}
               </span>
               <button
                 type="button"
@@ -604,13 +604,16 @@ export default function App() {
                 <span>
                   {interactionLimitReached
                     ? "Interaction limit reached"
-                    : describeEvent(event).title}
+                    : plain(describeEvent(event).title)}
                 </span>
                 <ChevronDown size={17} />
               </button>
               <div className="execution-details" id="execution-details">
                 <CurrentStep
                   event={event}
+                  source={
+                    event?.line ? code.split("\n")[event.line - 1] : undefined
+                  }
                   interactionLimitReached={interactionLimitReached}
                   changes={describeChanges(
                     trace.steps[index - 1]?.state ?? initialState,
@@ -622,24 +625,6 @@ export default function App() {
                   index={index}
                   disabled={editing || blocked}
                   onSeek={seek}
-                  legend={
-                    <div className="value-legend">
-                      <span>
-                        <i className="legend-swatch violet-swatch" /> Store
-                      </span>
-                      <span>
-                        <i className="legend-swatch blue-swatch" /> Read &
-                        evaluate
-                      </span>
-                      <span>
-                        <i className="legend-swatch amber-swatch" /> Update &
-                        return
-                      </span>
-                      <span>
-                        <i className="legend-swatch green-swatch" /> Output
-                      </span>
-                    </div>
-                  }
                 />
               </div>
             </div>

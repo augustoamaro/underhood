@@ -568,3 +568,13 @@ textarea,
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+/* Code inside a sentence: the program's own words, set as the code card
+   sets them, so the eye tells them from ours. */
+.inline-code {
+  font: 0.95em var(--mono);
+  font-feature-settings:
+    "liga" 0,
+    "calt" 0;
+  color: var(--text);
+  white-space: nowrap;
+}

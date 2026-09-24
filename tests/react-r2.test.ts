@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { interpret } from "../src/interpreter/interpreter";
-import { describeEvent } from "../src/trace/describeEvent";
+import { describeEvent, plain } from "../src/trace/describeEvent";
 import type { DomNode, Interaction } from "../src/trace/events";
 
 const react = (code: string, interactions: Interaction[] = []) =>
@@ -169,6 +169,6 @@ render(<App />);`;
     const queued = click(mutated, 1).steps.find(
       (s) => s.event.type === "state-queue",
     )!;
-    expect(describeEvent(queued.event).title).toMatch(/same/i);
+    expect(plain(describeEvent(queued.event).title)).toMatch(/same/i);
   });
 });

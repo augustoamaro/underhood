@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { interpret } from "../src/interpreter/interpreter";
 import { examples } from "../src/examples/examples";
-import { describeEvent } from "../src/trace/describeEvent";
+import { describeEvent, plain } from "../src/trace/describeEvent";
 import type { DomNode, Interaction } from "../src/trace/events";
 
 const react = (code: string, interactions: Interaction[] = []) =>
@@ -28,7 +28,7 @@ const lastRenders = (trace: ReturnType<typeof react>) => {
   return trace.steps
     .slice(from)
     .filter((s) => s.event.type === "render" || s.event.type === "render-skip")
-    .map((s) => describeEvent(s.event).title);
+    .map((s) => plain(describeEvent(s.event).title));
 };
 
 const list = `function Row({ label }) {
@@ -92,7 +92,7 @@ render(<Todos />);`;
         s.event.cause.kind === "parent" &&
         !s.event.cause.changed.length,
     )!;
-    expect(describeEvent(step.event).detail).toContain(
+    expect(plain(describeEvent(step.event).detail)).toContain(
       "React.memo(Row) would skip this render.",
     );
   });
@@ -259,7 +259,7 @@ render(<App />);`;
   const memoSteps = (trace: ReturnType<typeof react>) =>
     trace.steps
       .filter((s) => s.event.type === "hook-state" && s.event.hook === "memo")
-      .map((s) => describeEvent(s.event).title);
+      .map((s) => plain(describeEvent(s.event).title));
   it("works the value out again only when a dependency changed", () => {
     const trace = clicking(counter("[n]"), [1, 0]);
     expect(logs(trace)).toEqual(["work", "work"]);
@@ -358,7 +358,7 @@ render(<P />);`;
       return trace.steps
         .slice(from)
         .filter((s) => /render/.test(s.event.type))
-        .map((s) => describeEvent(s.event).title);
+        .map((s) => plain(describeEvent(s.event).title));
     };
     expect(steps(clicking(code, [0]))).toEqual([
       "P does not render: the update gives back the same state.",

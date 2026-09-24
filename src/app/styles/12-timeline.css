@@ -1,57 +1,55 @@
-/* Execution timeline. */
+/* The execution timeline: one bar cut into steps, each in the colour of its
+   kind, and the step being shown standing up out of it. */
 
-.timeline-panel {
-  padding: 15px 19px 18px;
-  border-top: 1px solid var(--line);
+.hud-bottom .timeline-panel {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 15px;
+  align-content: center;
+  row-gap: 8px;
+  padding: 10px 16px 12px;
   background: var(--card);
 }
-.timeline-label {
+.timeline-head {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-2);
-}
-.timeline-label > svg {
-  color: var(--glyph);
-}
-.timeline-hint {
-  color: var(--text-3);
-  margin-left: 7px;
-}
-.timeline-controls {
-  display: flex;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 16px;
+  font-size: var(--size-caption);
 }
-.event-badge {
+/* The colour key, in the colours themselves, and it says which kind this
+   step is: that one is lit, the others held back. */
+.value-legend {
   display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.event-badge:before {
-  content: "";
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.timeline-percent {
+  gap: 14px;
+  margin: 0;
   font: var(--size-caption) var(--sans);
+}
+.value-legend > span {
+  white-space: nowrap;
+  color: color-mix(in srgb, currentColor 35%, var(--text-3));
+}
+.value-legend > span[data-current] {
+  color: currentColor;
+  font-weight: 500;
+}
+.timeline-position {
+  margin-left: auto;
+  font: var(--size-caption) var(--mono);
+  font-variant-numeric: tabular-nums;
   color: var(--text-3);
-  min-width: 29px;
-  text-align: right;
+  white-space: nowrap;
+}
+.timeline-position b {
+  font-weight: 500;
+  color: var(--text);
 }
 .timeline-track {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
-  grid-column: 1/-1;
-  min-height: 24px;
+  gap: 1px;
+  height: 24px;
 }
-/* The mark is a 24px target; the bar inside it is what you see. */
+/* The whole slot is the click target; the bar inside it is what you see. */
 .timeline-tick {
   flex: 1;
   height: 24px;
@@ -60,71 +58,89 @@
   border: 0;
   background: none;
   position: relative;
+  cursor: pointer;
 }
 .timeline-tick::before {
   content: "";
   position: absolute;
   inset: 50% 0 auto;
-  height: 10px;
+  height: 8px;
   transform: translateY(-50%);
-  border-radius: var(--radius-mark);
   background: var(--hover);
 }
-.timeline-tick:hover:not(:disabled)::before {
-  height: 16px;
-  background: currentColor;
+.timeline-tick:first-child::before {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+.timeline-tick:last-child::before {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 .timeline-tick.tick-played::before {
-  background: color-mix(in srgb, currentColor 55%, var(--control));
+  background: color-mix(in srgb, currentColor 70%, var(--card));
 }
-.timeline-tick.tick-current::before {
-  height: 18px;
+.timeline-tick:hover:not(:disabled)::before {
   background: currentColor;
+}
+/* The step being shown stands up out of the bar, with a caret above it. */
+.timeline-tick.tick-current::before {
+  height: 16px;
+  border-radius: var(--radius-mark);
+  background: currentColor;
+}
+.timeline-tick.tick-current::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -1px;
+  transform: translateX(-50%);
+  border: 4px solid transparent;
+  border-top: 4px solid currentColor;
+  border-bottom: 0;
+}
+.timeline-tick:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+.timeline-tick:focus-visible {
+  outline: none;
+}
+.timeline-tick:focus-visible::before {
   box-shadow:
     0 0 0 2px var(--card),
-    0 0 0 3px color-mix(in srgb, currentColor 40%, transparent);
+    0 0 0 3px var(--violet);
 }
-@media (max-width: 1100px) {
-  .timeline-hint {
-    display: none;
-  }
-}
-@media (max-width: 720px) {
-  .timeline-panel {
-    padding: 13px 13px 17px;
-    gap: 13px;
-  }
-  .timeline-percent {
-    display: none;
-  }
-}
-@media (min-width: 1101px) {
-  .timeline-panel {
-    padding-top: 12px;
-    padding-bottom: 14px;
-    gap: 12px;
-  }
-}
-.timeline-label {
+/* The step under the pointer, named at once. */
+.timeline-tip {
+  position: absolute;
+  bottom: 30px;
+  left: clamp(0px, var(--at), 100%);
+  transform: translateX(clamp(-100%, -50%, 0%));
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--raised);
   font-size: var(--size-caption);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 2;
 }
-.event-badge {
-  font-size: var(--size-caption);
+.timeline-tip b {
+  margin-right: 6px;
+  font: var(--size-caption) var(--mono);
+  font-weight: 400;
+  color: var(--text-3);
 }
-.timeline-hint {
-  font-size: var(--size-caption);
-}
-@media (max-width: 720px) {
-  .timeline-label {
-    font-size: var(--size-caption);
+@media (prefers-reduced-motion: no-preference) {
+  .timeline-tick::before {
+    transition: height 120ms ease-out;
   }
-  .event-badge {
-    font-size: var(--size-caption);
-  }
 }
-/* Past ninety steps the marks give way to a slider drawn like them: the
-   same 10px track, the part already played filled in, and the current step
-   as a bar in its tone. */
+
+/* Past ninety steps the marks give way to a slider drawn the same way: the
+   bar, played in the step's tone, and the current step as its thumb. */
 .timeline-slider {
   width: 100%;
   height: 24px;
@@ -134,115 +150,52 @@
   appearance: none;
 }
 .timeline-slider::-webkit-slider-runnable-track {
-  height: 10px;
-  border-radius: var(--radius-mark);
+  height: 8px;
+  border-radius: var(--radius-sm);
   background: linear-gradient(
     to right,
-    color-mix(in srgb, currentColor 55%, var(--control)) var(--progress, 0%),
+    color-mix(in srgb, currentColor 70%, var(--card)) var(--progress, 0%),
     var(--hover) var(--progress, 0%)
   );
 }
 .timeline-slider::-moz-range-track {
-  height: 10px;
-  border-radius: var(--radius-mark);
+  height: 8px;
+  border-radius: var(--radius-sm);
   background: var(--hover);
 }
 .timeline-slider::-moz-range-progress {
-  height: 10px;
-  border-radius: var(--radius-mark);
-  background: color-mix(in srgb, currentColor 55%, var(--control));
+  height: 8px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, currentColor 70%, var(--card));
 }
 .timeline-slider::-webkit-slider-thumb {
   width: 6px;
-  height: 18px;
+  height: 16px;
   margin-top: -4px;
   border: 0;
   border-radius: var(--radius-mark);
   background: currentColor;
-  box-shadow:
-    0 0 0 2px var(--card),
-    0 0 0 3px color-mix(in srgb, currentColor 40%, transparent);
   appearance: none;
 }
 .timeline-slider::-moz-range-thumb {
   width: 6px;
-  height: 18px;
+  height: 16px;
   border: 0;
   border-radius: var(--radius-mark);
   background: currentColor;
-  box-shadow:
-    0 0 0 2px var(--card),
-    0 0 0 3px color-mix(in srgb, currentColor 40%, transparent);
 }
 .timeline-slider:disabled {
   cursor: not-allowed;
   opacity: 0.35;
 }
-@media (max-width: 720px) {
-  .timeline-track {
-    gap: 2px;
+@media (max-width: 1100px) {
+  .timeline-head .value-legend {
+    display: none;
   }
-}
-.runtime-workspace .timeline-hint {
-  display: none;
-}
-.runtime-workspace .timeline-panel {
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-}
-.hud-bottom .timeline-panel {
-  border: 0;
-  border-radius: 0;
-  align-content: center;
 }
 @media (max-width: 720px) {
   .hud-bottom .timeline-panel {
     border-top: 1px solid var(--line);
+    padding: 10px 12px 12px;
   }
-}
-
-/* Colour key for the marks, beside the label. */
-.value-legend {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0 0 0 auto;
-  font-size: var(--size-caption);
-  color: var(--text-3);
-}
-.value-legend > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.legend-swatch {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-mark);
-}
-.violet-swatch {
-  background: var(--violet);
-}
-.blue-swatch {
-  background: var(--blue);
-}
-.amber-swatch {
-  background: var(--amber);
-}
-.green-swatch {
-  background: var(--green);
-}
-@media (max-width: 1100px) {
-  .value-legend {
-    display: none;
-  }
-}
-
-/* One gutter for every HUD row; the key keeps its distance from the badge. */
-.hud-bottom .timeline-panel {
-  padding: 10px 16px;
-  row-gap: 6px;
-}
-.timeline-controls .value-legend {
-  padding-right: 16px;
-  border-right: 1px solid var(--line);
 }

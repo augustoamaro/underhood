@@ -1,5 +1,6 @@
 "use client";
 import { Arrowed } from "./Arrowed";
+import { Rich } from "./Rich";
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { describeEvent } from "../trace/describeEvent";
@@ -71,7 +72,7 @@ export function ExplainDialog({
                   >
                     <span className="explain-step">Step {at + 1}</span>
                     <span className="explain-what">
-                      <Arrowed>{detail.title}</Arrowed>
+                      <Rich>{detail.title}</Rich>
                     </span>
                     <span className="explain-line">line {event.line}</span>
                   </button>

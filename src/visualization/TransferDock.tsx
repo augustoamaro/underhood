@@ -24,6 +24,7 @@ import {
   type Transfer,
 } from "../animation/animationController";
 import { formatValue, type ExecutionEvent } from "../trace/events";
+import { Rich } from "../components/Rich";
 import { describeEvent } from "../trace/describeEvent";
 const icons = {
   code: FileCode2,
@@ -176,9 +177,11 @@ export function TransferDock({
             ))}
           </div>
           <p>
-            {event
-              ? description.title
-              : "Press Step. A value lights up, travels, and clicks into place."}
+            {event ? (
+              <Rich>{description.title}</Rich>
+            ) : (
+              "Press Step. A value lights up, travels, and clicks into place."
+            )}
           </p>
         </div>
       )}

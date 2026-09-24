@@ -1,159 +1,99 @@
-/* Current step explanation. */
+/* The current step: the line that ran, then what happened, then what it
+   changed. The step's tone is one colour bar beside the line, the same
+   colour as its mark on the timeline. */
 
-.current-step {
-  min-height: 185px;
-  background:
-    linear-gradient(
-      120deg,
-      color-mix(in srgb, var(--violet) 5%, transparent),
-      transparent 70%
-    ),
-    var(--card);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
-  padding: 17px 18px;
-  flex-shrink: 0;
-}
-.current-step-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 15px;
-  gap: 10px;
-}
-.current-step-top > span:first-child {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--violet);
-}
-.current-step-top > span:last-child {
-  font: var(--size-caption) var(--sans);
-  color: var(--text-3);
-}
-.current-step h3 {
-  font-size: var(--size-body);
-  line-height: 1.5;
-  margin: 0 0 8px;
-  color: var(--text);
-  font-weight: 550;
-  letter-spacing: -0.2px;
-  overflow-wrap: anywhere;
-}
-.current-step p {
-  margin: 0;
-  max-width: 46ch;
-}
-.event-route {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  margin-top: 16px;
-  font-size: var(--size-caption);
-  flex-wrap: wrap;
-}
-.event-route > span {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--text-3);
-}
-.event-route .route-destination {
-  color: var(--violet);
-  background: color-mix(in srgb, var(--violet) 5%, transparent);
-  padding: 3px 7px;
-  border-radius: var(--radius-sm);
-}
-@media (min-width: 1450px) {
-  .current-step {
-    min-height: 202px;
-    padding: 20px;
-  }
-  .current-step h3 {
-    font-size: var(--size-title);
-  }
-}
-@media (max-width: 1100px) {
-  .current-step {
-    min-height: 200px;
-  }
-}
-@media (max-width: 720px) {
-  .current-step {
-    grid-row: 4;
-    min-height: 170px;
-  }
-}
-.current-step p {
-  font-size: var(--size-ui);
-  color: var(--text-3);
-  line-height: 1.75;
-}
-.current-step-top {
-  font-size: var(--size-caption);
-}
-.current-step-top > span:last-child {
-  font-size: var(--size-caption);
-}
 .hud-bottom .current-step {
-  margin: 0;
-  min-height: 0;
-  padding: 10px 16px 12px;
-  border: 0;
-  border-right: 1px solid var(--line);
-  border-radius: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
   column-gap: 16px;
+  row-gap: 6px;
+  align-content: center;
+  margin: 0;
+  padding: 12px 16px;
+  border-right: 1px solid var(--line);
+  background: var(--card);
 }
-.hud-bottom .current-step .current-step-top {
-  grid-column: 1/-1;
-  margin-bottom: 6px;
+.current-step.tone-violet {
+  --tone: var(--violet);
 }
-/* One height for every step: a longer explanation must not shrink the canvas
-   above it (every change of height made the whole scene re-measure). The
-   title keeps one line, the explanation two, whether it needs them or not. */
-.hud-bottom .current-step h3 {
-  font-size: var(--size-body);
-  margin: 0 0 3px;
+.current-step.tone-blue {
+  --tone: var(--blue);
+}
+.current-step.tone-green {
+  --tone: var(--green);
+}
+.current-step.tone-amber {
+  --tone: var(--amber);
+}
+.current-step.tone-rose {
+  --tone: var(--rose);
+}
+/* The program's own line, as the code card prints it. */
+.step-source {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  max-width: 100%;
+  padding: 2px 10px 2px 8px;
+  border-left: 2px solid var(--tone, var(--line-strong));
+  font: var(--size-ui) / 1.5 var(--mono);
+  color: var(--text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.hud-bottom .current-step p {
+.step-source-number {
+  min-width: 14px;
+  color: var(--glyph);
+  font-variant-numeric: tabular-nums;
+}
+.step-source-none {
+  font-family: var(--sans);
+  color: var(--text-3);
+}
+.step-source .inline-code {
+  font: inherit;
+  padding: 0;
+  color: inherit;
+}
+/* One paragraph, two lines at most, at one height for every step: a longer
+   explanation must not shrink the canvas above it (every change of height
+   made the whole scene re-measure). */
+.step-words {
   grid-column: 1;
+  grid-row: 2;
   margin: 0;
-  max-width: 85ch;
-  font-size: var(--size-caption);
+  max-width: 78ch;
+  min-height: 2.6em;
+  font-size: var(--size-body);
+  line-height: 1.55;
+  color: var(--text-2);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  min-height: 3.5em;
+  overflow-wrap: anywhere;
 }
-.hud-bottom .current-step .event-route {
-  grid-column: 2;
-  grid-row: 2/4;
-  align-self: center;
-  margin-top: 0;
+.step-words b {
+  font-weight: 600;
+  color: var(--text);
 }
-@media (max-width: 720px) {
-  .hud-bottom .current-step {
-    border-right: 0;
-    display: block;
-    padding: 8px 12px;
-  }
-  .hud-bottom .current-step .event-route,
-  .hud-bottom .current-step .current-step-top {
-    display: none;
-  }
+.step-words b .inline-code {
+  font-weight: 500;
 }
 
-/* What this step changed, where the route was: the outcome matters more. */
-.hud-bottom .step-changes {
+/* What this step changed, beside the words; the route when nothing did. */
+.hud-bottom .step-changes,
+.hud-bottom .event-route {
   grid-column: 2;
-  grid-row: 2/4;
+  grid-row: 1 / 3;
   align-self: center;
+}
+.hud-bottom .step-changes {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -167,11 +107,11 @@
   overflow: hidden;
 }
 .step-changes li {
-  padding: 3px 8px;
+  padding: 4px 9px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--shell);
-  font: var(--size-caption)/1.4 var(--mono);
+  font: var(--size-ui) / 1.4 var(--mono);
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -190,19 +130,38 @@
   border-color: color-mix(in srgb, var(--rose) 35%, transparent);
   color: var(--rose-soft);
 }
+.event-route {
+  font-size: var(--size-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
 .event-route[hidden] {
   display: none;
 }
+@media (min-width: 1450px) {
+  .step-words {
+    font-size: 14px;
+  }
+}
 @media (max-width: 720px) {
+  .hud-bottom .current-step {
+    border-right: 0;
+    padding: 8px 12px;
+  }
+  .hud-bottom .event-route {
+    display: none;
+  }
   /* One row that scrolls sideways, and keeps its place when empty. */
   .hud-bottom .step-changes {
+    grid-column: 1;
+    grid-row: 3;
     justify-content: flex-start;
-    margin-top: 6px;
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
     min-height: 24px;
     max-height: none;
+    max-width: none;
   }
   .hud-bottom .step-changes li {
     flex-shrink: 0;
