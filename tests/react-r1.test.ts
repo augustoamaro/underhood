@@ -128,8 +128,9 @@ describe("what it refuses, by name", () => {
   it("names the tag, the attribute and the import", () => {
     expect(react("render(<iframe />);").error?.message).toMatch(/<iframe>/);
     expect(
-      react('render(<p style={{ color: "red" }}>x</p>);').error?.message,
-    ).toMatch(/style/);
+      react('render(<p dangerouslySetInnerHTML={{ __html: "x" }} />);').error
+        ?.message,
+    ).toMatch(/dangerouslySetInnerHTML/);
     expect(react('import x from "lodash";').error?.message).toMatch(/lodash/);
     expect(
       react("function A() {\n  return 1;\n}\nrender(A);").error?.message,
