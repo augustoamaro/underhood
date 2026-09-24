@@ -3,11 +3,7 @@ import * as t from "@babel/types";
 
 /** JavaScript's own error classes: what a program catches, by name. */
 export type ErrorType =
-  | "Error"
-  | "TypeError"
-  | "ReferenceError"
-  | "RangeError"
-  | "SyntaxError";
+  "Error" | "TypeError" | "ReferenceError" | "RangeError" | "SyntaxError";
 export const errorTypes: readonly ErrorType[] = [
   "Error",
   "TypeError",
