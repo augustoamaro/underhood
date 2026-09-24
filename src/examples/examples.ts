@@ -156,7 +156,7 @@ export const examples = [
     filename: "accumulator.ts",
     concept: "Values become part of a string.",
     description: "Insert values into text while accumulating a running total.",
-    code: "let i: number = 6;\nlet total: number = 0;\n\nwhile (i <= 100) {\n  console.log(`${total} + ${i} = ${total + i}`);\n  total = total + i;\n  i += 2;\n}\n\nconsole.log(`Final total: ${total}`);",
+    code: "let i: number = 6;\nlet total: number = 0;\n\nwhile (i <= 12) {\n  console.log(`${total} + ${i} = ${total + i}`);\n  total = total + i;\n  i += 2;\n}\n\nconsole.log(`Final total: ${total}`);",
   },
   {
     id: "react-first",

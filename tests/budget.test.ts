@@ -6,7 +6,7 @@ const example = (id: string) => examples.find((e) => e.id === id)!.code;
 
 describe("execution budget", () => {
   it("leaves room to experiment with the template example", () => {
-    const trace = interpret(example("template").replace("100", "400"));
+    const trace = interpret(example("template").replace("<= 12", "<= 400"));
     expect(trace.error).toBeUndefined();
     expect(trace.steps.at(-1)?.event.type).toBe("complete");
   });
