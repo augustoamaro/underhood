@@ -22,11 +22,8 @@
 .brand-symbol {
   width: 32px;
   height: 32px;
-  background: var(--violet);
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-lg);
-  color: var(--on-accent);
+  display: block;
+  flex-shrink: 0;
 }
 .brand-period {
   color: var(--violet);

@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { MotionConfig } from "framer-motion";
+import Image from "next/image";
 import Link from "next/link";
 import {
   AlertCircle,
   BookOpen,
   Code2,
-  Command,
   ChevronDown,
   Keyboard,
   Link as LinkIcon,
@@ -261,9 +261,14 @@ export default function App() {
           </a>
           <header className="app-header">
             <Link className="brand" href="/" aria-label="Underhood home">
-              <span className="brand-symbol">
-                <Command size={21} strokeWidth={2} />
-              </span>
+              <Image
+                className="brand-symbol"
+                src="/brand/underhood.svg"
+                width={32}
+                height={32}
+                alt=""
+                unoptimized
+              />
               <span>
                 underhood<span className="brand-period">.</span>
               </span>

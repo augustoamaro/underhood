@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <title>Underhood</title>
+  <desc>A continuous u-shaped execution path with a detached value in transit.</desc>
+  <rect width="64" height="64" rx="18" fill="#A596FA"/>
+  <path d="M14 20 23 11v24c0 5.5 3.5 9 9 9s9-3.5 9-9v-6h9v6c0 11-7 18-18 18s-18-7-18-18V20Z" fill="#16122B"/>
+  <rect x="41" y="12" width="9" height="9" rx="2" transform="rotate(45 45.5 16.5)" fill="#16122B"/>
+</svg>
