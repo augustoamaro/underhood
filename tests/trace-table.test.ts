@@ -208,19 +208,28 @@ describe("trace table rows", () => {
     // A linked list: every step carries up to 180 boxes that did not change.
     const code =
       "let head = null;\nfor (let i = 0; i < 180; i++) {\n  head = { value: i, next: head };\n}";
-    const best = (work: () => void) => {
-      let fastest = Infinity;
-      for (let i = 0; i < 3; i++) {
-        const start = performance.now();
-        work();
-        fastest = Math.min(fastest, performance.now() - start);
-      }
-      return fastest;
-    };
     const steps = interpret(code).steps;
-    expect(best(() => traceTable(steps))).toBeLessThan(
-      best(() => interpret(code)),
-    );
+    // Turns alternate, so a busy machine slows both sides alike: timing one
+    // side and then the other let the other test files, running alongside,
+    // land on one side only.
+    const time = (work: () => void) => {
+      const start = performance.now();
+      work();
+      return performance.now() - start;
+    };
+    let table = Infinity;
+    let run = Infinity;
+    for (let i = 0; i < 5; i++) {
+      table = Math.min(
+        table,
+        time(() => traceTable(steps)),
+      );
+      run = Math.min(
+        run,
+        time(() => interpret(code)),
+      );
+    }
+    expect(table).toBeLessThan(run);
   });
 
   it("builds a long run's table in one pass", () => {
