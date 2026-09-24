@@ -154,7 +154,7 @@ render(<App />);`;
       ),
     );
     expect(host.textContent).toContain("interaction limit reached");
-    expect(host.textContent).not.toContain("waiting for a click");
+    expect(host.textContent).not.toContain("your turn");
     expect(host.querySelector("[data-clickable]")).toBeNull();
     await act(async () => host.querySelector("button")!.click());
     expect(actions).toEqual([]);

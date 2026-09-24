@@ -434,8 +434,8 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title: "Nothing left to do. The page waits for you.",
         detail:
-          "Click something in the Browser card. Your click is recorded, so Previous and Replay will repeat it.",
-        label: "Wait for a click",
+          "Click or type in the Browser card. What you do is recorded, so Previous and Replay will repeat it.",
+        label: "Your turn",
         tone: "green",
         route: ["Browser", "You"],
       };

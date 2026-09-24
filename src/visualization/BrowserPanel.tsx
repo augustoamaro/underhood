@@ -98,7 +98,7 @@ export function BrowserPanel({
           {interactionLimitReached
             ? "interaction limit reached"
             : accepting
-              ? "waiting for a click"
+              ? "your turn"
               : "localhost"}
         </span>
       </div>
