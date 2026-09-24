@@ -27,10 +27,20 @@ function realReact(code: string): string {
     compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   let page = "";
-  new Function("React", "useState", "useEffect", "render", js)(
+  new Function(
+    "React",
+    "useState",
+    "useEffect",
+    "useRef",
+    "useReducer",
+    "render",
+    js,
+  )(
     React,
     React.useState,
     React.useEffect,
+    React.useRef,
+    React.useReducer,
     (element: React.ReactElement) => {
       page = renderToStaticMarkup(element);
     },

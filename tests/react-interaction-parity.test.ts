@@ -105,10 +105,21 @@ async function compareWithReact(code: string) {
     compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   await React.act(async () => {
-    new Function("React", "useState", "useEffect", "render", "console", js)(
+    new Function(
+      "React",
+      "useState",
+      "useEffect",
+      "useRef",
+      "useReducer",
+      "render",
+      "console",
+      js,
+    )(
       React,
       React.useState,
       React.useEffect,
+      React.useRef,
+      React.useReducer,
       (element: React.ReactElement) => referenceRoot.render(element),
       { log: (...values: unknown[]) => logs.push(values) },
     );

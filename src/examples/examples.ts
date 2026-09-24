@@ -219,6 +219,26 @@ export const examples = [
     code: 'function App() {\n  const [enabled, setEnabled] = useState(true);\n  const [name, setName] = useState("");\n\n  return (\n    <div>\n      <label>\n        <input\n          type="checkbox"\n          checked={enabled}\n          onChange={(e) => setEnabled(e.target.checked)}\n        />\n        Enabled\n      </label>\n      <input\n        value={name}\n        disabled={!enabled}\n        onChange={(e) => setName(e.target.value)}\n        placeholder="Your name"\n      />\n      <p>{enabled ? name || "Ready" : "Paused"}</p>\n    </div>\n  );\n}\n\nrender(<App />);',
   },
   {
+    id: "react-ref",
+    mode: "react",
+    name: "Refs",
+    filename: "FocusField.jsx",
+    concept: "A box that lasts, and a way to the page.",
+    description:
+      "useRef keeps a value without rendering again, and ref={…} reaches the input on the page to focus it.",
+    code: 'function App() {\n  const field = useRef(null);\n  const clicks = useRef(0);\n\n  return (\n    <div>\n      <input ref={field} placeholder="your name" />\n      <button\n        onClick={() => {\n          clicks.current++;\n          field.current.focus();\n        }}\n      >\n        Focus the field\n      </button>\n    </div>\n  );\n}\n\nrender(<App />);',
+  },
+  {
+    id: "react-reducer",
+    mode: "react",
+    name: "useReducer",
+    filename: "Todos.jsx",
+    concept: "Send an action; the reducer decides.",
+    description:
+      "dispatch only sends an action. On the next render the reducer works out the new list from it.",
+    code: 'function reducer(todos, action) {\n  if (action.type === "add")\n    return [...todos, { id: todos.length + 1, text: action.text }];\n  if (action.type === "clear") return [];\n  return todos;\n}\n\nfunction App() {\n  const [todos, dispatch] = useReducer(reducer, [{ id: 1, text: "milk" }]);\n\n  return (\n    <div>\n      <button onClick={() => dispatch({ type: "add", text: "bread" })}>\n        Add bread\n      </button>\n      <button onClick={() => dispatch({ type: "clear" })}>Clear</button>\n      <ul>\n        {todos.map((todo) => (\n          <li key={todo.id}>{todo.text}</li>\n        ))}\n      </ul>\n    </div>\n  );\n}\n\nrender(<App />);',
+  },
+  {
     id: "react-list",
     mode: "react",
     name: "Props & lists",
