@@ -1,6 +1,13 @@
 "use client";
 import { Arrowed } from "../components/Arrowed";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, Code2, Pencil, X } from "lucide-react";
 import type { ExecutionEvent } from "../trace/events";
@@ -114,6 +121,28 @@ type Props = {
 export function CodePanel(p: Props) {
   const scroll = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const editScroll = useRef<HTMLDivElement>(null);
+  // The editor is the same lines as the view, with a caret: the text you
+  // type sits exactly over the highlighted copy, right of the numbers.
+  const [gutter, setGutter] = useState(0);
+  const draftLines = p.draft.split("\n");
+  useLayoutEffect(() => {
+    if (!p.editing) return;
+    const number =
+      editScroll.current?.querySelector<HTMLElement>(".line-number");
+    if (number) setGutter(number.offsetWidth);
+  }, [p.editing, draftLines.length]);
+  // The textarea grows with its text, so the card scrolls, not the field:
+  // keep the line with the caret in view.
+  function revealCaret(field: HTMLTextAreaElement) {
+    const box = editScroll.current;
+    if (!box) return;
+    const line = field.value.slice(0, field.selectionStart).split("\n").length;
+    const y = 16 + (line - 1) * 32;
+    if (y < box.scrollTop) box.scrollTop = y - 16;
+    else if (y + 48 > box.scrollTop + box.clientHeight)
+      box.scrollTop = y + 48 - box.clientHeight;
+  }
   const reduced = useReducedMotion();
   const journey = useJourney();
   const activeLine =
@@ -152,29 +181,55 @@ export function CodePanel(p: Props) {
       </div>
       {p.editing ? (
         <div className="edit-area">
-          <textarea
-            ref={textarea}
-            className="nodrag nopan"
-            aria-label="Code editor"
-            spellCheck={false}
-            value={p.draft}
-            onChange={(e) => p.onDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Tab" && !e.shiftKey) {
-                e.preventDefault();
-                const start = e.currentTarget.selectionStart;
-                const end = e.currentTarget.selectionEnd;
-                p.onDraft(p.draft.slice(0, start) + "  " + p.draft.slice(end));
-                requestAnimationFrame(() => {
-                  textarea.current?.setSelectionRange(start + 2, start + 2);
-                });
+          <div className="code-scroll edit-scroll" ref={editScroll}>
+            <div
+              className="code-lines"
+              style={
+                {
+                  minHeight: Math.max(draftLines.length, 7) * 32 + 32,
+                  "--line-digits": String(draftLines.length).length,
+                } as CSSProperties
               }
-              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                e.preventDefault();
-                p.onApply();
-              }
-            }}
-          />
+            >
+              {draftLines.map((line, index) => (
+                <div className="code-line" key={index} aria-hidden="true">
+                  <span className="line-number">{index + 1}</span>
+                  <code>{highlight(line) || " "}</code>
+                </div>
+              ))}
+              <textarea
+                ref={textarea}
+                className="edit-input nodrag nopan"
+                style={{ left: gutter }}
+                aria-label="Code editor"
+                spellCheck={false}
+                wrap="off"
+                value={p.draft}
+                onChange={(e) => {
+                  p.onDraft(e.target.value);
+                  revealCaret(e.currentTarget);
+                }}
+                onSelect={(e) => revealCaret(e.currentTarget)}
+                onKeyDown={(e) => {
+                  if (e.key === "Tab" && !e.shiftKey) {
+                    e.preventDefault();
+                    const start = e.currentTarget.selectionStart;
+                    const end = e.currentTarget.selectionEnd;
+                    p.onDraft(
+                      p.draft.slice(0, start) + "  " + p.draft.slice(end),
+                    );
+                    requestAnimationFrame(() => {
+                      textarea.current?.setSelectionRange(start + 2, start + 2);
+                    });
+                  }
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    p.onApply();
+                  }
+                }}
+              />
+            </div>
+          </div>
           <div className="edit-actions">
             <span>JavaScript & TypeScript</span>
             <button className="button apply-button" onClick={p.onApply}>
@@ -299,7 +354,7 @@ export function CodePanel(p: Props) {
         </span>
         <span>
           UTF-8 <span className="footer-separator">/</span>{" "}
-          {p.code.split("\n").length} lines
+          {(p.editing ? p.draft : p.code).split("\n").length} lines
         </span>
       </div>
     </section>
