@@ -113,7 +113,7 @@ Then `async` and `await`, by the first of the two ways the design doc weighed:
 every step of the interpreter became a generator, so it runs on a stack of its
 own and a call can pause at `await` and be carried on later. An async call
 hands back a promise at once; while it waits, its frames leave the call stack
-(the step says `stack − pedido("cafe")`) and come back with the microtask that
+(the step says `stack − order("coffee")`) and come back with the microtask that
 resumes it. A rejection is thrown back in at the `await`, where the function's
 own `try` can catch it.
 

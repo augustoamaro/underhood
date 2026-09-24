@@ -121,7 +121,7 @@ export const examples = [
     concept: "Many boxes, one place for their behaviour.",
     description:
       "Two accounts made from the same class, and a method that changes one of them.",
-    code: 'class Conta {\n  constructor(dono, saldo) {\n    this.dono = dono;\n    this.saldo = saldo;\n  }\n\n  depositar(valor) {\n    this.saldo += valor;\n    return this.saldo;\n  }\n}\n\nconst ana = new Conta("Ana", 100);\nconst bia = new Conta("Bia", 50);\n\nana.depositar(20);\n\nconsole.log(ana.saldo, bia.saldo, ana instanceof Conta);',
+    code: 'class Account {\n  constructor(owner, balance) {\n    this.owner = owner;\n    this.balance = balance;\n  }\n\n  deposit(amount) {\n    this.balance += amount;\n    return this.balance;\n  }\n}\n\nconst ana = new Account("Ana", 100);\nconst bia = new Account("Bia", 50);\n\nana.deposit(20);\n\nconsole.log(ana.balance, bia.balance, ana instanceof Account);',
   },
   {
     id: "event-loop",
@@ -135,11 +135,11 @@ export const examples = [
   {
     id: "await",
     name: "async / await",
-    filename: "pedido.js",
+    filename: "order.js",
     concept: "It waits, and the stack is free.",
     description:
       "An async function steps aside at await; the program carries on without it.",
-    code: 'function espera(ms, valor) {\n  return new Promise((resolve) => {\n    setTimeout(() => resolve(valor), ms);\n  });\n}\n\nasync function pedido(nome) {\n  console.log("pedindo", nome);\n  const item = await espera(10, nome.toUpperCase());\n  return item;\n}\n\npedido("cafe").then((item) => console.log("chegou", item));\n\nconsole.log("o programa segue");',
+    code: 'function wait(ms, value) {\n  return new Promise((resolve) => {\n    setTimeout(() => resolve(value), ms);\n  });\n}\n\nasync function order(name) {\n  console.log("ordering", name);\n  const item = await wait(10, name.toUpperCase());\n  return item;\n}\n\norder("coffee").then((item) => console.log("arrived", item));\n\nconsole.log("the program carries on");',
   },
   {
     id: "input",
@@ -148,7 +148,7 @@ export const examples = [
     concept: "Your input becomes a value.",
     description:
       "Answer a prompt, convert its text to a number, and follow the loop.",
-    code: 'const valorInicial = Number(prompt("Digite o valor inicial: "));\nconst valorFinal = Number(prompt("Digite o valor final: "));\nconst incremento = Number(prompt("Digite o incremento"));\n\nlet i: number = valorInicial;\n\nwhile (i <= valorFinal) {\n  console.log(i);\n  i += incremento;\n}',
+    code: 'const start = Number(prompt("Start counting at:"));\nconst end = Number(prompt("Stop at:"));\nconst step = Number(prompt("Count by:"));\n\nlet i: number = start;\n\nwhile (i <= end) {\n  console.log(i);\n  i += step;\n}',
   },
   {
     id: "template",
@@ -156,7 +156,7 @@ export const examples = [
     filename: "accumulator.ts",
     concept: "Values become part of a string.",
     description: "Insert values into text while accumulating a running total.",
-    code: "let i: number = 6;\nlet acumulador: number = 0;\n\nwhile (i <= 100) {\n  console.log(`${acumulador} + ${i} = ${acumulador + i}`);\n  acumulador = acumulador + i;\n  i += 2;\n}\n\nconsole.log(`Resultado final: ${acumulador}`);",
+    code: "let i: number = 6;\nlet total: number = 0;\n\nwhile (i <= 100) {\n  console.log(`${total} + ${i} = ${total + i}`);\n  total = total + i;\n  i += 2;\n}\n\nconsole.log(`Final total: ${total}`);",
   },
   {
     id: "react-first",
@@ -166,47 +166,47 @@ export const examples = [
     concept: "Components run first. Then the page changes.",
     description:
       "Two components render, and only then does React touch the browser.",
-    code: 'function Titulo({ texto }) {\n  return <h1 className="titulo">{texto}</h1>;\n}\n\nfunction App() {\n  const nome = "Ana";\n  return (\n    <div>\n      <Titulo texto={"Olá, " + nome} />\n      <p>Você tem {2 + 1} recados.</p>\n    </div>\n  );\n}\n\nrender(<App />);',
+    code: 'function Title({ text }) {\n  return <h1 className="title">{text}</h1>;\n}\n\nfunction App() {\n  const name = "Ana";\n  return (\n    <div>\n      <Title text={"Hello, " + name} />\n      <p>You have {2 + 1} messages.</p>\n    </div>\n  );\n}\n\nrender(<App />);',
   },
   {
     id: "react-counter",
     mode: "react",
     name: "State & a click",
-    filename: "Contador.jsx",
+    filename: "Counter.jsx",
     concept: "Setting state asks for another render.",
     description:
       "Click the button in the Browser: the handler runs, the component renders again, one text changes.",
-    code: "function Contador({ passo }) {\n  const [n, setN] = useState(0);\n\n  return (\n    <div>\n      <p>Valor: {n}</p>\n      <button onClick={() => setN(n + passo)}>Somar {passo}</button>\n    </div>\n  );\n}\n\nrender(<Contador passo={2} />);",
+    code: "function Counter({ step }) {\n  const [n, setN] = useState(0);\n\n  return (\n    <div>\n      <p>Value: {n}</p>\n      <button onClick={() => setN(n + step)}>Add {step}</button>\n    </div>\n  );\n}\n\nrender(<Counter step={2} />);",
   },
   {
     id: "react-effect",
     mode: "react",
     name: "Effects",
-    filename: "Titulo.jsx",
+    filename: "Clicks.jsx",
     concept: "After the page, not during the render.",
     description:
       "An effect runs once the page is up to date, again when n changes, and cleans up first.",
-    code: 'function App() {\n  const [n, setN] = useState(0);\n\n  useEffect(() => {\n    console.log("a página mostra", n);\n    return () => console.log("limpando", n);\n  }, [n]);\n\n  return <button onClick={() => setN(n + 1)}>Cliques: {n}</button>;\n}\n\nrender(<App />);',
+    code: 'function App() {\n  const [n, setN] = useState(0);\n\n  useEffect(() => {\n    console.log("the page shows", n);\n    return () => console.log("cleaning up", n);\n  }, [n]);\n\n  return <button onClick={() => setN(n + 1)}>Clicks: {n}</button>;\n}\n\nrender(<App />);',
   },
   {
     id: "react-keys",
     mode: "react",
     name: "Lists & keys",
-    filename: "Fila.jsx",
+    filename: "Queue.jsx",
     concept: "A key says who is who.",
     description:
       "Click an item, then rotate the list: the nodes move, and each count follows its key.",
-    code: 'function Item({ nome }) {\n  const [vezes, setVezes] = useState(0);\n  return (\n    <li>\n      <button onClick={() => setVezes(vezes + 1)}>\n        {nome}: {vezes}\n      </button>\n    </li>\n  );\n}\n\nfunction App() {\n  const [fila, setFila] = useState(["Ana", "Bia", "Caio"]);\n  return (\n    <div>\n      <button onClick={() => setFila([fila[2], fila[0], fila[1]])}>Girar</button>\n      <ul>\n        {fila.map((nome) => (\n          <Item key={nome} nome={nome} />\n        ))}\n      </ul>\n    </div>\n  );\n}\n\nrender(<App />);',
+    code: 'function Item({ name }) {\n  const [times, setTimes] = useState(0);\n  return (\n    <li>\n      <button onClick={() => setTimes(times + 1)}>\n        {name}: {times}\n      </button>\n    </li>\n  );\n}\n\nfunction App() {\n  const [queue, setQueue] = useState(["Ana", "Bia", "Caio"]);\n  return (\n    <div>\n      <button onClick={() => setQueue([queue[2], queue[0], queue[1]])}>Rotate</button>\n      <ul>\n        {queue.map((name) => (\n          <Item key={name} name={name} />\n        ))}\n      </ul>\n    </div>\n  );\n}\n\nrender(<App />);',
   },
   {
     id: "react-form",
     mode: "react",
     name: "A controlled input",
-    filename: "Saudacao.jsx",
+    filename: "Greeting.jsx",
     concept: "The input shows the state, not the other way round.",
     description:
       "Type in the Browser: each key runs onChange, sets state, and the page follows.",
-    code: 'function App() {\n  const [nome, setNome] = useState("");\n\n  return (\n    <div>\n      <input\n        value={nome}\n        onChange={(e) => setNome(e.target.value)}\n        placeholder="seu nome"\n      />\n      <p>Olá, {nome || "?"}</p>\n    </div>\n  );\n}\n\nrender(<App />);',
+    code: 'function App() {\n  const [name, setName] = useState("");\n\n  return (\n    <div>\n      <input\n        value={name}\n        onChange={(e) => setName(e.target.value)}\n        placeholder="your name"\n      />\n      <p>Hello, {name || "?"}</p>\n    </div>\n  );\n}\n\nrender(<App />);',
   },
   {
     id: "react-checkbox",
@@ -222,10 +222,10 @@ export const examples = [
     id: "react-list",
     mode: "react",
     name: "Props & lists",
-    filename: "Lista.jsx",
+    filename: "Prices.jsx",
     concept: "One component, called once per item.",
     description: "A list built with map: each item is a component with props.",
-    code: 'function Item({ nome, preco }) {\n  return (\n    <li>\n      {nome}: <strong>R$ {preco}</strong>\n    </li>\n  );\n}\n\nfunction App() {\n  const itens = [\n    { nome: "café", preco: 8 },\n    { nome: "pão", preco: 5 },\n  ];\n  return (\n    <ul>\n      {itens.map((item) => (\n        <Item key={item.nome} nome={item.nome} preco={item.preco} />\n      ))}\n    </ul>\n  );\n}\n\nrender(<App />);',
+    code: 'function Item({ name, price }) {\n  return (\n    <li>\n      {name}: <strong>${price}</strong>\n    </li>\n  );\n}\n\nfunction App() {\n  const items = [\n    { name: "coffee", price: 8 },\n    { name: "bread", price: 5 },\n  ];\n  return (\n    <ul>\n      {items.map((item) => (\n        <Item key={item.name} name={item.name} price={item.price} />\n      ))}\n    </ul>\n  );\n}\n\nrender(<App />);',
   },
 ] as const;
 export type Example = (typeof examples)[number];
