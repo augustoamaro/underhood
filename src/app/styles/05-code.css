@@ -304,3 +304,38 @@
   z-index: 1;
   pointer-events: none;
 }
+
+/* A line number is a button: it sets a breakpoint. It says so on hover, and
+   a set breakpoint is a rose tag behind the number, as in any editor. */
+.line-number {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.line-number::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  right: 11px;
+  width: calc(var(--line-digits, 1) * 1ch + 14px);
+  border-radius: 4px;
+  z-index: -1;
+}
+.line-number:hover::before {
+  background: #ffffff0d;
+}
+.line-number[aria-pressed="true"] {
+  color: #1c1116;
+  font-weight: 600;
+}
+.line-number[aria-pressed="true"]::before {
+  background: var(--rose);
+}
+.code-line.is-active .line-number[aria-pressed="true"] {
+  color: #1c1116;
+}
