@@ -194,23 +194,24 @@ typical JavaScript programs run, and 15 of 32 typical React ones. In order:
 React, measured the same day (17 of 32 course patterns, 8 of 9 classic
 pitfalls shown right), in order of importance and dependency:
 
-| Phase | What | Importance |
-| --- | --- | --- |
-| R6 | `setState` with the same value (`Object.is`) does not render again (done) | high: it taught the opposite |
-| R7 | `useRef` (a box, and `ref={…}` with `focus()`), `useReducer`, lazy `useState(() => …)`, `React.useState` (done) | high |
-| R9 | `<form onSubmit>` with `preventDefault`, `<select>`, `<textarea>`, `style`, `{...props}` (done); more events (`onMouseEnter`, `onKeyDown`, `onBlur`) still to come | high |
-| R10 | Why a component rendered, render counts, then `memo`, `useMemo`, `useCallback` (own design first) | high: only a visualizer can show it |
-| R8 | `createContext`, `Provider`, `useContext` | lower |
-| R12 | A simulated `fetch`, answers declared in the program (own design first) | lower |
-| R11 | Predict in React mode | lower, after R10 |
-| R13 | Trace table in React mode; share links that keep the clicks | lower |
+| Phase | What                                                                                                                                                               | Importance                          |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| R6    | `setState` with the same value (`Object.is`) does not render again (done)                                                                                          | high: it taught the opposite        |
+| R7    | `useRef` (a box, and `ref={…}` with `focus()`), `useReducer`, lazy `useState(() => …)`, `React.useState` (done)                                                    | high                                |
+| R9    | `<form onSubmit>` with `preventDefault`, `<select>`, `<textarea>`, `style`, `{...props}` (done); more events (`onMouseEnter`, `onKeyDown`, `onBlur`) still to come | high                                |
+| R10   | Why a component rendered, render counts, then `memo`, `useMemo`, `useCallback` (done: example "Why it rendered")                                                   | high: only a visualizer can show it |
+| R8    | `createContext`, `Provider`, `useContext`                                                                                                                          | lower                               |
+| R12   | A simulated `fetch`, answers declared in the program (own design first)                                                                                            | lower                               |
+| R11   | Predict in React mode                                                                                                                                              | lower, after R10                    |
+| R13   | Trace table in React mode; share links that keep the clicks                                                                                                        | lower                               |
 
 R14, decided 2026-09-24: a DOM card of its own, below the Browser card, so the
 page and its tree show side by side while a commit changes one node. The tree
 marks what the last commit touched (a text, an attribute, a node moved), and
 ref.current points into it. After R10.
 
-R10 has its design in `docs/react-renders-design.md`.
+R10 has its design in `docs/react-renders-design.md` and its plan in
+`docs/superpowers/plans/2026-09-24-react-renders.md`.
 
 ### Probably never
 

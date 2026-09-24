@@ -138,16 +138,18 @@ export function HelpDialog({
               not accept changes. A run records up to 60 interactions; Reset
               starts a fresh run. Share opens the program from the beginning.
               Setting state never changes the variable; it asks for another
-              render. Effects run after the commit. Here: components, props and
-              children, fragments, conditionals, lists with key, useState (and
-              useState(() =&gt; value)), useEffect, useRef (a box, or
-              ref=&#123;…&#125; to reach a node and focus it), useReducer,
+              render. Effects run after the commit. The Components card counts
+              each component&apos;s renders and says why the last one happened:
+              mount, its own state, new props, only its parent, or skipped by
+              memo. Here: components, props and children, fragments,
+              conditionals, lists with key, useState (and useState(() =&gt;
+              value)), useEffect, useRef (a box, or ref=&#123;…&#125; to reach a
+              node and focus it), useReducer, React.memo, useMemo, useCallback,
               custom hooks, React.useState, onClick, onChange and onSubmit (with
               e.preventDefault()), controlled inputs, selects and textareas,
               style objects and &#123;...props&#125;. Not here yet: context,
-              useMemo, useCallback, other events, class components. This is a
-              model of React, without concurrent rendering or StrictMode&apos;s
-              double render.
+              other events, class components. This is a model of React, without
+              concurrent rendering or StrictMode&apos;s double render.
             </p>
           </section>
         )}

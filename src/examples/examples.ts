@@ -249,6 +249,16 @@ export const examples = [
     code: 'function App() {\n  const [name, setName] = useState("");\n  const [plan, setPlan] = useState("free");\n  const [note, setNote] = useState("");\n  const [sent, setSent] = useState(null);\n\n  function send(e) {\n    e.preventDefault();\n    setSent({ name, plan, note });\n  }\n\n  return (\n    <form onSubmit={send}>\n      <input\n        value={name}\n        onChange={(e) => setName(e.target.value)}\n        placeholder="your name"\n      />\n      <select value={plan} onChange={(e) => setPlan(e.target.value)}>\n        <option value="free">Free</option>\n        <option value="pro">Pro</option>\n      </select>\n      <textarea\n        value={note}\n        onChange={(e) => setNote(e.target.value)}\n        placeholder="a note"\n      />\n      <button>Sign up</button>\n      {sent && (\n        <p style={{ color: "green", fontWeight: 600 }}>\n          Welcome, {sent.name} ({sent.plan})\n        </p>\n      )}\n    </form>\n  );\n}\n\nrender(<App />);',
   },
   {
+    id: "react-renders",
+    mode: "react",
+    name: "Why it rendered",
+    filename: "Renders.jsx",
+    concept: "A child renders with its parent, unless memo skips it.",
+    description:
+      "Count renders App again. Plain renders with it for nothing; Kept is skipped, since useCallback keeps pick the same function.",
+    code: 'function Plain({ onPick }) {\n  console.log("Plain renders");\n  return <button onClick={() => onPick("plain")}>Plain</button>;\n}\n\nconst Kept = memo(function Kept({ onPick }) {\n  console.log("Kept renders");\n  return <button onClick={() => onPick("kept")}>Kept</button>;\n});\n\nfunction App() {\n  const [count, setCount] = useState(0);\n  const [picked, setPicked] = useState("none");\n  const pick = useCallback((name) => setPicked(name), []);\n  const double = useMemo(() => count * 2, [count]);\n\n  return (\n    <div>\n      <button onClick={() => setCount(count + 1)}>Count: {count}</button>\n      <p>\n        Double: {double}. Picked: {picked}.\n      </p>\n      <Plain onPick={pick} />\n      <Kept onPick={pick} />\n    </div>\n  );\n}\n\nrender(<App />);',
+  },
+  {
     id: "react-list",
     mode: "react",
     name: "Props & lists",

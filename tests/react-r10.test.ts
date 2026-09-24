@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { interpret } from "../src/interpreter/interpreter";
+import { examples } from "../src/examples/examples";
 import { describeEvent } from "../src/trace/describeEvent";
 import type { DomNode, Interaction } from "../src/trace/events";
 
@@ -295,5 +296,21 @@ render(<App />);`;
     const code =
       "function App() {\n  const v = useMemo(3, []);\n  return <p>{v}</p>;\n}\nrender(<App />);";
     expect(react(code).error?.message).toMatch(/useMemo needs a function/);
+  });
+});
+
+describe("the example", () => {
+  it("shows a child rendering for nothing and a memo child skipped", () => {
+    const code = examples.find((e) => e.id === "react-renders")!.code;
+    expect(lastRenders(clicking(code, [0]))).toEqual([
+      "Render App again: setCount(count + 1) asked for it (line 19).",
+      "Render Plain again: its parent App rendered. Its props are the same as before.",
+      "Kept does not render: memo found the same props.",
+    ]);
+    expect(lastRenders(clicking(code, [2]))).toEqual([
+      "Render App again: setPicked(name) asked for it (line 14).",
+      "Render Plain again: its parent App rendered. Its props are the same as before.",
+      "Kept does not render: memo found the same props.",
+    ]);
   });
 });
