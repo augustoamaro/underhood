@@ -239,6 +239,16 @@ export const examples = [
     code: 'function reducer(todos, action) {\n  if (action.type === "add")\n    return [...todos, { id: todos.length + 1, text: action.text }];\n  if (action.type === "clear") return [];\n  return todos;\n}\n\nfunction App() {\n  const [todos, dispatch] = useReducer(reducer, [{ id: 1, text: "milk" }]);\n\n  return (\n    <div>\n      <button onClick={() => dispatch({ type: "add", text: "bread" })}>\n        Add bread\n      </button>\n      <button onClick={() => dispatch({ type: "clear" })}>Clear</button>\n      <ul>\n        {todos.map((todo) => (\n          <li key={todo.id}>{todo.text}</li>\n        ))}\n      </ul>\n    </div>\n  );\n}\n\nrender(<App />);',
   },
   {
+    id: "react-form-submit",
+    mode: "react",
+    name: "Forms",
+    filename: "SignUp.jsx",
+    concept: "Controlled fields, and a form that does not reload.",
+    description:
+      "An input, a select and a textarea hold the state; Sign up runs onSubmit, and preventDefault keeps the page.",
+    code: 'function App() {\n  const [name, setName] = useState("");\n  const [plan, setPlan] = useState("free");\n  const [note, setNote] = useState("");\n  const [sent, setSent] = useState(null);\n\n  function send(e) {\n    e.preventDefault();\n    setSent({ name, plan, note });\n  }\n\n  return (\n    <form onSubmit={send}>\n      <input\n        value={name}\n        onChange={(e) => setName(e.target.value)}\n        placeholder="your name"\n      />\n      <select value={plan} onChange={(e) => setPlan(e.target.value)}>\n        <option value="free">Free</option>\n        <option value="pro">Pro</option>\n      </select>\n      <textarea\n        value={note}\n        onChange={(e) => setNote(e.target.value)}\n        placeholder="a note"\n      />\n      <button>Sign up</button>\n      {sent && (\n        <p style={{ color: "green", fontWeight: 600 }}>\n          Welcome, {sent.name} ({sent.plan})\n        </p>\n      )}\n    </form>\n  );\n}\n\nrender(<App />);',
+  },
+  {
     id: "react-list",
     mode: "react",
     name: "Props & lists",
