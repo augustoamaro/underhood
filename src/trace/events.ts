@@ -88,6 +88,13 @@ export type DomNode = {
   listeners: string[];
   children: DomNode[];
 };
+/** A node the last commit touched, as the DOM card marks it. */
+export type DomTouch = {
+  nodeId: string;
+  kind: "new" | "text" | "attribute" | "moved";
+  /** text: `"0" → "2"`; attribute: `class="on"`. */
+  detail?: string;
+};
 export type Primitive = string | number | boolean | null | undefined;
 /** Arrays and objects live in the heap; a variable only holds the way there.
     Two references are the same object when their ids match. */
@@ -463,6 +470,10 @@ export type RuntimeState = {
     dom: DomNode[];
     /** The latest commit: each render() and each flush of state. */
     round: number;
+    /** What the latest commit that changed the page changed. */
+    touched: { round: number; nodes: DomTouch[]; removed: string[] };
+    /** The nodes a ref reached, and the heap box that stands for each. */
+    refs: { nodeId: string; box: string }[];
     /** The node the program gave the focus to, with focus(). */
     focused?: string;
   };

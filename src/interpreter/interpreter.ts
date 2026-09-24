@@ -29,6 +29,7 @@ import {
   isReference,
   type ClassValue,
   type DomNode,
+  type DomTouch,
   type ElementValue,
   type FunctionValue,
   type HeapObject,
@@ -357,6 +358,11 @@ export class Interpreter {
   // Each render() and each flush of state is one commit; the card lights
   // up what rendered in the latest.
   private reactRound = 0;
+  private commitMarks = {
+    round: 0,
+    nodes: [] as DomTouch[],
+    removed: [] as string[],
+  };
   private reactDom: DomNode[] = [];
   private reactCopy?: RuntimeState["react"];
   private rootRendered: Rendered[] = [];
@@ -525,6 +531,15 @@ export class Interpreter {
               tree: structuredClone(this.reactTree),
               dom: structuredClone(this.reactDom),
               round: this.reactRound,
+              touched: {
+                round: this.commitMarks.round,
+                nodes: this.commitMarks.nodes.map((m) => ({ ...m })),
+                removed: [...this.commitMarks.removed],
+              },
+              refs: [...this.domBoxes].map(([nodeId, box]) => ({
+                nodeId,
+                box: box.id,
+              })),
               ...(this.reactFocus ? { focused: this.reactFocus } : {}),
             })
           : undefined,
@@ -1547,6 +1562,10 @@ export class Interpreter {
     if (container[index] !== dom) return;
     container.splice(index, 1);
     this.reactCopy = undefined;
+    if (item.kind === "host") {
+      this.touch(undefined);
+      this.commitMarks.removed.push(dom.tag);
+    }
     if (item.kind === "host")
       this.emit({
         type: "dom-remove",
@@ -1804,6 +1823,7 @@ export class Interpreter {
     container.splice(from, 1);
     container.splice(index, 0, dom);
     this.reactCopy = undefined;
+    if (node) this.touch(dom.id, "moved");
     if (node)
       this.emit(
         {
@@ -1815,6 +1835,26 @@ export class Interpreter {
         },
         node,
       );
+  }
+  /** A commit's change, for the DOM card. The first change of a new commit
+      clears the last one's marks, so they last through the next renders. */
+  private touch(
+    nodeId: string | undefined,
+    kind?: DomTouch["kind"],
+    detail?: string,
+  ) {
+    if (this.commitMarks.round !== this.reactRound)
+      this.commitMarks = { round: this.reactRound, nodes: [], removed: [] };
+    this.reactCopy = undefined;
+    if (!nodeId || !kind) return;
+    const marks = this.commitMarks.nodes;
+    // New says it all; a second change of the same kind adds to the first.
+    if (marks.some((m) => m.nodeId === nodeId && m.kind === "new")) return;
+    const same = marks.find((m) => m.nodeId === nodeId && m.kind === kind);
+    if (same && detail && kind === "attribute")
+      same.detail = `${same.detail}, ${detail}`;
+    else if (same) same.detail = detail;
+    else marks.push({ nodeId, kind, ...(detail ? { detail } : {}) });
   }
   /** The commit phase: make the page match, touching only what differs. */
   private patch(
@@ -1838,7 +1878,11 @@ export class Interpreter {
           if (dom.text !== item.text) {
             const previous = dom.text ?? "";
             dom.text = item.text;
-            this.reactCopy = undefined;
+            this.touch(
+              dom.id,
+              "text",
+              `${JSON.stringify(previous)} → ${JSON.stringify(item.text)}`,
+            );
             this.emit({
               type: "dom-text",
               line: this.steps.at(-1)?.event.line ?? 1,
@@ -1857,6 +1901,7 @@ export class Interpreter {
             children: [],
           };
           container.splice(index, 0, item.dom);
+          this.touch(item.dom.id, "new");
         }
         item.from = undefined;
         index++;
@@ -1867,12 +1912,12 @@ export class Interpreter {
         item.dom = kept;
         this.moveTo(container, kept, index, item.record.node);
         const next = this.attributesOf(item.record);
+        // Against what the node had before this commit, every one that differs.
+        const before = kept.attributes;
         for (const a of next)
-          if (
-            kept.attributes.find((b) => b.name === a.name)?.value !== a.value
-          ) {
+          if (before.find((b) => b.name === a.name)?.value !== a.value) {
             kept.attributes = next;
-            this.reactCopy = undefined;
+            this.touch(kept.id, "attribute", `${a.name}="${a.value}"`);
             this.emit(
               {
                 type: "dom-attribute",
@@ -1907,7 +1952,7 @@ export class Interpreter {
         // Its own text arrives with it; the elements inside come one by one.
         const texts = item.children.filter((c) => c.kind === "text");
         this.patch(texts, node.children, 0);
-        this.reactCopy = undefined;
+        this.touch(node.id, "new");
         this.emit(
           {
             type: "dom-create",
@@ -3757,6 +3802,7 @@ export class Interpreter {
       ).value as Reference;
       this.domBoxes.set(dom.id, box);
       this.domOfBox.set(box.id, dom.id);
+      this.reactCopy = undefined;
     }
     this.refHolders.set(dom.id, holder!.id);
     if (!sameValue(holder!.entries.get("current"), box))
