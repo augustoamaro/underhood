@@ -84,7 +84,7 @@ export function ConsolePanel({
                   </span>
                 ))}
               </code>
-              <span className="console-line">:{entry.line}</span>
+              <span className="console-line">L{entry.line}</span>
             </motion.div>
           ))}
         </AnimatePresence>
