@@ -79,6 +79,19 @@ padrão, fragmentos, `return null`, `map` aninhado com `key`, filtro derivado,
    `onKeyDown`, `onBlur`).
 4. Produto: Trace table no modo React; compartilhar os cliques gravados.
 
+## Estado (mesmo dia)
+
+| ID | Commit | O que mudou |
+| --- | --- | --- |
+| D1 | `5a4abf2` | Cada erro do motor diz sua classe (`ReferenceError`, `TypeError`, `RangeError`, `SyntaxError`), e o `catch` recebe uma instância, visível no heap. `e.name` vem da classe, como `Error.prototype.name` |
+| D2 | `5361984` | Template, `String()` e `+` chamam o `toString` do objeto ou da classe, como uma chamada que se vê; um erro vira "TypeError: mensagem" |
+| D3 | `0192bcf` | O Console mostra o conteúdo aninhado, até cinco níveis, com `[Circular]`; memória e heap seguem com um nível e a flecha |
+| D4 | `63016f1` | Quando uma tarefa e suas microtarefas terminam, os componentes com estado pedido renderizam juntos, antes do próximo timer |
+
+Fora do escopo, visto no caminho: um teste de desempenho do Trace table
+(`costs less than running the program`) compara tempos e às vezes falha
+quando a suíte inteira roda em paralelo sob carga; isolado, passa sempre.
+
 ## Ordem proposta
 
 1. Os quatro defeitos (D1 a D4).

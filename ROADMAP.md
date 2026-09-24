@@ -175,11 +175,12 @@ row as a Predict exercise, and React mode.
 Measured on 2026-09-24 in `docs/evals/2026-09-24-coverage`: 86 of 120
 typical JavaScript programs run, and 15 of 32 typical React ones. In order:
 
-1. Four defects that teach the wrong behaviour: an error the engine throws
-   reaches `catch` as text, not an `Error`; a class's own `toString()` is
-   ignored when it becomes text; the console prints nested arrays and objects
-   as addresses; in React, `setState` from a timer, an `await` or a `.then`
-   never renders again.
+1. Four defects that taught the wrong behaviour, fixed the same day: an
+   error the engine throws now reaches `catch` as a `TypeError`,
+   `ReferenceError`, `RangeError` or `SyntaxError`; a class's own
+   `toString()` is used when it becomes text; the console prints nested
+   arrays and objects by their contents; in React, `setState` from a timer,
+   an `await` or a `.then` renders again.
 2. The cheap, frequent gaps: `console.error/warn/info`, `alert`, `confirm`,
    the comma in `for (i, j)`, `new Array(n)`, `.entries()`, `flatMap`,
    `replaceAll`, `charCodeAt` / `fromCharCode`, `hasOwnProperty`,
