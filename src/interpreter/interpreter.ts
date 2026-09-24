@@ -809,8 +809,30 @@ export class Interpreter {
           );
         type = held;
       }
-      for (const attribute of node.openingElement
-        .attributes as t.JSXAttribute[]) {
+      // A later attribute replaces an earlier one of the same name, whether
+      // written out or spread from an object: <B {...p} a={2} /> ends with 2.
+      const set = (name: string, value: Value) => {
+        if (name === "key") return void (key = this.toText(value));
+        const at = props.findIndex(([prop]) => prop === name);
+        if (at >= 0) props.splice(at, 1);
+        props.push([name, value]);
+      };
+      for (const attribute of node.openingElement.attributes) {
+        if (t.isJSXSpreadAttribute(attribute)) {
+          const spread = (yield* this.evaluate(attribute.argument)).value;
+          const box = isReference(spread)
+            ? this.heap.get(spread.id)
+            : undefined;
+          if (box && box.type !== "array")
+            for (const [name, value] of box.entries) set(name, value);
+          else if (spread != null)
+            throw new InterpreterError(
+              `Only an object can be spread into JSX; ${this.text(attribute.argument)} is ${formatValue(spread, this.heapSnapshot())}.`,
+              line,
+              "TypeError",
+            );
+          continue;
+        }
         const value: Value = !attribute.value
           ? true
           : t.isStringLiteral(attribute.value)
@@ -819,9 +841,7 @@ export class Interpreter {
                 !t.isJSXEmptyExpression(attribute.value.expression)
               ? (yield* this.evaluate(attribute.value.expression)).value
               : undefined;
-        const attributeName = (attribute.name as t.JSXIdentifier).name;
-        if (attributeName === "key") key = this.toText(value);
-        else props.push([attributeName, value]);
+        set((attribute.name as t.JSXIdentifier).name, value);
       }
     }
     const children: ElementRecord["children"] = [];

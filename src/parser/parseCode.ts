@@ -138,6 +138,7 @@ const jsxNodes = [
   "JSXClosingFragment",
   "JSXIdentifier",
   "JSXAttribute",
+  "JSXSpreadAttribute",
   "JSXText",
   "JSXExpressionContainer",
   "JSXEmptyExpression",
@@ -183,7 +184,6 @@ export function parseCode(code: string, mode: "js" | "react" = "js"): t.File {
           node,
           `importing "${node.source.value}"; only react and react-dom can be imported here, and they need no import at all`,
         );
-      if (t.isJSXSpreadAttribute(node)) unsupported(node, "{...props} in JSX");
       if (t.isJSXMemberExpression(node) || t.isJSXNamespacedName(node))
         unsupported(node, "tags with a dot or a colon in their name");
     }

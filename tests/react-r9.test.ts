@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { interpret } from "../src/interpreter/interpreter";
+import type { DomNode, Interaction } from "../src/trace/events";
+
+const react = (code: string, interactions: Interaction[] = []) =>
+  interpret(code, { mode: "react", interactions });
+const text = (nodes: DomNode[]): string =>
+  nodes.map((n) => (n.tag === "#text" ? n.text : text(n.children))).join("");
+const all = (nodes: DomNode[], tag: string): DomNode[] =>
+  nodes.flatMap((n) => [
+    ...(n.tag === tag ? [n] : []),
+    ...all(n.children, tag),
+  ]);
+/** Act on the page as it stands after what was done so far. */
+const acting = (code: string, acts: ((dom: DomNode[]) => Interaction)[]) => {
+  const done: Interaction[] = [];
+  for (const act of acts)
+    done.push(act(react(code, done).steps.at(-1)!.state.react!.dom));
+  return react(code, done);
+};
+const logs = (trace: ReturnType<typeof react>) =>
+  trace.steps.at(-1)!.state.console.map((e) => e.values.join(" "));
+const page = (trace: ReturnType<typeof react>) => {
+  expect(trace.error).toBeUndefined();
+  return text(trace.steps.at(-1)!.state.react!.dom);
+};
+
+describe("{...props}: an object's entries as attributes", () => {
+  it("passes them to a component, and a rest parameter passes them on", () => {
+    const code = `function Button({ label, ...rest }) {
+  return <button {...rest}>{label}</button>;
+}
+function App() {
+  const props = { label: "Save", disabled: true };
+  return <Button {...props} />;
+}
+render(<App />);`;
+    const trace = react(code);
+    expect(page(trace)).toBe("Save");
+    const button = all(trace.steps.at(-1)!.state.react!.dom, "button")[0];
+    expect(button.attributes).toContainEqual({
+      name: "disabled",
+      value: "true",
+    });
+  });
+  it("lets whatever comes later win, as JSX does", () => {
+    const code = `function Show({ a }) {
+  return <p>{a}</p>;
+}
+render(
+  <div>
+    <Show {...{ a: 1 }} a={2} />
+    <Show a={2} {...{ a: 1 }} />
+  </div>,
+);`;
+    expect(page(react(code))).toBe("21");
+  });
+});
