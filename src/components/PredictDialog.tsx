@@ -18,8 +18,12 @@ export function PredictDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (prediction) dialog.current?.showModal();
-    else dialog.current?.close();
+    const d = dialog.current;
+    if (!prediction) return d?.close();
+    d?.showModal();
+    // Typing starts in the field. A choice starts on the question, so Enter
+    // never answers for the learner.
+    (d?.querySelector("input") ?? d?.querySelector("h2"))?.focus();
   }, [prediction, stepKey]);
   return (
     <dialog
@@ -63,7 +67,7 @@ function Question({
       }}
     >
       <span className="prompt-origin">Predict the next step</span>
-      <h2 id="predict-question">
+      <h2 id="predict-question" tabIndex={-1}>
         What will <code>{prediction.expression}</code> be?
       </h2>
       {verdict ? (
@@ -81,7 +85,6 @@ function Question({
               key={choice}
               type="button"
               className="button"
-              autoFocus={choice === "true"}
               onClick={() => answer(choice)}
             >
               {choice}
@@ -90,7 +93,6 @@ function Question({
         </div>
       ) : (
         <input
-          autoFocus
           aria-label="Your prediction"
           value={typed}
           onChange={(e) => setTyped(e.target.value)}

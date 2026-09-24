@@ -278,3 +278,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The question holds focus only so that Tab starts from it. */
+.predict-dialog h2:focus {
+  outline: none;
+}
