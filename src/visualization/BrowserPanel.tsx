@@ -12,6 +12,41 @@ const TAGS = new Set(
   ),
 );
 type Act = ((action: Interaction) => void) | undefined;
+// What a program's style may change on the simulated page: how things look,
+// never where they sit on the screen (position, transform, z-index could lay
+// them over this app) and never anything fetched (url(…)).
+const SAFE_STYLES = new Set(
+  (
+    "color backgroundColor fontSize fontWeight fontStyle fontFamily textAlign " +
+    "textDecoration textTransform lineHeight letterSpacing whiteSpace " +
+    "padding paddingTop paddingRight paddingBottom paddingLeft " +
+    "margin marginTop marginRight marginBottom marginLeft " +
+    "border borderTop borderRight borderBottom borderLeft borderColor " +
+    "borderWidth borderStyle borderRadius width height minWidth maxWidth " +
+    "minHeight maxHeight display flexDirection flexWrap alignItems " +
+    "justifyContent gap flex flexGrow flexShrink opacity visibility cursor " +
+    "listStyle boxShadow outline"
+  ).split(" "),
+);
+function styleOf(css?: string): Record<string, string> | undefined {
+  if (!css) return undefined;
+  const style: Record<string, string> = {};
+  for (const part of css.split(";")) {
+    const at = part.indexOf(":");
+    if (at < 0) continue;
+    const name = part
+      .slice(0, at)
+      .trim()
+      .replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+    const value = part.slice(at + 1).trim();
+    if (
+      SAFE_STYLES.has(name) &&
+      !/url\(|expression|javascript:|@import/i.test(value)
+    )
+      style[name] = value;
+  }
+  return style;
+}
 function draw(node: DomNode, act: Act, focused?: string): ReactNode {
   if (node.tag === "#text") return node.text;
   if (!TAGS.has(node.tag)) return null;
@@ -20,6 +55,7 @@ function draw(node: DomNode, act: Act, focused?: string): ReactNode {
   const props: Record<string, unknown> = {
     key: node.id,
     className: attribute("class"),
+    style: styleOf(attribute("style")),
     id: undefined,
     "data-anchor": `dom-${node.id}`,
     "data-dom-node": node.id,

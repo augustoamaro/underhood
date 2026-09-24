@@ -160,3 +160,41 @@ render(<App />);`;
     expect(actions).toEqual([]);
   });
 });
+
+describe("styles drawn on the simulated page", () => {
+  it("draws safe properties and leaves out any that could escape the page", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () =>
+      root.render(
+        createElement(BrowserPanel, {
+          dom: [
+            {
+              id: "d1",
+              tag: "p",
+              attributes: [
+                {
+                  name: "style",
+                  value:
+                    "color: red; position: fixed; background: url(https://example.com/x.png); font-size: 20px",
+                },
+              ],
+              listeners: [],
+              children: [],
+            },
+          ],
+          waiting: false,
+          onInteract: () => {},
+        }),
+      ),
+    );
+    const p = host.querySelector("p")!;
+    expect(p.style.color).toBe("red");
+    expect(p.style.fontSize).toBe("20px");
+    expect(p.style.position).toBe("");
+    expect(p.style.background).toBe("");
+    await act(async () => root.unmount());
+    host.remove();
+  });
+});

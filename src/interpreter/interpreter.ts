@@ -108,7 +108,7 @@ const TAGS = new Set(
   ),
 );
 const ATTRIBUTES = new Set(
-  "className id type value placeholder checked disabled".split(" "),
+  "className id type value placeholder checked disabled style".split(" "),
 );
 const LISTENERS = new Set(["onClick", "onChange"]);
 /** JSX text as React reads it: lines trimmed, empty ones dropped, joined. */
@@ -199,6 +199,18 @@ export const MAX_EVENTS = 5_000;
 const MAX_OPERATIONS = 50_000;
 const MAX_OBJECTS = 200;
 const MAX_ENTRIES = 100;
+/** CSS properties that take a bare number: React adds no px to these. */
+const UNITLESS = new Set([
+  "opacity",
+  "fontWeight",
+  "lineHeight",
+  "zIndex",
+  "flex",
+  "flexGrow",
+  "flexShrink",
+  "order",
+  "zoom",
+]);
 /** The class a node of the page belongs to, as a browser names it. */
 const DOM_CLASSES: Record<string, string> = {
   div: "HTMLDivElement",
@@ -966,9 +978,21 @@ export class Interpreter {
             record.node,
             `<${record.type}> on the page; the tags here are ${[...TAGS].join(", ")}`,
           );
-        for (const [name] of record.props)
+        for (const [name, value] of record.props) {
           if (!ATTRIBUTES.has(name) && !LISTENERS.has(name) && name !== "ref")
             return unsupported(record.node, `the ${name} attribute`);
+          const box = isReference(value) ? this.heap.get(value.id) : undefined;
+          if (
+            name === "style" &&
+            value != null &&
+            (!box || box.type === "array")
+          )
+            throw new InterpreterError(
+              `The style prop expects an object, like style={{ color: "red" }}; it got ${formatValue(value, this.heapSnapshot())}.`,
+              this.line(record.node),
+              "TypeError",
+            );
+        }
         const from =
           before?.kind === "host" && before.record.tag === record.tag
             ? before
@@ -1480,11 +1504,33 @@ export class Interpreter {
   }
   private attributesOf(record: ElementRecord) {
     return record.props
-      .filter(([name]) => ATTRIBUTES.has(name))
+      .filter(
+        ([name, value]) =>
+          ATTRIBUTES.has(name) && !(name === "style" && value == null),
+      )
       .map(([name, value]) => ({
         name: name === "className" ? "class" : name,
-        value: this.toText(value),
+        value: name === "style" ? this.cssText(value) : this.toText(value),
       }));
+  }
+  /**
+   * style={{ fontSize: 20 }} as React writes it: font-size: 20px. A plain
+   * number gets px, except where CSS takes a bare number (opacity…).
+   */
+  private cssText(value: Value): string {
+    const box = isReference(value) ? this.heap.get(value.id) : undefined;
+    if (!box) return "";
+    return [...box.entries]
+      .filter(([, v]) => v != null && typeof v !== "boolean")
+      .map(([name, v]) => {
+        const property = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+        const text =
+          typeof v === "number" && v !== 0 && !UNITLESS.has(name)
+            ? `${v}px`
+            : this.toText(v);
+        return `${property}: ${text}`;
+      })
+      .join("; ");
   }
   private listen(dom: DomNode, record: ElementRecord) {
     const handler = (name: string) => {

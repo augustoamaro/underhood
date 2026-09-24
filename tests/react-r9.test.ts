@@ -56,3 +56,21 @@ render(
     expect(page(react(code))).toBe("21");
   });
 });
+
+describe("style={{…}}: an object, turned into CSS as React does", () => {
+  it("writes the CSS, adding px to plain numbers where CSS needs a unit", () => {
+    const trace = react(`render(
+  <p style={{ color: "red", fontSize: 20, opacity: 0.5, marginTop: "1em" }}>hi</p>,
+);`);
+    const p = all(trace.steps.at(-1)!.state.react!.dom, "p")[0];
+    expect(p.attributes).toContainEqual({
+      name: "style",
+      value: "color: red; font-size: 20px; opacity: 0.5; margin-top: 1em",
+    });
+  });
+  it("refuses a style that is not an object, as React does", () => {
+    const error = react(`render(<p style="color: red">hi</p>);`).error!;
+    expect(error.message).toContain("style");
+    expect(error.message).toContain("object");
+  });
+});
