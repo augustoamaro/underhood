@@ -139,11 +139,13 @@ export function HelpDialog({
               starts a fresh run. Share opens the program from the beginning.
               Setting state never changes the variable; it asks for another
               render. Effects run after the commit. Here: components, props and
-              children, fragments, conditionals, lists with key, useState,
-              useEffect, custom hooks, onClick and onChange. Not here: context,
-              useReducer, useRef, useMemo, class components, styles. This is a
-              model of React, without concurrent rendering or StrictMode&apos;s
-              double render.
+              children, fragments, conditionals, lists with key, useState (and
+              useState(() =&gt; value)), useEffect, useRef (a box, or
+              ref=&#123;…&#125; to reach a node and focus it), useReducer,
+              custom hooks, React.useState, onClick and onChange. Not here yet:
+              context, useMemo, useCallback, forms, class components, styles.
+              This is a model of React, without concurrent rendering or
+              StrictMode&apos;s double render.
             </p>
           </section>
         )}
