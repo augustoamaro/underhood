@@ -4,6 +4,7 @@ import {
   CARD_GAP,
   canvasFrame,
   canvasCardSize,
+  engagedOutOfView,
   followCanvasTarget,
   followCameraDuration,
   layoutBounds,
@@ -374,6 +375,34 @@ describe("changing controls while the Follow camera moves", () => {
     const duration = followCameraDuration(next, running)!;
     expect(duration).toBeGreaterThan(0);
     expect(duration).toBeLessThan(350 / 3);
+  });
+});
+
+describe("keeping the engaged cards in view while Follow is off", () => {
+  const view = { x: 0, y: 0, width: 1400, height: 670 };
+  const card = (x: number, y: number, width = 385, height = 400) => ({
+    x,
+    y,
+    width,
+    height,
+  });
+  it("leaves the camera alone while both cards show", () => {
+    expect(engagedOutOfView(view, [card(20, 80), card(900, 80)])).toBe(false);
+  });
+  it("moves when a card is entirely off screen", () => {
+    expect(engagedOutOfView(view, [card(20, 80), card(1500, 80)])).toBe(true);
+  });
+  it("moves when a card is cut by the side of the view", () => {
+    expect(engagedOutOfView(view, [card(1200, 80)])).toBe(true);
+  });
+  it("moves when only a card's title shows at the bottom", () => {
+    expect(engagedOutOfView(view, [card(20, 620)])).toBe(true);
+  });
+  it("accepts a bottom card whose upper part shows", () => {
+    expect(engagedOutOfView(view, [card(20, 400)])).toBe(false);
+  });
+  it("accepts a card taller than the view while it fills the view", () => {
+    expect(engagedOutOfView(view, [card(20, -200, 385, 1400)])).toBe(false);
   });
 });
 

@@ -41,6 +41,7 @@ import {
   arranged,
   canvasCardSize,
   canvasFrame,
+  engagedOutOfView,
   followCanvasTarget,
   followCameraDuration,
   layoutFor,
@@ -595,6 +596,27 @@ function CanvasScene(p: Props) {
     getViewport,
     setViewport,
   ]);
+  // With Follow off the camera stays where it was put, except that a step's
+  // origin and destination must never sit outside the view: Focus path dims
+  // everything else, and a step whose cards are off screen shows nothing.
+  useEffect(() => {
+    if (follow || !transfer) return;
+    const ids = [...new Set([transfer.fromArea, transfer.toArea])];
+    const frame = requestAnimationFrame(() => {
+      const view = canvas.current?.getBoundingClientRect();
+      const cards = ids
+        .map((id) =>
+          canvas.current
+            ?.querySelector(`[data-card="${id}"]`)
+            ?.getBoundingClientRect(),
+        )
+        .filter((box): box is DOMRect => !!box);
+      if (view && cards.length && engagedOutOfView(view, cards))
+        frameCards(transfer.toArea, ids, false, journey.reduced ? 0 : 180);
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [follow, journey.runKey, journey.active]);
   // A waiting prompt must never sit outside the view.
   useEffect(() => {
     if (!p.awaitingInput) return;

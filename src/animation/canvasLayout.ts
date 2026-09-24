@@ -280,6 +280,24 @@ export function followCameraDuration(
   return 300 / current.speed;
 }
 
+type Rect = { x: number; y: number; width: number; height: number };
+/** Whether a step's origin or destination is too far out of view to read.
+ * Across, a card must show whole: a cut edge hides where the value lands.
+ * Down, most of it is enough, since cards grow and scroll inside themselves;
+ * a card taller than the view counts as shown while it fills the view. */
+export function engagedOutOfView(view: Rect, cards: Rect[]) {
+  const overlap = (from: number, size: number, start: number, length: number) =>
+    Math.max(0, Math.min(from + size, start + length) - Math.max(from, start));
+  return cards.some((card) => {
+    const across = overlap(card.x, card.width, view.x, view.width);
+    const down = overlap(card.y, card.height, view.y, view.height);
+    return (
+      across < Math.min(card.width, view.width) - 2 ||
+      down < Math.min(card.height, view.height) * 0.6
+    );
+  });
+}
+
 /** Clear the tools and the active-card tag without wasting a short canvas. */
 export function canvasPadding({ width, height }: CanvasSize) {
   const side = width < 720 ? 12 : 24;
