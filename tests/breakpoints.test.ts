@@ -78,7 +78,9 @@ describe("next line", () => {
     const call = nextLine(program, stop)!;
     expect(at(program, call)).toBe(6);
     expect(at(program, call + 1)).toBe(7);
-    expect(program[call].state.contexts[0].variables.map((v) => v.name)).toContain("r");
+    expect(
+      program[call].state.contexts[0].variables.map((v) => v.name),
+    ).toContain("r");
   });
   it("stops at a breakpoint inside the call it would step over", () => {
     const stop = nextLine(program, -1)!;
