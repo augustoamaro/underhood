@@ -3497,6 +3497,25 @@ export class Interpreter {
     return uses;
   }
   /** What a native operation sees: a box, a function or a class as text. */
+  /**
+   * A value as JavaScript turns it into text or a number: an object with a
+   * toString of its own, in its box or its class, has it called, as a call
+   * the learner watches; any other object is converted as usual.
+   */
+  private *primitiveOf(value: Value, node: t.Node): Run<Primitive> {
+    if (!isReference(value)) return this.primitive(value);
+    const box = this.heap.get(value.id)!;
+    const method =
+      box.type === "array" ? undefined : this.lookup(box, "toString");
+    if (!isFunctionValue(method)) return this.toText(value);
+    const result = yield* this.callFunction(
+      node as unknown as Call,
+      method,
+      [],
+      value,
+    );
+    return this.primitive(result.value);
+  }
   private primitive(value: Value): Primitive {
     return typeof value === "object" && value !== null
       ? this.toText(value)
@@ -3515,7 +3534,15 @@ export class Interpreter {
   ): string {
     if (!isReference(value)) return asText(value);
     const object = this.heap.get(value.id)!;
-    if (object.type !== "array") return "[object Object]";
+    if (object.type !== "array") {
+      // Error.prototype.toString: "TypeError: message", or just the name.
+      if (this.chainOf(object.classId).some((i) => i.builtin === "error")) {
+        const name = asText(this.lookup(object, "name") ?? "Error");
+        const message = asText(object.entries.get("message") ?? "");
+        return message ? `${name}: ${message}` : name;
+      }
+      return "[object Object]";
+    }
     if (path.has(object.id)) return "";
     path.add(object.id);
     const parts: string[] = [];
@@ -3673,7 +3700,9 @@ export class Interpreter {
         const expression = node.expressions[i];
         const result = yield* this.evaluate(expression);
         operands.push({ ...result, label: this.text(expression) });
-        value += this.toText(result.value) + segments[i + 1];
+        value +=
+          asText(yield* this.primitiveOf(result.value, expression)) +
+          segments[i + 1];
         this.checkValue(value, line);
       }
       this.emit(
@@ -3931,14 +3960,16 @@ export class Interpreter {
       else {
         right = yield* this.evaluate(node.right);
         const identity = ["===", "!==", "==", "!="].includes(node.operator);
-        const operand = (v: Value) =>
-          isReference(v) && !identity ? this.toText(v) : v;
         value = t.isLogicalExpression(node)
           ? right.value
           : binaryOperation(
               node.operator,
-              operand(left.value),
-              operand(right.value),
+              isReference(left.value) && !identity
+                ? yield* this.primitiveOf(left.value, node.left)
+                : left.value,
+              isReference(right.value) && !identity
+                ? yield* this.primitiveOf(right.value, node.right)
+                : right.value,
             );
       }
       const operands: Operand[] = [
@@ -4298,11 +4329,14 @@ export class Interpreter {
     const args = yield* this.evaluateArguments(call.arguments);
     const convert = models(conversions, name);
     if (convert) {
-      const value = convert(
-        name === "Boolean"
-          ? args.map((a) => !!a.value)
-          : args.map((a) => this.primitive(a.value)),
-      );
+      const given: Primitive[] = [];
+      for (const [i, a] of args.entries())
+        given.push(
+          name === "Boolean"
+            ? !!a.value
+            : yield* this.primitiveOf(a.value, call.arguments[i]),
+        );
+      const value = convert(given);
       this.emit(
         {
           type: "evaluate",

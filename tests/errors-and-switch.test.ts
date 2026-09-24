@@ -139,4 +139,11 @@ describe("errors the engine throws are Error objects", () => {
       ),
     ).toEqual(['"RangeError"']);
   });
+  it("names errors the program makes itself", () => {
+    expect(
+      output(
+        'const e = new TypeError("x");\nconsole.log(e.name, e.message, String(e));',
+      ),
+    ).toEqual(['"TypeError" "x" "TypeError: x"']);
+  });
 });

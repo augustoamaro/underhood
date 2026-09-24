@@ -181,3 +181,44 @@ describe("what a class may not do here", () => {
     );
   });
 });
+
+describe("an object as text uses its own toString", () => {
+  const text = (code: string) =>
+    run(code)
+      .steps.at(-1)!
+      .state.console.map((e) => e.values.join(" "));
+  it("in a template, String() and + with text", () => {
+    expect(
+      text(
+        "class P {\n  constructor(x) {\n    this.x = x;\n  }\n  toString() {\n    return `P(${this.x})`;\n  }\n}\nconst p = new P(1);\nconsole.log(`${p}`, String(p), 'is ' + p);",
+      ),
+    ).toEqual(["P(1) P(1) is P(1)"]);
+  });
+  it("from an object literal and from a parent class", () => {
+    expect(
+      text(
+        "const o = { toString() { return 'O'; } };\nclass A {\n  toString() {\n    return 'A';\n  }\n}\nclass B extends A {}\nconsole.log(`${o} ${new B()}`);",
+      ),
+    ).toEqual(["O A"]);
+  });
+  it("runs the method as a call the learner can watch", () => {
+    const types = run(
+      "class P {\n  toString() {\n    return 'p';\n  }\n}\nconst s = `${new P()}`;",
+    ).steps.map((s) => s.event.type);
+    expect(types).toContain("function-call");
+    expect(types).toContain("return");
+  });
+  it("gives an error its name and message, as Error.prototype.toString", () => {
+    expect(
+      text(
+        "class ValidationError extends Error {\n  constructor(m) {\n    super(m);\n    this.name = 'ValidationError';\n  }\n}\nconsole.log(String(new TypeError('x')), `${new ValidationError('bad')}`, String(new Error('')));\ntry {\n  null.x;\n} catch (e) {\n  console.log(`${e}`);\n}",
+      ),
+    ).toEqual([
+      "TypeError: x ValidationError: bad Error",
+      "TypeError: Cannot read properties of null (reading 'x').",
+    ]);
+  });
+  it("leaves a plain object as [object Object]", () => {
+    expect(text("console.log(`${{ a: 1 }}`);")).toEqual(["[object Object]"]);
+  });
+});
