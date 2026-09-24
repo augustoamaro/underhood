@@ -178,3 +178,27 @@ describe("Math and conversions", () => {
     ).toBeUndefined();
   });
 });
+
+describe("more of text and numbers", () => {
+  it("replaces every occurrence, and trims one side", () => {
+    expect(
+      output(
+        "console.log('a-b-c'.replaceAll('-', '+'), '  x '.trimStart(), ' y  '.trimEnd());",
+      ),
+    ).toEqual(['"a+b+c" "x " " y"']);
+  });
+  it("turns letters into codes and back: a Caesar cipher", () => {
+    expect(
+      output(
+        "let out = '';\nfor (const ch of 'abz') {\n  const code = ch.charCodeAt(0) - 97;\n  out += String.fromCharCode(((code + 1) % 26) + 97);\n}\nconsole.log(out, 'A'.codePointAt(0));",
+      ),
+    ).toEqual(['"bca" 65']);
+  });
+  it("has the global isFinite, which converts first", () => {
+    expect(
+      output(
+        "console.log(isFinite('5'), isFinite(1 / 0), Number.isFinite('5'));",
+      ),
+    ).toEqual(["true false false"]);
+  });
+});

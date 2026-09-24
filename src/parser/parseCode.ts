@@ -342,6 +342,7 @@ export function parseCode(code: string, mode: "js" | "react" = "js"): t.File {
     "parseInt",
     "parseFloat",
     "isNaN",
+    "isFinite",
     "prompt",
     "setTimeout",
     "clearTimeout",

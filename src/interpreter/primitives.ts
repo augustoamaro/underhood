@@ -16,17 +16,22 @@ export const stringMethods: Record<
   toUpperCase: (s) => s.toUpperCase(),
   toLowerCase: (s) => s.toLowerCase(),
   trim: (s) => s.trim(),
+  trimStart: (s) => s.trimStart(),
+  trimEnd: (s) => s.trimEnd(),
   includes: (s, [part, from]) => s.includes(text(part), optional(from)),
   startsWith: (s, [part, from]) => s.startsWith(text(part), optional(from)),
   endsWith: (s, [part, end]) => s.endsWith(text(part), optional(end)),
   indexOf: (s, [part, from]) => s.indexOf(text(part), optional(from)),
   lastIndexOf: (s, [part, from]) => s.lastIndexOf(text(part), optional(from)),
   charAt: (s, [i]) => s.charAt(Number(i ?? 0)),
+  charCodeAt: (s, [i]) => s.charCodeAt(Number(i ?? 0)),
+  codePointAt: (s, [i]) => s.codePointAt(Number(i ?? 0)),
   at: (s, [i]) => s.at(Number(i ?? 0)),
   localeCompare: (s, [other]) => s.localeCompare(text(other)),
   slice: (s, [start, end]) => s.slice(optional(start), optional(end)),
   // Text only: a pattern would be a regular expression, which do not exist here.
   replace: (s, [part, by]) => s.replace(text(part), () => text(by)),
+  replaceAll: (s, [part, by]) => s.replaceAll(text(part), () => text(by)),
   repeat: (s, [times]) => s.repeat(Number(times ?? 0)),
   padStart: (s, [size, fill]) =>
     s.padStart(Number(size), fill === undefined ? " " : text(fill)),
@@ -74,6 +79,13 @@ export const namespaces: Record<
     },
     constants: { PI: Math.PI, E: Math.E },
   },
+  // Letters from their codes: the other half of charCodeAt().
+  String: {
+    functions: {
+      fromCharCode: (args) => String.fromCharCode(...args.map(Number)),
+    },
+    constants: {},
+  },
   // Unlike the global isNaN(), these never convert: "5" is not an integer.
   Number: {
     functions: {
@@ -119,6 +131,7 @@ export const conversions: Record<string, (args: Primitive[]) => Primitive> = {
   parseInt: ([value, radix]) => parseInt(text(value), optional(radix)),
   parseFloat: ([value]) => parseFloat(text(value)),
   isNaN: ([value]) => Number.isNaN(Number(value)),
+  isFinite: ([value]) => Number.isFinite(Number(value)),
   Boolean: (args) => (args.length ? Boolean(args[0]) : false),
 };
 
