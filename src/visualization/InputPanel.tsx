@@ -18,39 +18,51 @@ function InputForm({
   onAnswer: (value: string | null) => void;
 }) {
   const [value, setValue] = useState(request.defaultValue);
+  const kind = request.kind ?? "prompt";
   return (
     <form
       className="program-input-form"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!disabled) onAnswer(value);
+        if (!disabled) onAnswer(kind === "prompt" ? value : "");
       }}
     >
       <label htmlFor="program-response">
-        Your response <span>prompt returns text</span>
+        Your response{" "}
+        <span>
+          {kind === "prompt"
+            ? "prompt returns text"
+            : kind === "confirm"
+              ? "confirm returns true or false"
+              : "alert returns undefined"}
+        </span>
       </label>
       <div className="input-form-controls">
-        <input
-          id="program-response"
-          aria-label="Program response"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          maxLength={4096}
-          disabled={disabled}
-          placeholder="Type a value…"
-          autoComplete="off"
-        />
+        {kind === "prompt" && (
+          <input
+            id="program-response"
+            aria-label="Program response"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            maxLength={4096}
+            disabled={disabled}
+            placeholder="Type a value…"
+            autoComplete="off"
+          />
+        )}
         <button type="submit" className="button input-send" disabled={disabled}>
-          Send <ArrowRight size={14} />
+          {kind === "prompt" ? "Send" : "OK"} <ArrowRight size={14} />
         </button>
-        <button
-          type="button"
-          className="button input-cancel"
-          disabled={disabled}
-          onClick={() => onAnswer(null)}
-        >
-          Cancel
-        </button>
+        {kind !== "alert" && (
+          <button
+            type="button"
+            className="button input-cancel"
+            disabled={disabled}
+            onClick={() => onAnswer(null)}
+          >
+            Cancel
+          </button>
+        )}
       </div>
     </form>
   );
@@ -107,14 +119,20 @@ export function InputPanel({
                 data-anchor={`input-value-${entry.id}`}
                 className={`input-answer ${entry.value === undefined ? "value-awaiting" : ""}`}
               >
-                {entry.value === undefined ? "···" : formatValue(entry.value)}
+                {entry.value === undefined
+                  ? "···"
+                  : entry.kind === "confirm"
+                    ? String(entry.value !== null)
+                    : entry.kind === "alert"
+                      ? "OK"
+                      : formatValue(entry.value)}
               </code>
             </div>
           ))
         ) : (
           <p className="input-empty">
-            Step through the code. Questions will appear here when prompt() is
-            reached.
+            Step through the code. Questions will appear here when prompt(),
+            confirm() or alert() is reached.
           </p>
         )}
       </div>

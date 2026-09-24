@@ -18,6 +18,7 @@ import {
   stringMethods,
 } from "./primitives";
 import {
+  type InputKind,
   type ConsoleLevel,
   consoleText,
   formatValue,
@@ -4577,7 +4578,7 @@ export class Interpreter {
           return yield* this.timerCall(node, node.callee.name);
         if (this.isArrayConstructor(node)) return yield* this.arrayOf(node);
         if (
-          node.callee.name === "prompt" ||
+          ["prompt", "confirm", "alert"].includes(node.callee.name) ||
           models(conversions, node.callee.name)
         )
           return yield* this.callBuiltin(node, node.callee.name);
@@ -4632,12 +4633,18 @@ export class Interpreter {
       );
       return { value, source: { kind: "evaluation" } };
     }
+    const kind: InputKind =
+      name === "confirm" || name === "alert" ? name : "prompt";
     const request: InputRequest = {
       id: `input-${this.inputs.length}`,
       index: this.inputs.length,
       message: args[0]?.value === undefined ? "" : String(args[0].value),
-      defaultValue: args[1]?.value === undefined ? "" : String(args[1].value),
+      defaultValue:
+        kind === "prompt" && args[1]?.value !== undefined
+          ? String(args[1].value)
+          : "",
       line,
+      ...(kind === "prompt" ? {} : { kind }),
     };
     this.inputsCopy = undefined;
     this.inputs.push({ ...request });
@@ -4648,6 +4655,7 @@ export class Interpreter {
         requestId: request.id,
         message: request.message,
         defaultValue: request.defaultValue,
+        ...(request.kind ? { kind: request.kind } : {}),
       },
       call,
     );
@@ -4655,11 +4663,24 @@ export class Interpreter {
       this.pendingInput = request;
       throw new InputSignal();
     }
-    const value = this.options.inputs![request.index];
-    this.checkValue(value, line);
+    const answer = this.options.inputs![request.index];
+    this.checkValue(answer, line);
     this.inputsCopy = undefined;
-    this.inputs[request.index].value = value;
-    this.emit({ type: "input-response", line, requestId: request.id, value });
+    this.inputs[request.index].value = answer;
+    // What the program receives: the text, OK as true, or nothing at all.
+    const value =
+      kind === "confirm"
+        ? answer !== null
+        : kind === "alert"
+          ? undefined
+          : answer;
+    this.emit({
+      type: "input-response",
+      line,
+      requestId: request.id,
+      value,
+      ...(request.kind ? { kind: request.kind } : {}),
+    });
     return { value, source: { kind: "input", id: request.id } };
   }
   private *callFunction(

@@ -20,7 +20,11 @@ export function PromptDialog({
   useEffect(() => {
     if (!open) return dialog.current?.close();
     dialog.current?.showModal();
-    field.current?.select();
+    // A prompt starts in its field; confirm and alert start on OK, as a
+    // browser's own dialog does.
+    if (field.current) field.current.select();
+    else
+      dialog.current?.querySelector<HTMLElement>(".prompt-continue")?.focus();
   }, [open, request?.id]);
   return (
     <dialog
@@ -58,45 +62,68 @@ function PromptForm({
   onDismiss: () => void;
 }) {
   const [value, setValue] = useState(request.defaultValue);
+  const kind = request.kind ?? "prompt";
   return (
     <form
       className="prompt-form"
       onSubmit={(e) => {
         e.preventDefault();
-        onAnswer(value);
+        onAnswer(kind === "prompt" ? value : "");
       }}
     >
-      <span className="prompt-origin">prompt() · line {request.line}</span>
+      <span className="prompt-origin">
+        {kind}() · line {request.line}
+      </span>
       <h2 id="prompt-question">
-        {request.message || "The program is asking for a value."}
+        {request.message ||
+          (kind === "prompt"
+            ? "The program is asking for a value."
+            : "The program has a message.")}
       </h2>
-      <input
-        ref={field}
-        aria-label="Your answer"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        maxLength={4096}
-        placeholder="Type a value…"
-        autoComplete="off"
-        spellCheck={false}
-      />
+      {kind === "prompt" && (
+        <input
+          ref={field}
+          aria-label="Your answer"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          maxLength={4096}
+          placeholder="Type a value…"
+          autoComplete="off"
+          spellCheck={false}
+        />
+      )}
       <p className="prompt-note">
-        Whatever you type arrives as text. Cancel or Esc returns{" "}
-        <code>null</code>.
+        {kind === "prompt" ? (
+          <>
+            Whatever you type arrives as text. Cancel or Esc returns{" "}
+            <code>null</code>.
+          </>
+        ) : kind === "confirm" ? (
+          <>
+            OK returns <code>true</code>. Cancel or Esc returns{" "}
+            <code>false</code>.
+          </>
+        ) : (
+          <>
+            alert only waits: it returns <code>undefined</code>.
+          </>
+        )}
       </p>
       <div className="prompt-actions">
         <button type="button" className="prompt-later" onClick={onDismiss}>
           Look around first
         </button>
-        <button
-          type="button"
-          className="button prompt-cancel"
-          onClick={() => onAnswer(null)}
-        >
-          Cancel
-        </button>
+        {kind !== "alert" && (
+          <button
+            type="button"
+            className="button prompt-cancel"
+            onClick={() => onAnswer(null)}
+          >
+            Cancel
+          </button>
+        )}
         <button type="submit" className="button prompt-continue">
-          Continue <CornerDownLeft size={14} />
+          {kind === "prompt" ? "Continue" : "OK"} <CornerDownLeft size={14} />
         </button>
       </div>
     </form>

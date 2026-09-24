@@ -352,6 +352,8 @@ export function parseCode(code: string, mode: "js" | "react" = "js"): t.File {
     "isFinite",
     "Array",
     "prompt",
+    "confirm",
+    "alert",
     "setTimeout",
     "clearTimeout",
     "setInterval",

@@ -92,8 +92,15 @@ type EventPayload =
       requestId: string;
       message: string;
       defaultValue: string;
+      kind?: InputKind;
     }
-  | { type: "input-response"; requestId: string; value: string | null }
+  | {
+      type: "input-response";
+      requestId: string;
+      /** Text for prompt, true or false for confirm, undefined for alert. */
+      value: string | boolean | null | undefined;
+      kind?: InputKind;
+    }
   | {
       type: "interpolate";
       expression: string;
@@ -350,12 +357,16 @@ export type ConsoleEntry = {
       what the console already showed. */
   previews?: (string | undefined)[];
 };
+/** prompt() asks for text, confirm() for OK or Cancel, alert() only waits. */
+export type InputKind = "prompt" | "confirm" | "alert";
 export type InputRequest = {
   id: string;
   index: number;
   message: string;
   defaultValue: string;
   line: number;
+  /** prompt when absent. */
+  kind?: InputKind;
 };
 export type InputEntry = InputRequest & { value?: string | null };
 export type InterpreterOptions = {

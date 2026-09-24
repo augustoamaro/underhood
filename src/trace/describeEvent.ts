@@ -23,10 +23,19 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
   switch (event.type) {
     case "input-request":
       return {
-        title: "Ask for an input.",
+        title:
+          event.kind === "confirm"
+            ? "Ask a yes-or-no question."
+            : event.kind === "alert"
+              ? "Show a message and wait."
+              : "Ask for an input.",
         detail:
           event.message ||
-          "The program is waiting for a response. Enter text, or cancel to return null.",
+          (event.kind === "confirm"
+            ? "The program waits for OK or Cancel."
+            : event.kind === "alert"
+              ? "The program waits until the message is closed."
+              : "The program is waiting for a response. Enter text, or cancel to return null."),
         label: "Request input",
         tone: "blue",
         route: ["Code", "Program input"],
@@ -34,11 +43,17 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
     case "input-response":
       return {
         title:
-          event.value === null
-            ? "Input cancelled → null."
-            : `Receive ${f(event.value)}.`,
+          event.kind === "alert"
+            ? "The message is closed."
+            : event.value === null
+              ? "Input cancelled → null."
+              : `Receive ${f(event.value)}.`,
         detail:
-          "prompt returns text, even when you type digits. Number(...) can convert that text into a number.",
+          event.kind === "confirm"
+            ? "confirm returns true for OK and false for Cancel."
+            : event.kind === "alert"
+              ? "alert returns undefined: it only waits until you press OK."
+              : "prompt returns text, even when you type digits. Number(...) can convert that text into a number.",
         label: "Receive input",
         tone: "blue",
         route: ["Program input", "Value"],

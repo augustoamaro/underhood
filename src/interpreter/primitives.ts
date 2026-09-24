@@ -168,5 +168,4 @@ export const knownGlobals = new Set([
   "document",
   "globalThis",
   "fetch",
-  "alert",
 ]);

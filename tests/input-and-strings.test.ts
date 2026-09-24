@@ -171,3 +171,45 @@ describe("template strings", () => {
     );
   });
 });
+
+describe("confirm and alert wait like prompt", () => {
+  const withInputs = (code: string, inputs: (string | null)[]) =>
+    interpret(code, { inputs });
+  it("asks a yes-or-no question: OK is true, Cancel is false", () => {
+    const code = "const sure = confirm('Delete it?');\nconsole.log(sure);";
+    const waiting = withInputs(code, []);
+    expect(waiting.pendingInput).toMatchObject({
+      kind: "confirm",
+      message: "Delete it?",
+    });
+    const log = (inputs: (string | null)[]) =>
+      withInputs(code, inputs).steps.at(-1)!.state.console[0].values[0];
+    expect(log([""])).toBe(true);
+    expect(log([null])).toBe(false);
+  });
+  it("shows a message, waits for OK, and gives undefined", () => {
+    const code = "const r = alert('Hello');\nconsole.log('after', r);";
+    const waiting = withInputs(code, []);
+    expect(waiting.pendingInput).toMatchObject({
+      kind: "alert",
+      message: "Hello",
+    });
+    expect(waiting.steps.at(-1)!.state.console).toEqual([]);
+    const done = withInputs(code, [""]);
+    expect(done.steps.at(-1)!.state.console[0].values).toEqual([
+      "after",
+      undefined,
+    ]);
+  });
+  it("records each question with its kind, in order with prompt", () => {
+    const state = withInputs(
+      "const n = prompt('Name?');\nconst ok = confirm('Sure?');\nalert('Bye');",
+      ["Ana", "", ""],
+    ).steps.at(-1)!.state;
+    expect(state.inputs.map((i) => [i.kind ?? "prompt", i.value])).toEqual([
+      ["prompt", "Ana"],
+      ["confirm", ""],
+      ["alert", ""],
+    ]);
+  });
+});
