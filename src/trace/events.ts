@@ -45,6 +45,18 @@ export type RenderCause =
       changed: { name: string; before: string; after: string }[];
     }
   | { kind: "memo-skip"; parent: string };
+/** The chip on a component in the Components card: why it last rendered. */
+export type RenderChip = "mount" | "state" | "props" | "parent" | "skipped";
+export const chipOf = (cause: RenderCause): RenderChip =>
+  cause.kind === "mount"
+    ? "mount"
+    : cause.kind === "state"
+      ? "state"
+      : cause.kind === "memo-skip"
+        ? "skipped"
+        : cause.changed.length
+          ? "props"
+          : "parent";
 /** A mounted component, as the Components card shows it. */
 export type TreeNode = {
   id: string;
@@ -53,6 +65,11 @@ export type TreeNode = {
   /** Its hooks, in the order it calls them: that order is their identity. */
   hooks: { kind: HookKind; value: Value }[];
   children: TreeNode[];
+  /** How many times it has rendered since it mounted. */
+  renders: number;
+  cause: RenderChip;
+  /** The commit that last rendered it; the card flashes the latest one's. */
+  round: number;
 };
 /** Something the learner did on the page; recorded, so a replay repeats it. */
 export type Interaction =
@@ -431,6 +448,8 @@ export type RuntimeState = {
   react?: {
     tree: TreeNode[];
     dom: DomNode[];
+    /** The latest commit: each render() and each flush of state. */
+    round: number;
     /** The node the program gave the focus to, with focus(). */
     focused?: string;
   };

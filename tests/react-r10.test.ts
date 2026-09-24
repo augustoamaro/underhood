@@ -130,3 +130,31 @@ render(<App />);`;
     ]);
   });
 });
+
+describe("the count and the chip", () => {
+  const tree = (trace: ReturnType<typeof react>, at = -1) =>
+    trace.steps.at(at)!.state.react!.tree;
+  it("counts every render and names the latest cause", () => {
+    const [app] = tree(clicking(list, [0, 0]));
+    expect(app).toMatchObject({ name: "List", renders: 3, cause: "state" });
+    expect(app.children.map((c) => [c.renders, c.cause])).toEqual([
+      [3, "parent"],
+      [3, "props"],
+    ]);
+  });
+  it("marks what rendered in the latest commit with its round", () => {
+    const trace = clicking(list, [0]);
+    const {
+      round,
+      tree: [app],
+    } = trace.steps.at(-1)!.state.react!;
+    expect(app.round).toBe(round);
+    expect(react(list).steps.at(-1)!.state.react!.round).toBeLessThan(round);
+  });
+  it("shows the count as of each step", () => {
+    const trace = clicking(list, [0]);
+    const click = trace.steps.findIndex((s) => s.event.type === "interaction");
+    expect(tree(trace, click)[0].renders).toBe(1);
+    expect(tree(trace)[0].renders).toBe(2);
+  });
+});

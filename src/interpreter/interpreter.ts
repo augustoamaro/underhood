@@ -35,6 +35,7 @@ import {
   type Reference,
   type RenderAsk,
   type RenderCause,
+  chipOf,
   type Evaluated,
   type EventInput,
   type Operand,
@@ -348,6 +349,9 @@ export class Interpreter {
   // React mode: what JSX described, the mounted components, and the page.
   private elements = new Map<string, ElementRecord>();
   private reactTree: TreeNode[] = [];
+  // Each render() and each flush of state is one commit; the card lights
+  // up what rendered in the latest.
+  private reactRound = 0;
   private reactDom: DomNode[] = [];
   private reactCopy?: RuntimeState["react"];
   private rootRendered: Rendered[] = [];
@@ -515,6 +519,7 @@ export class Interpreter {
           ? (this.reactCopy ??= {
               tree: structuredClone(this.reactTree),
               dom: structuredClone(this.reactDom),
+              round: this.reactRound,
               ...(this.reactFocus ? { focused: this.reactFocus } : {}),
             })
           : undefined,
@@ -920,6 +925,7 @@ export class Interpreter {
         line,
       );
     this.reactTree = [];
+    this.reactRound++;
     this.rootRendered = yield* this.renderList(
       [given],
       this.reactTree,
@@ -1053,6 +1059,9 @@ export class Interpreter {
         props: [],
         hooks: [],
         children: [],
+        renders: 0,
+        cause: "mount",
+        round: this.reactRound,
       },
       record,
       fn: record.type as FunctionValue,
@@ -1086,6 +1095,9 @@ export class Interpreter {
             changed: this.changedProps(kept.node.props, props),
           };
     instance.record = record;
+    instance.node.renders++;
+    instance.node.cause = chipOf(cause);
+    instance.node.round = this.reactRound;
     instance.node.props = props.map(([name, value]) => ({ name, value }));
     instance.node.children = [];
     instance.cursor = 0;
@@ -1384,6 +1396,7 @@ export class Interpreter {
         throw new ToolLimitError(
           "Too many re-renders. A render keeps asking for another one.",
         );
+      this.reactRound++;
       const instance = this.instances.find((i) => i.dirty)!;
       const where = this.locate(instance.rendered);
       const parent =

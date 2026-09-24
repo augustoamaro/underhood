@@ -505,7 +505,10 @@ export default function App() {
               }
               componentsPanel={
                 mode === "react" ? (
-                  <ComponentsPanel tree={state.react?.tree ?? []} />
+                  <ComponentsPanel
+                    tree={state.react?.tree ?? []}
+                    round={state.react?.round ?? 0}
+                  />
                 ) : undefined
               }
               browserPanel={

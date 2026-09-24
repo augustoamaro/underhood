@@ -11,15 +11,38 @@ const hookNames = {
   reducer: "useReducer",
 } as const;
 
-export function ComponentsPanel({ tree }: { tree: TreeNode[] }) {
+export function ComponentsPanel({
+  tree,
+  round,
+}: {
+  tree: TreeNode[];
+  /** The latest commit: what rendered in it flashes once. */
+  round: number;
+}) {
   const count = (nodes: TreeNode[]): number =>
     nodes.reduce((n, node) => n + 1 + count(node.children), 0);
   const branch = (nodes: TreeNode[]) => (
     <ul className="component-tree">
       {nodes.map((node) => (
         <li key={node.id} data-anchor={`component-${node.id}`}>
-          <div className="component-node">
+          {/* A new key on each commit replays the flash from the start. */}
+          <div
+            className="component-node"
+            key={node.round}
+            data-flash={
+              node.round === round && node.cause !== "skipped" ? "" : undefined
+            }
+          >
             <code className="component-name">&lt;{node.name}&gt;</code>
+            <span
+              className="component-renders"
+              title={`Rendered ${node.renders} ${node.renders === 1 ? "time" : "times"}`}
+            >
+              ×{node.renders}
+            </span>
+            <span className="component-cause" data-cause={node.cause}>
+              {node.cause}
+            </span>
             {node.props
               .filter((p) => p.name !== "children")
               .map((p) => (

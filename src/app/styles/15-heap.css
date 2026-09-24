@@ -268,6 +268,50 @@
   font-weight: 400;
   color: var(--text);
 }
+.component-renders {
+  font: var(--size-caption) var(--mono);
+  color: var(--text-3);
+}
+/* Why it last rendered. Amber marks the render nothing asked for. */
+.component-cause {
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  font: var(--size-caption) var(--mono);
+  color: var(--text-2);
+  background: var(--raised);
+}
+.component-cause[data-cause="state"] {
+  color: var(--violet-soft);
+  background: color-mix(in srgb, var(--violet) 14%, transparent);
+}
+.component-cause[data-cause="props"] {
+  color: var(--blue-soft);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+}
+.component-cause[data-cause="parent"] {
+  color: var(--amber-soft);
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+}
+.component-cause[data-cause="skipped"] {
+  color: var(--green-soft);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+/* What rendered in this commit lights up once, as React DevTools does. */
+.component-node[data-flash] {
+  animation: component-flash 900ms ease-out;
+}
+@keyframes component-flash {
+  from {
+    border-color: var(--violet);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 25%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .component-node[data-flash] {
+    animation: none;
+    border-color: var(--violet-muted);
+  }
+}
 .browser-address {
   padding: 2px 9px;
   border: 1px solid var(--line);
