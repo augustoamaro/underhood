@@ -132,3 +132,20 @@ describe("the console prints what is inside, as console.log does", () => {
     ).toEqual(["{list: [1]}"]);
   });
 });
+
+describe("asking whether a key is the object's own", () => {
+  it("answers with hasOwnProperty and Object.hasOwn, arrays included", () => {
+    expect(
+      output(
+        "const o = { a: 1 };\nconsole.log(o.hasOwnProperty('a'), o.hasOwnProperty('b'), Object.hasOwn(o, 'a'), [5].hasOwnProperty(0));",
+      ),
+    ).toEqual(["true false true true"]);
+  });
+  it("does not count a method its class gives it", () => {
+    expect(
+      output(
+        "class P {\n  constructor() {\n    this.x = 1;\n  }\n  hi() {\n    return 1;\n  }\n}\nconst p = new P();\nconsole.log(p.hasOwnProperty('x'), p.hasOwnProperty('hi'));",
+      ),
+    ).toEqual(["true false"]);
+  });
+});

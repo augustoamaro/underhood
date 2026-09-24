@@ -1868,6 +1868,10 @@ export class Interpreter {
     }
     return undefined;
   }
+  /** A key of the box itself, not of its class: what hasOwnProperty asks. */
+  private ownsKey(box: HeapBox, key: string): boolean {
+    return box.entries.has(key) || (box.type === "array" && key === "length");
+  }
   /** What a box answers with: its own entry, else a method of its class. */
   private lookup(box: HeapBox, key: string): Value {
     if (box.entries.has(key)) return box.entries.get(key);
@@ -2429,6 +2433,20 @@ export class Interpreter {
         );
       if (namespace === "Array" && name === "from")
         return yield* this.arrayFrom(call, args);
+      if (namespace === "Object" && name === "hasOwn") {
+        if (!object)
+          throw new InterpreterError(
+            "Cannot convert undefined or null to object.",
+            line,
+            "TypeError",
+          );
+        const key = this.toText(args[1]?.value);
+        return computed(
+          this.ownsKey(object, key),
+          args,
+          `Object.hasOwn(${formatValue(subject, this.heapSnapshot())}, ${formatValue(key)})`,
+        );
+      }
       if (
         namespace === "Object" &&
         (name === "keys" || name === "values" || name === "entries")
@@ -2605,6 +2623,24 @@ export class Interpreter {
         call,
       );
       return { value: result, source: { kind: "evaluation" } };
+    }
+    // Is the key in the box itself? A method its class gives it is not.
+    if (object && name === "hasOwnProperty") {
+      const args = yield* this.evaluateArguments(call.arguments);
+      const key = this.toText(args[0]?.value);
+      const value = this.ownsKey(object, key);
+      this.emit(
+        {
+          type: "evaluate",
+          line,
+          expression: this.text(call),
+          resolved: `${formatValue(target.value, this.heapSnapshot())}.hasOwnProperty(${formatValue(key)})`,
+          value,
+          operands: args,
+        },
+        call,
+      );
+      return { value, source: { kind: "evaluation" } };
     }
     if (!object || object.type !== "array")
       throw new InterpreterError(
