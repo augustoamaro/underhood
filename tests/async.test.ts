@@ -150,3 +150,30 @@ describe("the queues in words", () => {
     ]);
   });
 });
+
+describe("setInterval", () => {
+  it("runs again every interval until clearInterval, even from inside itself", () => {
+    const trace = interpret(
+      "let n = 0;\nconst id = setInterval(() => {\n  n++;\n  console.log(n);\n  if (n === 3) clearInterval(id);\n}, 10);",
+    );
+    expect(trace.error).toBeUndefined();
+    const last = trace.steps.at(-1)!.state;
+    expect(last.console.map((e) => e.values.join(" "))).toEqual([
+      "1",
+      "2",
+      "3",
+    ]);
+    expect(last.clock.now).toBe(30);
+    expect(last.clock.timers).toEqual([]);
+  });
+  it("stops when another timer clears it; the two clears are one", () => {
+    const trace = interpret(
+      "const id = setInterval(() => console.log('tick'), 10);\nsetTimeout(() => clearTimeout(id), 25);",
+    );
+    expect(trace.steps.at(-1)!.state.console).toHaveLength(2);
+  });
+  it("says so when nothing ever stops it", () => {
+    const error = interpret("setInterval(() => {}, 100);").error!;
+    expect(error.message).toContain("clearInterval");
+  });
+});

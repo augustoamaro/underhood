@@ -195,6 +195,8 @@ export const MAX_EVENTS = 5_000;
 const MAX_OPERATIONS = 50_000;
 const MAX_OBJECTS = 200;
 const MAX_ENTRIES = 100;
+/** An interval nobody clears runs this many times before the run stops. */
+const MAX_INTERVAL_RUNS = 20;
 const MAX_TEXT = 4096;
 const tooBig =
   "Value size limit reached (4,096 characters). Use a smaller string.";
@@ -281,7 +283,13 @@ export class Interpreter {
     label: string;
     fn: FunctionValue;
     args: Operand[];
+    /** setInterval: queued again this long after each run. */
+    every?: number;
+    /** How many times an interval has run: one nobody stops is cut short. */
+    runs?: number;
   }[] = [];
+  /** Timers cleared while running, so an interval is not queued again. */
+  private cleared = new Set<string>();
   private microtasks: {
     id: string;
     label: string;
@@ -1721,6 +1729,8 @@ export class Interpreter {
           timer.args,
         ),
       );
+      if (timer.every !== undefined && !this.cleared.has(timer.id))
+        this.repeat(timer);
     }
   }
   /**
@@ -1752,16 +1762,18 @@ export class Interpreter {
   private *timerCall(call: t.CallExpression, name: string): Run<Evaluated> {
     const line = this.line(call);
     const args = yield* this.evaluateArguments(call.arguments);
-    if (name === "clearTimeout") {
+    // clearTimeout and clearInterval are one: either stops either kind.
+    if (name === "clearTimeout" || name === "clearInterval") {
       const id = this.toText(args[0]?.value);
       this.timers = this.timers.filter((timer) => timer.id !== id);
+      this.cleared.add(id);
       this.touchedClock();
       return { value: undefined, source: { kind: "code", line } };
     }
     const fn = args[0]?.value;
     if (!isFunctionValue(fn))
       throw new InterpreterError(
-        `setTimeout() needs a function to run later; it got ${formatValue(args[0]?.value, this.heapSnapshot())}.`,
+        `${name}() needs a function to run later; it got ${formatValue(args[0]?.value, this.heapSnapshot())}.`,
         line,
         "TypeError",
       );
@@ -1778,6 +1790,8 @@ export class Interpreter {
       label,
       fn,
       args: args.slice(2),
+      // An interval never shorter than 1ms, so virtual time always moves.
+      ...(name === "setInterval" ? { every: Math.max(1, delay), runs: 0 } : {}),
     });
     this.touchedClock();
     this.emit(
@@ -1792,6 +1806,30 @@ export class Interpreter {
       call,
     );
     return { value: id, source: { kind: "code", line } };
+  }
+  /** An interval that ran goes back in the queue, one interval later. */
+  private repeat(timer: (typeof this.timers)[number]) {
+    const runs = (timer.runs ?? 0) + 1;
+    const line = this.line(
+      this.functionTable.get(timer.fn.id)?.node ?? ({} as t.Node),
+    );
+    // A real page would keep it going for as long as it stays open.
+    if (runs >= MAX_INTERVAL_RUNS)
+      throw new ToolLimitError(
+        `setInterval(${timer.label}) ran ${runs} times and nothing stopped it; a page would keep it going. clearInterval(id) stops it.`,
+        line,
+      );
+    const due = this.now + timer.every!;
+    this.timers.push({ ...timer, due, order: this.serial++, runs });
+    this.touchedClock();
+    this.emit({
+      type: "queued",
+      queue: "timer",
+      label: timer.label,
+      due,
+      timerId: timer.id,
+      line,
+    });
   }
   private errorClass(name: string): ClassValue {
     const id = `class-${name}`;
@@ -4484,7 +4522,14 @@ export class Interpreter {
         return { value: undefined, source: { kind: "code", line } };
       }
       if (t.isIdentifier(node.callee) && !this.hasBinding(node.callee.name)) {
-        if (["setTimeout", "clearTimeout"].includes(node.callee.name))
+        if (
+          [
+            "setTimeout",
+            "clearTimeout",
+            "setInterval",
+            "clearInterval",
+          ].includes(node.callee.name)
+        )
           return yield* this.timerCall(node, node.callee.name);
         if (this.isArrayConstructor(node)) return yield* this.arrayOf(node);
         if (

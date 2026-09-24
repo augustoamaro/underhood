@@ -348,6 +348,8 @@ export function parseCode(code: string, mode: "js" | "react" = "js"): t.File {
     "prompt",
     "setTimeout",
     "clearTimeout",
+    "setInterval",
+    "clearInterval",
     ...(mode === "react"
       ? ["render", "createRoot", "useState", "useEffect"]
       : []),
