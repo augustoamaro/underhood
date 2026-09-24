@@ -205,13 +205,12 @@ pitfalls shown right), in order of importance and dependency:
 | R11 | Predict in React mode | lower, after R10 |
 | R13 | Trace table in React mode; share links that keep the clicks | lower |
 
-Idea (2026-09-24, not decided): show the DOM itself, not only the page it
-draws. Either a tab in the Browser card (Page · Elements, as a browser's
-developer tools do), or a card of its own. The tab keeps one place for a
-commit to land and one card fewer on the canvas; a card of its own shows the
-page and its tree side by side while a commit changes one node, which is the
-moment worth seeing. Either way the tree marks what the last commit touched
-(a text, an attribute, a node moved), and ref.current points into it.
+R14, decided 2026-09-24: a DOM card of its own, below the Browser card, so the
+page and its tree show side by side while a commit changes one node. The tree
+marks what the last commit touched (a text, an attribute, a node moved), and
+ref.current points into it. After R10.
+
+R10 has its design in `docs/react-renders-design.md`.
 
 ### Probably never
 
