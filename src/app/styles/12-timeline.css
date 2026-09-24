@@ -13,7 +13,6 @@
   align-items: center;
   gap: 8px;
   color: #acaebe;
-  font-size: 11px;
 }
 .timeline-label > svg {
   color: #787c91;
@@ -21,7 +20,6 @@
 .timeline-hint {
   color: #656a7d;
   margin-left: 7px;
-  font-size: 11px;
 }
 .timeline-controls {
   display: flex;
@@ -29,7 +27,6 @@
   gap: 16px;
 }
 .event-badge {
-  font-size: 11px;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -96,15 +93,6 @@
   .timeline-panel {
     padding: 13px 13px 17px;
     gap: 13px;
-  }
-  .timeline-label {
-    font-size: 11px;
-  }
-  .timeline-track {
-    gap: 3px;
-  }
-  .event-badge {
-    font-size: 11px;
   }
   .timeline-percent {
     display: none;
@@ -208,7 +196,6 @@
 }
 @media (max-width: 720px) {
   .hud-bottom .timeline-panel {
-    padding: 8px 12px 10px;
     border-top: 1px solid #2e3540;
   }
 }

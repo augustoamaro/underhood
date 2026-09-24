@@ -1,17 +1,14 @@
 /* Page shell: header, HUD rows and the full-window workspace. */
 
 .app-shell {
-  min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
 .app-header {
-  height: 74px;
   border-bottom: 1px solid #24262e;
   display: flex;
   align-items: center;
   padding: 0 38px;
-  gap: 25px;
   background: #131418;
 }
 .brand {
@@ -34,42 +31,12 @@
 .brand-period {
   color: var(--violet);
 }
-.brand-badge {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 700;
-  background: #edce6814;
-  color: #e4cc7b;
-  border: 1px solid #e4cc7b2b;
-  border-radius: 4px;
-  padding: 3px 5px;
-  letter-spacing: 0;
-  margin-left: 1px;
-}
-.header-divider {
-  height: 20px;
-  width: 1px;
-  background: var(--border);
-}
-.header-caption {
-  font-size: 12px;
-  color: var(--muted);
-}
 .header-nav {
   display: flex;
   align-items: center;
   gap: 28px;
   margin-left: auto;
   height: 100%;
-  font-size: 12px;
-}
-.active-nav {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border-bottom: 2px solid var(--violet);
-  padding-top: 2px;
 }
 .nav-button {
   background: none;
@@ -81,17 +48,6 @@
   color: var(--muted);
   padding: 8px 0;
 }
-.version-tag {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 5px 7px;
-  font-size: 11px;
-  color: var(--muted);
-}
-.version-tag span {
-  color: #c5c7d2;
-  margin-left: 5px;
-}
 @media (min-width: 1750px) {
   .app-header {
     padding-inline: max(38px, calc((100vw - 1564px) / 2));
@@ -100,25 +56,14 @@
 @media (max-width: 1100px) {
   .app-header {
     padding-inline: 24px;
-    gap: 18px;
-  }
-  .header-caption {
-    display: none;
   }
 }
 @media (max-width: 720px) {
   .app-header {
-    height: 63px;
     padding-inline: 17px;
-    gap: 12px;
   }
   .brand {
     font-size: 22px;
-  }
-  .header-divider,
-  .version-tag,
-  .active-nav {
-    display: none;
   }
   .header-nav {
     gap: 0;
@@ -127,15 +72,6 @@
     font-size: 11px;
     gap: 6px;
   }
-}
-@media (min-width: 1101px) {
-  /* Keep the workspace compact and the code readable at laptop sizes. */
-  .app-header {
-    height: 66px;
-  }
-}
-.header-caption {
-  font-size: 12px;
 }
 .header-nav {
   font-size: 12px;
@@ -158,11 +94,6 @@
   min-height: 68px;
   gap: 20px;
 }
-.app-header .header-caption,
-.app-header .header-divider,
-.app-header .active-nav {
-  display: none;
-}
 .app-header .header-nav {
   margin-left: 0;
   align-self: stretch;
@@ -172,11 +103,6 @@
     padding-inline: 22px;
   }
 }
-@media (max-width: 900px) {
-  .app-header .header-nav .version-tag {
-    display: none;
-  }
-}
 @media (max-width: 600px) {
   .app-header {
     height: auto;
@@ -184,17 +110,6 @@
     padding: 12px 14px;
     gap: 10px;
     flex-wrap: wrap;
-  }
-  .app-header .brand {
-    font-size: 19px;
-    gap: 6px;
-  }
-  .app-header .brand-badge {
-    display: none;
-  }
-  .app-header .brand-symbol {
-    width: 28px;
-    height: 28px;
   }
   .app-header .header-nav {
     display: none;

@@ -41,7 +41,6 @@
   background: #a596fa09;
   border-bottom: 1px solid #33303f;
   padding: 9px 11px;
-  font-size: 11px;
   gap: 6px;
 }
 .context-title > span:first-child {
@@ -53,7 +52,6 @@
 }
 .context-kind {
   color: #81798f;
-  font-size: 11px;
 }
 .function-context {
   border-color: #385475;
@@ -83,7 +81,6 @@
   color: #9794aa;
 }
 .memory-empty p {
-  font-size: 11px;
   color: #9f9bb1;
   margin: 13px 0 0;
 }
@@ -161,34 +158,11 @@
   .variable-name {
     font-size: 13px;
   }
-  .variable-type {
-    font-size: 11px;
-  }
-  .context-title {
-    font-size: 11px;
-  }
-  .context-kind {
-    font-size: 11px;
-  }
-}
-@media (max-width: 1100px) {
-  .context-title {
-    font-size: 11px;
-  }
-  .variable-type {
-    font-size: 11px;
-  }
 }
 @media (max-width: 720px) {
   .memory-panel {
     grid-row: 2;
     min-height: 210px;
-  }
-  .context-kind {
-    font-size: 11px;
-  }
-  .variable-type {
-    font-size: 11px;
   }
 }
 .context-title {

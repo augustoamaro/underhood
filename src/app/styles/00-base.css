@@ -101,7 +101,6 @@ h1 {
   border: 1px solid #343641;
   background: #252630;
   border-radius: 6px;
-  font-size: 12px;
   font-weight: 550;
   min-height: 34px;
   white-space: nowrap;
@@ -148,7 +147,6 @@ h1 {
 }
 .panel-heading h2 {
   margin: 0;
-  font-size: 11px;
   letter-spacing: -0.05px;
   font-weight: 550;
   display: flex;
@@ -167,7 +165,6 @@ h1 {
   margin-left: -4px;
 }
 .subtle-label {
-  font-size: 11px;
   color: #a0a4b8;
   white-space: nowrap;
 }
@@ -190,7 +187,6 @@ h1 {
   color: #c3b5fa;
   border-radius: 4px;
   padding: 5px 10px;
-  min-width: 37px;
   max-width: 150px;
   text-align: center;
   overflow: hidden;
@@ -225,8 +221,6 @@ h1 {
 }
 .panel-note {
   padding: 10px 14px;
-  font-size: 11px;
-  color: #73788a;
   display: flex;
   gap: 6px;
   align-items: center;
@@ -299,24 +293,15 @@ kbd {
   text-align: center;
 }
 @media (min-width: 1450px) {
-  main {
-    padding-top: 38px;
-  }
   .panel-heading {
     height: 47px;
     min-height: 47px;
-  }
-  .panel-heading h2 {
-    font-size: 12px;
   }
   .heading-muted {
     font-size: 11px;
   }
   h1 {
     font-size: 29px;
-  }
-  .panel-note {
-    font-size: 11px;
   }
 }
 @media (max-width: 1100px) {
@@ -325,12 +310,6 @@ kbd {
   }
   .heading-muted {
     display: inline;
-  }
-  .panel-heading h2 {
-    font-size: 12px;
-  }
-  .panel-note {
-    font-size: 11px;
   }
 }
 @media (max-width: 720px) {
@@ -355,12 +334,6 @@ kbd {
   .heading-muted {
     font-size: 11px;
   }
-  .subtle-label {
-    font-size: 11px;
-  }
-  .panel-note {
-    font-size: 11px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -369,11 +342,6 @@ kbd {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-}
-@media (min-width: 1101px) {
-  main {
-    padding-top: 25px;
   }
 }
 .panel-heading h2 {
@@ -423,11 +391,6 @@ kbd {
 .value-chip {
   min-width: 43px;
   position: relative;
-}
-@media (min-width: 1101px) {
-  main {
-    padding-top: 21px;
-  }
 }
 .runtime-workspace .error-banner {
   margin: 16px 18px 0;

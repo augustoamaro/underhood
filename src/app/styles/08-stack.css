@@ -20,8 +20,6 @@
   display: flex;
   gap: 6px;
   align-items: center;
-  color: #686d82;
-  font-size: 11px;
   margin-bottom: 14px;
 }
 .stack-frames {
@@ -42,7 +40,6 @@
   flex-shrink: 0;
 }
 .stack-frame code {
-  font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -54,7 +51,6 @@
 }
 .frame-active {
   margin-left: auto;
-  font-size: 11px;
   color: #a798c7;
   background: #a596fa12;
   border-radius: 4px;

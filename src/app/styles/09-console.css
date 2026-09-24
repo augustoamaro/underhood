@@ -30,7 +30,6 @@
 }
 .console-empty > span {
   font-size: 11px;
-  color: #65716e;
 }
 .console-entry {
   display: flex;
@@ -48,7 +47,6 @@
   min-width: 12px;
 }
 .console-entry code {
-  font-size: 12px;
   color: #a9d6bc;
   overflow-wrap: anywhere;
   min-width: 0;

@@ -486,9 +486,6 @@
     padding: 8px 7px;
   }
 }
-.hud-top .transfer-dock {
-  border-bottom: 0;
-}
 
 /* Compact bar: the journey reads as a single line beside the controls. */
 .hud-top .transfer-dock {
@@ -545,7 +542,6 @@
 .hud-top .transfer-station > div {
   display: flex;
   flex-direction: row;
-  align-items: baseline;
   gap: 8px;
   min-width: 0;
 }
