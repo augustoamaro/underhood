@@ -88,9 +88,24 @@ padrão, fragmentos, `return null`, `map` aninhado com `key`, filtro derivado,
 | D3 | `0192bcf` | O Console mostra o conteúdo aninhado, até cinco níveis, com `[Circular]`; memória e heap seguem com um nível e a flecha |
 | D4 | `63016f1` | Quando uma tarefa e suas microtarefas terminam, os componentes com estado pedido renderizam juntos, antes do próximo timer |
 
+### Leva barata do JS (mesmo dia)
+
+`25e025d` texto e números (`replaceAll`, `charCodeAt`, `fromCharCode`,
+`isFinite`) · `3b4353a` arrays (`flatMap`, `entries`, `new Array(n).fill`) ·
+`9e0dc4c` `hasOwnProperty` · `7d6758b` vírgula · `07cac19` `setInterval` ·
+`78a1743` `console.error/warn/info` e `console.log` como valor · `488367e`
+`alert` e `confirm`.
+
+O mesmo corpus de JS passou de **86 para 98 de 120**. O que falta é a faixa
+média e a baixa: `Map`, `Set`, `Date`; em classes, `static`, getter/setter e
+`#privado`; `call` / `apply` / `bind` e `arguments`; regex; `Object.freeze`,
+`structuredClone`, `defineProperty`; `Promise.allSettled`; labels, bits,
+`BigInt`, `Symbol`, generators, tagged templates, `toLocaleString`.
+
 Fora do escopo, visto no caminho: um teste de desempenho do Trace table
-(`costs less than running the program`) compara tempos e às vezes falha
-quando a suíte inteira roda em paralelo sob carga; isolado, passa sempre.
+(`costs less than running the program`) comparava tempos e às vezes falhava
+com a suíte inteira em paralelo. Corrigido em `66bd26c`: as duas medições se
+alternam e enfrentam a mesma carga.
 
 ## Ordem proposta
 

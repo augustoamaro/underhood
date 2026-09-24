@@ -181,10 +181,11 @@ typical JavaScript programs run, and 15 of 32 typical React ones. In order:
    `toString()` is used when it becomes text; the console prints nested
    arrays and objects by their contents; in React, `setState` from a timer,
    an `await` or a `.then` renders again.
-2. The cheap, frequent gaps: `console.error/warn/info`, `alert`, `confirm`,
-   the comma in `for (i, j)`, `new Array(n)`, `.entries()`, `flatMap`,
+2. The cheap, frequent gaps, done the same day: `console.error/warn/info`
+   and `console.log` as a value, `alert`, `confirm`, the comma in
+   `for (i, j)`, `new Array(n).fill(v)`, `.entries()`, `flatMap`,
    `replaceAll`, `charCodeAt` / `fromCharCode`, `hasOwnProperty`,
-   `isFinite`, `setInterval`.
+   `isFinite`, `setInterval`. The corpus went from 86 to 98 of 120.
 3. React: `useRef`, `useReducer`, `useContext`, `useMemo` / `useCallback`,
    lazy `useState`; `<form onSubmit>`, `<select>`, `<textarea>`; `style`,
    `{...props}`, more events.
