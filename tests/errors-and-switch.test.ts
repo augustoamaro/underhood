@@ -107,3 +107,36 @@ describe("var", () => {
     expect(trace.error?.message).toMatch(/'inner' is not defined/);
   });
 });
+
+describe("errors the engine throws are Error objects", () => {
+  it("gives catch a TypeError with its name and message", () => {
+    expect(
+      output(
+        "try {\n  const o = undefined;\n  o.x;\n} catch (e) {\n  console.log(e instanceof TypeError, e instanceof Error, e.name, e.message);\n}",
+      ),
+    ).toEqual([
+      'true true "TypeError" "Cannot read properties of undefined (reading \'x\')."',
+    ]);
+  });
+  it("gives catch a ReferenceError for a name used too early or never declared", () => {
+    expect(
+      output(
+        "try {\n  y;\n  let y = 1;\n} catch (e) {\n  console.log(e.name, e instanceof ReferenceError);\n}\ntry {\n  missing;\n} catch (e) {\n  console.log(e.name);\n}",
+      ),
+    ).toEqual(['"ReferenceError" true', '"ReferenceError"']);
+  });
+  it("gives catch a SyntaxError when JSON.parse fails", () => {
+    expect(
+      output(
+        'try {\n  JSON.parse("{bad");\n} catch (e) {\n  console.log(e.name, typeof e.message);\n}',
+      ),
+    ).toEqual(['"SyntaxError" "string"']);
+  });
+  it("gives catch a RangeError for an impossible array length", () => {
+    expect(
+      output(
+        "const a = [1];\ntry {\n  a.length = -1;\n} catch (e) {\n  console.log(e.name);\n}",
+      ),
+    ).toEqual(['"RangeError"']);
+  });
+});

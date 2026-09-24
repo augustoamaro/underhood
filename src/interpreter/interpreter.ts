@@ -1,5 +1,7 @@
 import * as t from "@babel/types";
 import {
+  errorTypeOf,
+  errorTypes,
   parseCode,
   InterpreterError,
   ToolLimitError,
@@ -515,7 +517,7 @@ export class Interpreter {
   private read(node: t.Identifier): Evaluated {
     // JavaScript's own error classes, made when a program first names one.
     if (
-      ["Error", "TypeError", "RangeError"].includes(node.name) &&
+      (errorTypes as readonly string[]).includes(node.name) &&
       !this.hasBinding(node.name)
     )
       return {
@@ -597,6 +599,7 @@ export class Interpreter {
       throw new InterpreterError(
         `${this.text(node.superClass)} is not a class, so ${name} cannot extend it.`,
         this.line(node),
+        "TypeError",
       );
     const id = `class-${this.serial++}`;
     const info: ClassInfo = {
@@ -641,6 +644,7 @@ export class Interpreter {
       throw new InterpreterError(
         "await only works inside an async function.",
         this.line(step.value.node),
+        "SyntaxError",
       );
     return step.value;
   }
@@ -1748,6 +1752,7 @@ export class Interpreter {
       throw new InterpreterError(
         `setTimeout() needs a function to run later; it got ${formatValue(args[0]?.value, this.heapSnapshot())}.`,
         line,
+        "TypeError",
       );
     const delay = Math.max(
       0,
@@ -1790,6 +1795,18 @@ export class Interpreter {
         builtin: "error",
       });
     return { kind: "class", id, name, params: ["message"] };
+  }
+  /** The object a caught engine error becomes: `new TypeError(message)`. */
+  private errorObject(error: InterpreterError, node: t.Node): Value {
+    const info = this.classTable.get(this.errorClass(error.type).id)!;
+    const made = this.allocate("object", [], node, info);
+    this.setProperty(
+      this.heap.get((made.value as Reference).id)!,
+      "message",
+      { value: error.message, source: { kind: "code", line: this.line(node) } },
+      node,
+    );
+    return made.value;
   }
   /** How a thrown value reads in the error: `Error: boom`, or the value. */
   private thrownAs(value: Value): string {
@@ -1844,7 +1861,12 @@ export class Interpreter {
   private lookup(box: HeapBox, key: string): Value {
     if (box.entries.has(key)) return box.entries.get(key);
     if (box.type === "array" && key === "length") return box.entries.size;
-    return this.methodOf(box, key);
+    const method = this.methodOf(box, key);
+    if (method !== undefined || key !== "name") return method;
+    // An error's name lives on its class, as Error.prototype.name does: a
+    // class that extends Error without setting one is still called "Error".
+    return this.chainOf(box.classId).find((info) => info.builtin === "error")
+      ?.name;
   }
   /** `new C(…)`: a box of its own, then the constructors, outermost first. */
   private *construct(
@@ -1860,6 +1882,7 @@ export class Interpreter {
         throw new InterpreterError(
           "Promise resolver is not a function. new Promise() needs (resolve, reject) => …",
           this.line(node),
+          "TypeError",
         );
       // The function runs at once, as in JavaScript; what it is handed are
       // two functions that settle this box whenever they are called.
@@ -2054,6 +2077,7 @@ export class Interpreter {
       throw new InterpreterError(
         `this is undefined here: the function was called on its own, with no object before the dot, so there is nothing for this.${key} to read.`,
         line,
+        "TypeError",
       );
     if (target.value == null)
       throw new InterpreterError(
@@ -2061,6 +2085,7 @@ export class Interpreter {
           ? "Cannot convert undefined or null to object."
           : `Cannot ${doing === "reading" ? "read" : "set"} properties of ${formatValue(target.value)} (${doing} '${key}').`,
         line,
+        "TypeError",
       );
     if (!isReference(target.value))
       throw new InterpreterError(
@@ -2232,7 +2257,7 @@ export class Interpreter {
     const line = this.line(node);
     const size = Number(this.primitive(result.value));
     if (!Number.isInteger(size) || size < 0 || size > 4294967295)
-      throw new InterpreterError("Invalid array length.", line);
+      throw new InterpreterError("Invalid array length.", line, "RangeError");
     if (size > object.entries.size)
       throw new InterpreterError(
         `Setting the length of an array with ${object.entries.size} entries to ${size} would leave holes in it. Add entries with push() instead.`,
@@ -2314,7 +2339,11 @@ export class Interpreter {
           ? this.heap.get(args[0].value.id)
           : undefined;
         if (box?.type !== "array")
-          throw new InterpreterError(`Promise.${name}() needs an array.`, line);
+          throw new InterpreterError(
+            `Promise.${name}() needs an array.`,
+            line,
+            "TypeError",
+          );
         const items = [...box.entries.values()];
         const promise = this.makePromise(call);
         const results: Value[] = new Array(items.length).fill(undefined);
@@ -2397,6 +2426,7 @@ export class Interpreter {
           throw new InterpreterError(
             `Object.${name}() needs an array or an object.`,
             line,
+            "TypeError",
           );
         // entries: one small [key, value] array per entry, then the list.
         const list =
@@ -2431,6 +2461,7 @@ export class Interpreter {
           throw new InterpreterError(
             "Object.assign() needs an array or an object to copy into.",
             line,
+            "TypeError",
           );
         // Entry by entry into the box that was given, which comes back.
         for (const source of args.slice(1)) {
@@ -2453,6 +2484,7 @@ export class Interpreter {
           throw new InterpreterError(
             "Object.fromEntries() needs an array of [key, value] pairs.",
             line,
+            "TypeError",
           );
         const entries = [...object.entries.values()].map(
           (pair): [string, Value] => {
@@ -2461,6 +2493,7 @@ export class Interpreter {
               throw new InterpreterError(
                 `Object.fromEntries() needs pairs; it got ${formatValue(pair, this.heapSnapshot())}.`,
                 line,
+                "TypeError",
               );
             return [this.toText(box.entries.get("0")), box.entries.get("1")];
           },
@@ -2524,7 +2557,11 @@ export class Interpreter {
         );
       } catch (error) {
         // toFixed(200), repeat(-1): JavaScript's own complaint, on this line.
-        throw new InterpreterError((error as Error).message, line);
+        throw new InterpreterError(
+          (error as Error).message,
+          line,
+          errorTypeOf(error),
+        );
       }
       const shown = `${formatValue(self)}.${name}(${args.map((a) => formatValue(a.value, this.heapSnapshot())).join(", ")})`;
       const operands = [
@@ -2735,6 +2772,7 @@ export class Interpreter {
           throw new InterpreterError(
             `The comparison function must be either a function or undefined: ${formatValue(compare, this.heapSnapshot())}.`,
             line,
+            "TypeError",
           );
         // JavaScript takes every entry out, sorts them aside and puts them
         // back; entries added while it works are left where they are.
@@ -2880,6 +2918,7 @@ export class Interpreter {
           throw new InterpreterError(
             `${formatValue(callback, this.heapSnapshot())} is not a function. ${name}() calls the function you give it once per entry.`,
             line,
+            "TypeError",
           );
         // The callback is an ordinary call: a frame on the stack, per entry.
         const invoke = this.invokeCallback.bind(this, call, callback, (i) => [
@@ -2895,6 +2934,7 @@ export class Interpreter {
               throw new InterpreterError(
                 "Reduce of empty array with no initial value.",
                 line,
+                "TypeError",
               );
             total = read(0, false);
             start = 1;
@@ -2951,6 +2991,7 @@ export class Interpreter {
       throw new InterpreterError(
         `Cannot read properties of ${formatValue(target.value)} (reading '${key}').`,
         line,
+        "TypeError",
       );
     const object = isReference(target.value)
       ? this.heap.get(target.value.id)
@@ -2967,7 +3008,11 @@ export class Interpreter {
         callee,
         "a method is called by its plain name, like xs.push(1)",
       );
-    throw new InterpreterError(`${this.text(callee)} is not a function.`, line);
+    throw new InterpreterError(
+      `${this.text(callee)} is not a function.`,
+      line,
+      "TypeError",
+    );
   }
   /**
    * A method that hands back a new box: the box is created, and then the call
@@ -3038,6 +3083,7 @@ export class Interpreter {
       throw new InterpreterError(
         `Array.from() needs text, an array, or an object with a length; it got ${formatValue(subject?.value)}.`,
         line,
+        "TypeError",
       );
     else if (!object) items = [];
     else {
@@ -3061,6 +3107,7 @@ export class Interpreter {
       throw new InterpreterError(
         `${formatValue(mapper.value, this.heapSnapshot())} is not a function.`,
         line,
+        "TypeError",
       );
     if (!mapper || mapper.value === undefined)
       return this.allocate(
@@ -3111,6 +3158,7 @@ export class Interpreter {
           throw new InterpreterError(
             `Converting circular structure to JSON: ${v.id} contains itself.`,
             line,
+            "TypeError",
           );
         const object = this.heap.get(v.id)!;
         if (isFunctionValue(object.entries.get("toJSON")))
@@ -3144,7 +3192,11 @@ export class Interpreter {
         data = JSON.parse(this.toText(args[0]?.value));
       } catch (error) {
         // Text that is not JSON: the program's fault, so it can be caught.
-        throw new InterpreterError((error as Error).message, line);
+        throw new InterpreterError(
+          (error as Error).message,
+          line,
+          errorTypeOf(error),
+        );
       }
       const build = (v: unknown): Value => {
         if (v === null || typeof v !== "object") {
@@ -3215,6 +3267,7 @@ export class Interpreter {
         throw new InterpreterError(
           `${this.text(callee)} is not a function.`,
           this.line(node),
+          "TypeError",
         );
       }
       return yield* this.callMethod(node, callee, object);
@@ -3226,6 +3279,7 @@ export class Interpreter {
       throw new InterpreterError(
         `'${this.text(callee)}' is not a function.`,
         this.line(node),
+        "TypeError",
       );
     return yield* this.callFunction(node, fn.value);
   }
@@ -3249,6 +3303,7 @@ export class Interpreter {
       throw new InterpreterError(
         `Only ${into === "array" ? "arrays" : "arrays and objects"} can be spread here; ${this.text(node.argument)} is ${formatValue(from.value, this.heapSnapshot())}.`,
         this.line(node),
+        "TypeError",
       );
     return [...object.entries].map(([key, value]) => ({
       key,
@@ -3303,6 +3358,7 @@ export class Interpreter {
       throw new InterpreterError(
         `Cannot destructure ${formatValue(given.value)}: there is nothing inside it to take.`,
         line,
+        "TypeError",
       );
     const object = isReference(given.value)
       ? this.heap.get(given.value.id)
@@ -3735,6 +3791,7 @@ export class Interpreter {
         throw new InterpreterError(
           `${this.text(node.callee as t.Node)} is not a class, so new cannot make one.`,
           line,
+          "TypeError",
         );
       return yield* this.construct(
         node,
@@ -3791,6 +3848,7 @@ export class Interpreter {
         throw new InterpreterError(
           `Right-hand side of 'instanceof' is not a class.`,
           line,
+          "TypeError",
         );
       const box = isReference(left.value)
         ? this.heap.get(left.value.id)
@@ -3831,6 +3889,7 @@ export class Interpreter {
         throw new InterpreterError(
           `Cannot use 'in' operator to search for '${key}' in ${right.value === undefined || right.value === null ? String(right.value) : this.toText(right.value)}.`,
           line,
+          "TypeError",
         );
       // `in` also sees what every array or object inherits, like toString.
       // Only the name is looked up; nothing of the host runs.
@@ -4147,6 +4206,7 @@ export class Interpreter {
         throw new InterpreterError(
           `super.${key}() is not there: no class above this one has it.`,
           line,
+          "TypeError",
         );
       return yield* this.callFunction(node, method, undefined, receiver);
     }
@@ -4159,6 +4219,7 @@ export class Interpreter {
         throw new InterpreterError(
           `${this.text(callee)} is not a function.`,
           line,
+          "TypeError",
         );
       return yield* this.callMethod(node, callee, object);
     }
@@ -4221,6 +4282,7 @@ export class Interpreter {
         throw new InterpreterError(
           `'${this.text(callee)}' is not a function.`,
           line,
+          "TypeError",
         );
       return yield* this.callFunction(node, target);
     }
@@ -4565,8 +4627,12 @@ export class Interpreter {
       } catch (signal) {
         if (!catchable(signal) || !node.handler) throw signal;
         const thrown = signal as ThrowSignal | InterpreterError;
+        // An error the engine raises is an object, as in JavaScript: a
+        // TypeError or a ReferenceError the program can read e.message from.
         const value =
-          thrown instanceof ThrowSignal ? thrown.value : thrown.message;
+          thrown instanceof ThrowSignal
+            ? thrown.value
+            : this.errorObject(thrown, node.handler);
         const from = thrown instanceof ThrowSignal ? thrown.depth : depth;
         const handler = node.handler;
         const previous = this.environment;
@@ -4885,6 +4951,7 @@ export class Interpreter {
         throw new InterpreterError(
           "for…of can only go through arrays and text in the visualizer, so far.",
           line,
+          "TypeError",
         );
       let i = 0;
       // The length is looked at again every time: entries added on the way

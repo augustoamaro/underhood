@@ -1,10 +1,31 @@
 import { parse } from "@babel/parser";
 import * as t from "@babel/types";
 
+/** JavaScript's own error classes: what a program catches, by name. */
+export type ErrorType =
+  | "Error"
+  | "TypeError"
+  | "ReferenceError"
+  | "RangeError"
+  | "SyntaxError";
+export const errorTypes: readonly ErrorType[] = [
+  "Error",
+  "TypeError",
+  "ReferenceError",
+  "RangeError",
+  "SyntaxError",
+];
+/** The class a native complaint belongs to, as JavaScript named it. */
+export function errorTypeOf(error: unknown): ErrorType {
+  const name = (error as Error)?.name;
+  return errorTypes.includes(name as ErrorType) ? (name as ErrorType) : "Error";
+}
 export class InterpreterError extends Error {
   constructor(
     message: string,
     public line?: number,
+    /** The class a program that catches this error receives. */
+    public type: ErrorType = "Error",
   ) {
     super(message);
     this.name = "InterpreterError";

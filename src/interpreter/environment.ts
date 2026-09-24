@@ -24,6 +24,7 @@ export class Environment {
       throw new InterpreterError(
         `Identifier '${name}' has already been declared.`,
         line,
+        "SyntaxError",
       );
     this.bindings.set(name, {
       id: `${this.id}:${name}`,
@@ -45,6 +46,7 @@ export class Environment {
       throw new InterpreterError(
         `Identifier '${name}' has already been declared.`,
         line,
+        "SyntaxError",
       );
     binding.value = value;
     binding.initialized = true;
@@ -57,6 +59,7 @@ export class Environment {
         throw new InterpreterError(
           `Cannot access '${name}' before initialization.`,
           line,
+          "ReferenceError",
         );
       return own;
     }
@@ -71,6 +74,7 @@ export class Environment {
     throw new InterpreterError(
       `'${name}' is not defined. Declare it before using it.`,
       line,
+      "ReferenceError",
     );
   }
   /** `var`: exists from the start of its function, as undefined. */
@@ -117,7 +121,11 @@ export class Environment {
   assign(name: string, value: Value, line: number): Binding {
     const binding = this.resolve(name, line);
     if (binding.kind === "const")
-      throw new InterpreterError(`Cannot assign to constant '${name}'.`, line);
+      throw new InterpreterError(
+        `Cannot assign to constant '${name}'.`,
+        line,
+        "TypeError",
+      );
     if (binding.kind === "function")
       throw new InterpreterError(
         "Reassigning function bindings is not supported by the visualizer yet.",
