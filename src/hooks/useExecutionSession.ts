@@ -2,7 +2,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { interpret } from "../interpreter/interpreter";
 import { initialState, type Interaction } from "../trace/events";
-import { entersBreakpoint, nextBreakpoint } from "../trace/breakpoints";
+import {
+  entersBreakpoint,
+  nextBreakpoint,
+  nextLine,
+} from "../trace/breakpoints";
 import { predictionFor } from "../trace/prediction";
 import { activeLoop } from "../trace/loops";
 import { useJourneyClock } from "../animation/useJourney";
@@ -169,6 +173,20 @@ export function useExecutionSession(
     if (breakpointAhead !== undefined && !editing && !blocked)
       seek(breakpointAhead);
   }
+  // The rest of a line at once. Unlike a seek, the line's last step still
+  // plays, so the value it produced is seen landing; Predict does not ask
+  // about the steps in between, as with a breakpoint jump.
+  const lineAhead = canNext
+    ? nextLine(trace.steps, index, breakpoints)
+    : undefined;
+  const nextLineStep = useCallback(() => {
+    if (lineAhead === undefined) return;
+    setMotionPaused(false);
+    setRestoring(false);
+    setPlaying(false);
+    setIndex(lineAhead);
+    setRevision((r) => r + 1);
+  }, [lineAhead]);
   function answerPrediction(outcome: "right" | "wrong" | "skipped") {
     if (asking === undefined) return;
     setAsked((current) => new Set(current).add(asking));
@@ -243,7 +261,8 @@ export function useExecutionSession(
       if (e.key === "ArrowRight") {
         e.preventDefault();
         e.stopPropagation();
-        next();
+        if (e.shiftKey) nextLineStep();
+        else next();
       }
       if (e.key === "ArrowLeft") {
         e.preventDefault();
@@ -262,7 +281,7 @@ export function useExecutionSession(
       window.removeEventListener("keydown", handleKey, true);
       window.removeEventListener("pointerdown", handlePointer, true);
     };
-  }, [togglePlay, next, previous, reset, helpOpen, editing]);
+  }, [togglePlay, next, nextLineStep, previous, reset, helpOpen, editing]);
   return {
     trace,
     blocked,
@@ -289,6 +308,8 @@ export function useExecutionSession(
     replayStep,
     runToBreakpoint,
     canRunToBreakpoint: breakpointAhead !== undefined,
+    nextLine: nextLineStep,
+    canNextLine: lineAhead !== undefined,
     prediction:
       asking === undefined
         ? undefined

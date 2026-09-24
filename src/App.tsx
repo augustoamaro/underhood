@@ -102,6 +102,8 @@ export default function App() {
     replayStep,
     runToBreakpoint,
     canRunToBreakpoint,
+    nextLine,
+    canNextLine,
     prediction,
     predictionKey,
     answerPrediction,
@@ -370,6 +372,8 @@ export default function App() {
                     onReset={reset}
                     onRunToBreakpoint={runToBreakpoint}
                     canRunToBreakpoint={canRunToBreakpoint}
+                    onNextLine={nextLine}
+                    canNextLine={canNextLine}
                     predicting={predicting}
                     onPredict={() => setPredicting((on) => !on)}
                     score={score}

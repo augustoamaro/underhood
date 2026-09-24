@@ -436,3 +436,11 @@
     margin-left: auto;
   }
 }
+
+/* On a phone the bar holds eight controls in one row only if the jump to a
+   breakpoint shows up when there is one to jump to. */
+@media (max-width: 720px) {
+  .hud-top .step-controls [aria-label="Run to next breakpoint"]:disabled {
+    display: none;
+  }
+}

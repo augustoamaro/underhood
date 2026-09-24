@@ -8,6 +8,10 @@ const groups: { title: string; rows: [string, string][] }[] = [
     title: "Running a program",
     rows: [
       ["Step", "Runs exactly one action. A line of code is often several."],
+      [
+        "Next line",
+        "Runs the rest of the line at once, calls included. Shift + →.",
+      ],
       ["Play", "Steps for you, waiting for each value to arrive."],
       ["Previous", "Goes back. Memory, stack, heap and console go back too."],
       [

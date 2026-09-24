@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { interpret } from "../src/interpreter/interpreter";
-import { entersBreakpoint, nextBreakpoint } from "../src/trace/breakpoints";
+import {
+  entersBreakpoint,
+  nextBreakpoint,
+  nextLine,
+} from "../src/trace/breakpoints";
 
 const loop = interpret(
   "let i = 0;\nwhile (i < 2) {\n  console.log(i);\n  i++;\n}\nconsole.log(9);",
@@ -49,5 +53,39 @@ describe("breakpoints", () => {
     )
       visits.push(at);
     expect(visits.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("next line", () => {
+  const program = interpret(
+    "function sum(a, b) {\n  const total = a + b;\n  return total;\n}\n\nconst r = sum(2, 3);\nconsole.log(r);",
+  ).steps;
+  const at = (steps: typeof program, i: number) => steps[i].event.line;
+
+  it("finishes the line it is on: the next step is on another line", () => {
+    const stop = nextLine(loop, -1)!;
+    expect(at(loop, stop)).toBe(1);
+    expect(at(loop, stop + 1)).not.toBe(1);
+  });
+  it("walks a loop one line at a time, condition included", () => {
+    const lines = [];
+    for (let i = nextLine(loop, -1); i !== undefined; i = nextLine(loop, i))
+      lines.push(at(loop, i));
+    expect(lines).toEqual([1, 2, 3, 4, 2, 3, 4, 2, 6]);
+  });
+  it("runs a function called on the line inside that one step", () => {
+    const stop = nextLine(program, -1)!; // the declaration of sum
+    const call = nextLine(program, stop)!;
+    expect(at(program, call)).toBe(6);
+    expect(at(program, call + 1)).toBe(7);
+    expect(program[call].state.contexts[0].variables.map((v) => v.name)).toContain("r");
+  });
+  it("stops at a breakpoint inside the call it would step over", () => {
+    const stop = nextLine(program, -1)!;
+    const inside = nextLine(program, stop, new Set([3]))!;
+    expect(at(program, inside)).toBe(3);
+  });
+  it("has nothing ahead at the end of the run", () => {
+    expect(nextLine(loop, loop.length - 1)).toBeUndefined();
   });
 });

@@ -1,4 +1,5 @@
 import {
+  ArrowDownToLine,
   ArrowLeft,
   ArrowRight,
   Pause,
@@ -19,6 +20,8 @@ type Props = {
   onReset: () => void;
   onRunToBreakpoint: () => void;
   canRunToBreakpoint: boolean;
+  onNextLine: () => void;
+  canNextLine: boolean;
   predicting: boolean;
   onPredict: () => void;
   score: { right: number; total: number };
@@ -68,6 +71,15 @@ export function Controls(p: Props) {
           title="Next step (→)"
         >
           Step <ArrowRight size={17} />
+        </button>
+        <button
+          className="icon-button"
+          onClick={p.onNextLine}
+          disabled={!p.canNextLine || p.disabled}
+          aria-label="Next line"
+          title="Run the rest of this line (Shift + →)"
+        >
+          <ArrowDownToLine size={16} />
         </button>
         <button
           className="icon-button"
