@@ -110,7 +110,7 @@
   display: flex;
   gap: 6px;
 }
-.station-role > span {
+.station-area {
   color: #a1adc3;
 }
 .transfer-station strong {
@@ -529,7 +529,7 @@
 .hud-top .transfer-itinerary {
   display: grid;
   grid-template-columns:
-    minmax(0, 1fr) 28px minmax(90px, 0.4fr)
+    minmax(0, 1fr) 28px minmax(90px, auto)
     28px minmax(0, 1fr);
   align-items: center;
   gap: 6px;
@@ -596,10 +596,6 @@
   width: 15px;
 }
 @media (max-width: 1200px) {
-  .hud-top .transfer-tools button {
-    font-size: 0;
-    gap: 0;
-  }
   .hud-top .transfer-resting p {
     display: none;
   }
@@ -617,7 +613,7 @@
     gap: 3px;
   }
   .hud-top .station-icon,
-  .hud-top .station-role > span {
+  .hud-top .station-area {
     display: none;
   }
   .hud-top .transfer-station {
@@ -678,4 +674,69 @@
 .connection-svg[data-bare="true"] .rail-socket,
 .connection-svg[data-bare="true"] circle {
   display: none;
+}
+
+/* The value in transit is what the bar is for. Its column takes the width
+   the value needs, up to a limit; the stations give way first. */
+.hud-top .payload-cartridge {
+  max-width: 240px;
+}
+.hud-top .payload-cartridge code {
+  flex-shrink: 0;
+  max-width: 150px;
+}
+.hud-top .cartridge-label {
+  min-width: 0;
+  max-width: 110px;
+}
+/* The rails already point the way, so the bar names places, not directions.
+   Phones keep the words: they hide the place names instead. */
+@media (min-width: 721px) {
+  .hud-top .station-direction {
+    display: none;
+  }
+}
+/* The resting hint repeats the explanation below the canvas; where it would
+   be cut mid-sentence it is left out. */
+@media (max-width: 1599px) {
+  .hud-top .transfer-resting p {
+    display: none;
+  }
+}
+/* A station holds its text inside its own box at every width. Where the
+   bar is tight it keeps the place, which names a card on the canvas; the
+   detail repeats what the cartridge already shows. */
+.hud-top .transfer-station > div {
+  overflow: hidden;
+}
+.hud-top .station-role,
+.hud-top .station-area {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* What fits depends on the dock's own width, not the window's: beside the
+   controls it is narrow, on a row of its own it is wide. */
+.hud-top .transfer-dock {
+  container: dock / inline-size;
+}
+@media (min-width: 721px) {
+  @container dock (max-width: 959px) {
+    .hud-top .transfer-station strong,
+    .hud-top .station-port {
+      display: none;
+    }
+  }
+}
+@container dock (max-width: 699px) {
+  .hud-top .transfer-tools button {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 720px) {
+  /* A phone's station is only its detail; the rails give the direction. */
+  .hud-top .station-role {
+    display: none;
+  }
 }

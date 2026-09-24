@@ -431,3 +431,18 @@
     min-height: 18px;
   }
 }
+
+/* When the journey drops to a row of its own, the controls and the status
+   share the first row whole, instead of leaving it half empty. */
+@media (min-width: 721px) and (max-width: 1200px) {
+  .hud-top .playground-toolbar {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    border-right: 0;
+    border-bottom: 1px solid #2e3540;
+  }
+  .hud-top .execution-status {
+    width: auto;
+    margin-left: auto;
+  }
+}

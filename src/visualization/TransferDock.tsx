@@ -57,13 +57,19 @@ function Station({
 }) {
   const Icon = icons[area];
   return (
-    <div className={`transfer-station ${active ? "station-engaged" : ""}`}>
+    <div
+      className={`transfer-station ${active ? "station-engaged" : ""}`}
+      title={`${role === "source" ? "From" : "To"} ${areaLabels[area]}: ${label}`}
+    >
       <span className="station-icon">
         <Icon size={18} />
       </span>
       <div>
         <span className="station-role">
-          {role === "source" ? "From" : "To"} <span>{areaLabels[area]}</span>
+          <span className="station-direction">
+            {role === "source" ? "From" : "To"}
+          </span>{" "}
+          <span className="station-area">{areaLabels[area]}</span>
         </span>
         <strong title={label}>{label}</strong>
       </div>
