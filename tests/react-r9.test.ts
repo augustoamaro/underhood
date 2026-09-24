@@ -74,3 +74,33 @@ describe("style={{…}}: an object, turned into CSS as React does", () => {
     expect(error.message).toContain("object");
   });
 });
+
+describe("<form onSubmit>: sending a form", () => {
+  const form = (body: string) => `function App() {
+  const [sent, setSent] = useState(false);
+  return (
+    <form onSubmit={(e) => { ${body} setSent(true); }}>
+      <button>Send</button>
+      {sent && <p>sent</p>}
+    </form>
+  );
+}
+render(<App />);`;
+  const submit = (dom: DomNode[]): Interaction => ({
+    kind: "submit",
+    target: all(dom, "form")[0].id,
+  });
+  it("runs onSubmit, and preventDefault keeps the page", () => {
+    const trace = acting(form("e.preventDefault();"), [submit]);
+    expect(page(trace)).toBe("Sendsent");
+    expect(trace.steps.some((s) => s.event.type === "submit-reload")).toBe(
+      false,
+    );
+  });
+  it("says the page would reload when onSubmit does not prevent it", () => {
+    const trace = acting(form(""), [submit]);
+    expect(trace.steps.some((s) => s.event.type === "submit-reload")).toBe(
+      true,
+    );
+  });
+});

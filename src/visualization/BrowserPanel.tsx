@@ -7,7 +7,7 @@ import type { DomNode, Interaction } from "../trace/events";
 // these tags and attributes, never markup the program wrote, and no handler
 // of the program is ever attached to anything.
 const TAGS = new Set(
-  "div span p h1 h2 h3 ul ol li button input label strong em section".split(
+  "div span p h1 h2 h3 ul ol li button input label strong em section form".split(
     " ",
   ),
 );
@@ -47,11 +47,25 @@ function styleOf(css?: string): Record<string, string> | undefined {
   }
   return style;
 }
-function draw(node: DomNode, act: Act, focused?: string): ReactNode {
+/**
+ * `form` is the form this node sits in, when that form listens for a
+ * submit: a button inside it sends it, as in HTML, unless it is
+ * type="button".
+ */
+function draw(
+  node: DomNode,
+  act: Act,
+  focused?: string,
+  form?: string,
+): ReactNode {
   if (node.tag === "#text") return node.text;
   if (!TAGS.has(node.tag)) return null;
   const attribute = (name: string) =>
     node.attributes.find((a) => a.name === name)?.value;
+  const inside =
+    node.tag === "form" && node.listeners.includes("submit") ? node.id : form;
+  const sends =
+    node.tag === "button" && !!form && attribute("type") !== "button";
   const props: Record<string, unknown> = {
     key: node.id,
     className: attribute("class"),
@@ -65,14 +79,18 @@ function draw(node: DomNode, act: Act, focused?: string): ReactNode {
     // A click only records that it happened; the program's handler runs in
     // the interpreter, never here.
     onClick:
-      act && node.listeners.includes("click")
+      act && (node.listeners.includes("click") || sends)
         ? (e: { stopPropagation: () => void }) => {
             e.stopPropagation();
-            act({ kind: "click", target: node.id });
+            // As a browser does: the button's own click, then the form's
+            // submit.
+            if (node.listeners.includes("click"))
+              act({ kind: "click", target: node.id });
+            if (sends && form) act({ kind: "submit", target: form });
           }
         : undefined,
     "data-clickable":
-      act && node.listeners.includes("click") ? true : undefined,
+      act && (node.listeners.includes("click") || sends) ? true : undefined,
   };
   if (node.tag === "input") {
     // A controlled input: what it shows is the state. Typing only records
@@ -104,12 +122,22 @@ function draw(node: DomNode, act: Act, focused?: string): ReactNode {
     return createElement(
       "button",
       { ...props, type: "button", disabled: attribute("disabled") === "true" },
-      node.children.map((child) => draw(child, act, focused)),
+      node.children.map((child) => draw(child, act, focused, inside)),
+    );
+  if (node.tag === "form")
+    // Never sent for real: that would reload this app, not the program's page.
+    return createElement(
+      "form",
+      {
+        ...props,
+        onSubmit: (e: { preventDefault: () => void }) => e.preventDefault(),
+      },
+      node.children.map((child) => draw(child, act, focused, inside)),
     );
   return createElement(
     node.tag,
     props,
-    node.children.map((child) => draw(child, act, focused)),
+    node.children.map((child) => draw(child, act, focused, inside)),
   );
 }
 /** The page React is building: the simulated DOM, drawn for real. */

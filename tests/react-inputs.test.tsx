@@ -198,3 +198,53 @@ describe("styles drawn on the simulated page", () => {
     host.remove();
   });
 });
+
+describe("a form on the simulated page", () => {
+  it("records a submit for a button inside a form, after its own click", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const actions: Interaction[] = [];
+    const node = (
+      id: string,
+      tag: string,
+      listeners: string[],
+      children: DomNode[] = [],
+      attributes: DomNode["attributes"] = [],
+    ): DomNode => ({ id, tag, attributes, listeners, children });
+    await act(async () =>
+      root.render(
+        createElement(BrowserPanel, {
+          dom: [
+            node(
+              "f",
+              "form",
+              ["submit"],
+              [
+                node("b", "button", ["click"]),
+                node(
+                  "c",
+                  "button",
+                  [],
+                  [],
+                  [{ name: "type", value: "button" }],
+                ),
+              ],
+            ),
+          ],
+          waiting: true,
+          onInteract: (a) => actions.push(a),
+        }),
+      ),
+    );
+    const [send, plain] = host.querySelectorAll("button");
+    await act(async () => send.click());
+    await act(async () => plain.click());
+    expect(actions).toEqual([
+      { kind: "click", target: "b" },
+      { kind: "submit", target: "f" },
+    ]);
+    await act(async () => root.unmount());
+    host.remove();
+  });
+});

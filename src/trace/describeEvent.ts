@@ -489,12 +489,28 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
             ? event.checked === undefined
               ? `You typed ${JSON.stringify(event.typed ?? "")}: run its onChange.`
               : `You ${event.checked ? "checked" : "unchecked"} the checkbox: run its onChange.`
-            : `You clicked <${event.tag}>: run its onClick.`,
+            : event.kind === "submit"
+              ? "You sent the form: run its onSubmit."
+              : `You clicked <${event.tag}>: run its onClick.`,
         detail:
           "The page called back into the program. The function that runs is the one the last render put there, and it still sees that render's values.",
-        label: event.kind === "input" ? "Change input" : "Click",
+        label:
+          event.kind === "input"
+            ? "Change input"
+            : event.kind === "submit"
+              ? "Submit"
+              : "Click",
         tone: "rose",
         route: ["Browser", "Code"],
+      };
+    case "submit-reload":
+      return {
+        title: "A browser would now reload the page.",
+        detail:
+          "Sending a form reloads the page unless onSubmit calls e.preventDefault(). Everything React kept, every piece of state, would start over. The visualizer keeps the page so you can see what happened.",
+        label: "Page reload",
+        tone: "rose",
+        route: ["Form", "Browser"],
       };
     case "wait-interaction":
       return {

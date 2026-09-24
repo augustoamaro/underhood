@@ -172,9 +172,16 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
           to: `code-${event.line}`,
           toArea: "code",
           toLabel: `Handler · line ${event.line}`,
-          label: event.kind === "click" ? "onClick" : "onChange",
+          label:
+            event.kind === "click"
+              ? "onClick"
+              : event.kind === "submit"
+                ? "onSubmit"
+                : "onChange",
           value:
-            event.kind === "click" ? "click" : (event.checked ?? event.typed),
+            event.kind === "input"
+              ? (event.checked ?? event.typed)
+              : event.kind,
           tone: "blue",
         },
       ];

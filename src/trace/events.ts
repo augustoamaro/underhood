@@ -32,6 +32,7 @@ export type TreeNode = {
 /** Something the learner did on the page; recorded, so a replay repeats it. */
 export type Interaction =
   | { kind: "click"; target: string }
+  | { kind: "submit"; target: string }
   | { kind: "input"; target: string; value: string; checked?: boolean };
 /** The simulated page. Text is a node of its own, tagged "#text". */
 export type DomNode = {
@@ -296,7 +297,7 @@ type EventPayload =
     }
   | {
       type: "interaction";
-      kind: "click" | "input";
+      kind: "click" | "input" | "submit";
       target: string;
       tag: string;
       typed?: string;
@@ -306,6 +307,7 @@ type EventPayload =
   | { type: "effect-cleanup"; name: string; index: number }
   | { type: "dom-move"; nodeId: string; tag: string; to: number }
   | { type: "wait-interaction" }
+  | { type: "submit-reload"; target: string }
   | { type: "dom-text"; nodeId: string; text: string; previous: string }
   | { type: "dom-attribute"; nodeId: string; name: string; value: string }
   | { type: "dom-remove"; nodeId: string; tag: string }

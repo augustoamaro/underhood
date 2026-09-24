@@ -103,14 +103,14 @@ type Instance = {
 };
 /** What may appear on the simulated page; everything else is refused by name. */
 const TAGS = new Set(
-  "div span p h1 h2 h3 ul ol li button input label strong em section".split(
+  "div span p h1 h2 h3 ul ol li button input label strong em section form".split(
     " ",
   ),
 );
 const ATTRIBUTES = new Set(
   "className id type value placeholder checked disabled style".split(" "),
 );
-const LISTENERS = new Set(["onClick", "onChange"]);
+const LISTENERS = new Set(["onClick", "onChange", "onSubmit"]);
 /** JSX text as React reads it: lines trimmed, empty ones dropped, joined. */
 function jsxText(raw: string): string {
   const lines = raw.split(/\r\n|\n|\r/);
@@ -347,7 +347,13 @@ export class Interpreter {
   private removals: Rendered[] = [];
   private listeners = new Map<
     string,
-    { click?: FunctionValue; change?: FunctionValue; node: t.Node; tag: string }
+    {
+      click?: FunctionValue;
+      change?: FunctionValue;
+      submit?: FunctionValue;
+      node: t.Node;
+      tag: string;
+    }
   >();
   // What each promise box knows: its state, its value, and who is waiting.
   private promises = new Map<
@@ -1539,14 +1545,17 @@ export class Interpreter {
     };
     const click = handler("onClick");
     const change = handler("onChange");
+    const submit = handler("onSubmit");
     dom.listeners = [
       ...(click ? ["click"] : []),
       ...(change ? ["change"] : []),
+      ...(submit ? ["submit"] : []),
     ];
-    if (click || change)
+    if (click || change || submit)
       this.listeners.set(dom.id, {
         click,
         change,
+        submit,
         node: record.node,
         tag: dom.tag,
       });
@@ -1696,7 +1705,12 @@ export class Interpreter {
   private *interactions(): Run<boolean> {
     for (const action of this.options.interactions ?? []) {
       const listener = this.listeners.get(action.target);
-      const fn = action.kind === "click" ? listener?.click : listener?.change;
+      const fn =
+        action.kind === "click"
+          ? listener?.click
+          : action.kind === "submit"
+            ? listener?.submit
+            : listener?.change;
       if (!listener || !fn) continue;
       const node = listener.node;
       // The interaction travels to the callback itself, which can be declared
@@ -1729,15 +1743,33 @@ export class Interpreter {
           : [],
         node,
       );
+      // Every event can cancel what the browser would do by itself.
+      let prevented = false;
+      const preventDefault = this.makeNative("preventDefault", [], (_a, at) => {
+        prevented = true;
+        return {
+          value: undefined,
+          source: { kind: "code", line: this.line(at) },
+        };
+      });
       const event = this.allocate(
         "object",
         [
-          ["type", action.kind === "input" ? "change" : "click"],
+          ["type", action.kind === "input" ? "change" : action.kind],
           ["target", target.value],
+          ["preventDefault", preventDefault],
         ],
         node,
       );
       yield* this.callFunction(node as unknown as Call, fn, [event]);
+      // A form the program did not stop: a browser sends it by reloading the
+      // page, and everything React kept starts over. Said, not done.
+      if (action.kind === "submit" && !prevented)
+        this.emit({
+          type: "submit-reload",
+          line: this.line(handler),
+          target: action.target,
+        });
       yield* this.flushRenders();
       this.runEventLoop();
       // Nothing is in flight now: keep state, handlers and effects, and let
@@ -4250,6 +4282,7 @@ export class Interpreter {
     for (const listener of this.listeners.values()) {
       this.reachableFrom(listener.click, reachable, objects);
       this.reachableFrom(listener.change, reachable, objects);
+      this.reachableFrom(listener.submit, reachable, objects);
     }
     for (const instance of this.instances) {
       for (const hook of instance.hooks) {
