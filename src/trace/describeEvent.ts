@@ -296,9 +296,16 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "console":
       return {
-        title: `Send ${event.values.map((v) => f(v)).join(", ") || "an empty line"} to the console.`,
+        title:
+          event.level === "error"
+            ? `Report ${event.values.map((v) => f(v)).join(", ") || "an empty line"} as an error in the console.`
+            : event.level === "warn"
+              ? `Warn ${event.values.map((v) => f(v)).join(", ") || "with an empty line"} in the console.`
+              : `Send ${event.values.map((v) => f(v)).join(", ") || "an empty line"} to the console.`,
         detail:
-          "console.log displays these values as output. Their original variables stay in memory.",
+          event.level === "error" || event.level === "warn"
+            ? `console.${event.level} prints like console.log, marked as ${event.level === "error" ? "an error" : "a warning"}. It does not stop anything: the program carries on.`
+            : "console.log displays these values as output. Their original variables stay in memory.",
         label: "Console output",
         tone: "green",
         route: ["Values", "Console"],

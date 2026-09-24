@@ -312,7 +312,10 @@ export function parseCode(code: string, mode: "js" | "react" = "js"): t.File {
       // (`fs[0]()`, `actions[name]()`); the interpreter checks that when it
       // runs. console has nothing stored: it is only ever console.log.
       if (node.computed && t.isIdentifier(node.object, { name: "console" }))
-        unsupported(node, "console is reserved for console.log");
+        unsupported(
+          node,
+          "console is reserved for console.log, error, warn and info",
+        );
     }
 
     if (
@@ -320,7 +323,10 @@ export function parseCode(code: string, mode: "js" | "react" = "js"): t.File {
       node.name === "console" &&
       !(t.isMemberExpression(parent) && parent.object === node)
     )
-      unsupported(node, "console is reserved for console.log");
+      unsupported(
+        node,
+        "console is reserved for console.log, error, warn and info",
+      );
     for (const key of t.VISITOR_KEYS[node.type] ?? []) {
       const child = (node as unknown as Record<string, unknown>)[key];
       if (Array.isArray(child))

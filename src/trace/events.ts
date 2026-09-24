@@ -159,7 +159,13 @@ type EventPayload =
       /** Only on loop-exit: a break leaves while the condition still holds. */
       reason?: "condition" | "break";
     }
-  | { type: "console"; values: Value[]; sources: Source[]; entryId: string }
+  | {
+      type: "console";
+      values: Value[];
+      sources: Source[];
+      entryId: string;
+      level?: ConsoleLevel;
+    }
   | { type: "function-declare"; name: string; variableId: string }
   | {
       type: "function-call";
@@ -333,10 +339,13 @@ export type StackFrame = {
   label: string;
   callerLine: number;
 };
+/** console.error, warn and info; console.log and debug have none. */
+export type ConsoleLevel = "error" | "warn" | "info";
 export type ConsoleEntry = {
   id: string;
   values: Value[];
   line: number;
+  level?: ConsoleLevel;
   /** How each object looked when it was printed; later changes do not rewrite
       what the console already showed. */
   previews?: (string | undefined)[];

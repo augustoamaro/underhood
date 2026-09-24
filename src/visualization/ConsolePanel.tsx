@@ -3,7 +3,16 @@ import { Arrowed } from "../components/Arrowed";
 import { useJourney } from "../animation/useJourney";
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronRight, Terminal } from "lucide-react";
+import {
+  ChevronRight,
+  CircleX,
+  Info,
+  Terminal,
+  TriangleAlert,
+} from "lucide-react";
+
+// The browser's own marks: an error, a warning, a note.
+const levelIcons = { error: CircleX, warn: TriangleAlert, info: Info };
 import { formatValue, type ConsoleEntry } from "../trace/events";
 export function ConsolePanel({
   entries,
@@ -52,6 +61,7 @@ export function ConsolePanel({
               className="console-entry"
               key={entry.id}
               data-entry={entry.id}
+              data-level={entry.level}
               layout={!reduced}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -59,7 +69,14 @@ export function ConsolePanel({
               transition={{ duration: reduced ? 0 : 0.4 / speed }}
             >
               <span className="console-index">{i + 1}</span>
-              <ChevronRight size={13} />
+              {entry.level ? (
+                (() => {
+                  const Icon = levelIcons[entry.level];
+                  return <Icon size={13} aria-label={entry.level} />;
+                })()
+              ) : (
+                <ChevronRight size={13} />
+              )}
               <code>
                 {entry.values.map((value, index) => (
                   <span

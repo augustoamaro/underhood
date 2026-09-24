@@ -18,6 +18,7 @@ import {
   stringMethods,
 } from "./primitives";
 import {
+  type ConsoleLevel,
   consoleText,
   formatValue,
   isClassValue,
@@ -195,6 +196,14 @@ export const MAX_EVENTS = 5_000;
 const MAX_OPERATIONS = 50_000;
 const MAX_OBJECTS = 200;
 const MAX_ENTRIES = 100;
+/** What console can do: log and debug print plainly, the rest with a level. */
+const consoleLevels: Record<string, ConsoleLevel | undefined> = {
+  log: undefined,
+  debug: undefined,
+  info: "info",
+  warn: "warn",
+  error: "error",
+};
 /** An interval nobody clears runs this many times before the run stops. */
 const MAX_INTERVAL_RUNS = 20;
 const MAX_TEXT = 4096;
@@ -3155,6 +3164,60 @@ export class Interpreter {
    * is shown as the computation it was, so the pieces it was given are seen
    * travelling into it.
    */
+  /** `console.log`, `console.error`…: which one, or undefined. */
+  private consoleMethod(node: t.MemberExpression): string | undefined {
+    return t.isIdentifier(node.object, { name: "console" }) &&
+      !node.computed &&
+      t.isIdentifier(node.property) &&
+      Object.hasOwn(consoleLevels, node.property.name)
+      ? node.property.name
+      : undefined;
+  }
+  /** One line in the console: what it shows, and how it looked right then. */
+  private log(args: Evaluated[], node: t.Node, level?: ConsoleLevel) {
+    const line = this.line(node);
+    const entryId = `log-${this.serial++}`;
+    this.consoleCopy = undefined;
+    const previews = args.map((a) =>
+      isReference(a.value)
+        ? consoleText(a.value, this.heapSnapshot())
+        : undefined,
+    );
+    this.console.push({
+      id: entryId,
+      values: args.map((a) => a.value),
+      line,
+      ...(level ? { level } : {}),
+      ...(previews.some(Boolean) ? { previews } : {}),
+    });
+    this.emit(
+      {
+        type: "console",
+        line,
+        values: args.map((a) => a.value),
+        sources: args.map((a) => a.source),
+        entryId,
+        ...(level ? { level } : {}),
+      },
+      node,
+    );
+  }
+  private consoleFunctions = new Map<string, FunctionValue>();
+  /** console.log as a value: a function that prints what it is handed. */
+  private consoleFunction(name: string): FunctionValue {
+    let fn = this.consoleFunctions.get(name);
+    if (!fn) {
+      fn = this.makeNative(name, ["...values"], (args, node) => {
+        this.log(args, node, consoleLevels[name]);
+        return {
+          value: undefined,
+          source: { kind: "code", line: this.line(node) },
+        };
+      });
+      this.consoleFunctions.set(name, fn);
+    }
+    return fn;
+  }
   /** `new Array(…)` or `Array(…)`, where the program has no Array of its own. */
   private isArrayConstructor(node: t.Node): boolean {
     return (
@@ -4048,6 +4111,12 @@ export class Interpreter {
         yield* this.evaluateArguments(node.arguments),
       );
     }
+    // console.log handed on as a value, as in forEach(console.log).
+    if (t.isMemberExpression(node) && this.consoleMethod(node))
+      return {
+        value: this.consoleFunction(this.consoleMethod(node)!),
+        source: { kind: "code", line },
+      };
     if (t.isMemberExpression(node)) return yield* this.getProperty(node);
     if (
       t.isOptionalMemberExpression(node) ||
@@ -4487,38 +4556,13 @@ export class Interpreter {
     if (
       t.isCallExpression(node) &&
       t.isMemberExpression(node.callee) &&
-      !(
-        t.isIdentifier(node.callee.object, { name: "console" }) &&
-        t.isIdentifier(node.callee.property, { name: "log" })
-      )
+      !this.consoleMethod(node.callee)
     )
       return yield* this.callMethod(node, node.callee);
     if (t.isCallExpression(node)) {
       if (t.isMemberExpression(node.callee)) {
         const args = yield* this.evaluateArguments(node.arguments);
-        const entryId = `log-${this.serial++}`;
-        this.consoleCopy = undefined;
-        const previews = args.map((a) =>
-          isReference(a.value)
-            ? consoleText(a.value, this.heapSnapshot())
-            : undefined,
-        );
-        this.console.push({
-          id: entryId,
-          values: args.map((a) => a.value),
-          line,
-          ...(previews.some(Boolean) ? { previews } : {}),
-        });
-        this.emit(
-          {
-            type: "console",
-            line,
-            values: args.map((a) => a.value),
-            sources: args.map((a) => a.source),
-            entryId,
-          },
-          node,
-        );
+        this.log(args, node, consoleLevels[this.consoleMethod(node.callee)!]);
         return { value: undefined, source: { kind: "code", line } };
       }
       if (t.isIdentifier(node.callee) && !this.hasBinding(node.callee.name)) {

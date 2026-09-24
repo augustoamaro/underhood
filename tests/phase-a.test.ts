@@ -103,3 +103,25 @@ describe("a method that builds a new array shows the work", () => {
     expect(made.value).toEqual({ kind: "ref", id: heap[0].id });
   });
 });
+
+describe("console.error, warn, info, and console.log as a value", () => {
+  it("prints each with its level", () => {
+    const trace = run(
+      "console.error('bad');\nconsole.warn('careful');\nconsole.info('fyi');\nconsole.debug('d');",
+    );
+    const entries = trace.steps.at(-1)!.state.console;
+    expect(entries.map((e) => [e.values[0], e.level])).toEqual([
+      ["bad", "error"],
+      ["careful", "warn"],
+      ["fyi", "info"],
+      ["d", undefined],
+    ]);
+  });
+  it("hands console.log to a method, as forEach and then do", () => {
+    expect(
+      output(
+        "[1, 2].forEach(console.log);\nPromise.resolve('done').then(console.log);",
+      ),
+    ).toEqual(["1 0 [1, 2]", "2 1 [1, 2]", '"done"']);
+  });
+});
