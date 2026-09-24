@@ -4355,26 +4355,22 @@ export class Interpreter {
         t.isCallExpression(callee.object) &&
         t.isIdentifier(callee.object.callee, { name: "createRoot" });
       if (direct || viaRoot) return yield* this.reactRender(node);
-      if (
-        t.isIdentifier(callee, { name: "useState" }) &&
-        !this.hasBinding("useState")
-      )
-        return yield* this.useState(node);
-      if (
-        t.isIdentifier(callee, { name: "useEffect" }) &&
-        !this.hasBinding("useEffect")
-      )
-        return yield* this.useEffect(node);
-      if (
-        t.isIdentifier(callee, { name: "useRef" }) &&
-        !this.hasBinding("useRef")
-      )
-        return yield* this.useRef(node);
-      if (
-        t.isIdentifier(callee, { name: "useReducer" }) &&
-        !this.hasBinding("useReducer")
-      )
-        return yield* this.useReducer(node);
+      // useState(…), or React.useState(…) where the program imported React.
+      const hook = t.isIdentifier(callee)
+        ? this.hasBinding(callee.name)
+          ? undefined
+          : callee.name
+        : t.isMemberExpression(callee) &&
+            !callee.computed &&
+            t.isIdentifier(callee.object, { name: "React" }) &&
+            !this.hasBinding("React") &&
+            t.isIdentifier(callee.property)
+          ? callee.property.name
+          : undefined;
+      if (hook === "useState") return yield* this.useState(node);
+      if (hook === "useEffect") return yield* this.useEffect(node);
+      if (hook === "useRef") return yield* this.useRef(node);
+      if (hook === "useReducer") return yield* this.useReducer(node);
     }
     if (t.isAwaitExpression(node)) {
       const awaited = yield* this.evaluate(node.argument);

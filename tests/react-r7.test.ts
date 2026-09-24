@@ -171,3 +171,22 @@ render(<App />);`;
     expect(page(clicking(code, [0, 0]))).toBe("true 2");
   });
 });
+
+describe("hooks through the React namespace", () => {
+  it("accepts React.useState, React.useEffect, React.useRef and React.useReducer", () => {
+    const code = `import React from "react";
+function App() {
+  const [n, setN] = React.useState(5);
+  const box = React.useRef(1);
+  const [m] = React.useReducer((s) => s, 2);
+  React.useEffect(() => {
+    console.log("effect", n + box.current + m);
+  }, [n]);
+  return <p>{n}</p>;
+}
+render(<App />);`;
+    const trace = react(code);
+    expect(page(trace)).toBe("5");
+    expect(logs(trace)).toEqual(["effect 8"]);
+  });
+});
