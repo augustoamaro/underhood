@@ -31,6 +31,10 @@ export type TraceRow = {
    * through shows the last one made by then. */
   cells: Record<string, TraceCell[]>;
   output: TraceCell[];
+  /** Every column that holds a value when the row ends, and that value: a
+   * row the line did not write still reads as the whole state. In a shared
+   * column (recursion), the innermost call's. */
+  live: Record<string, string>;
 };
 export type TraceTable = { columns: TraceColumn[]; rows: TraceRow[] };
 
@@ -111,6 +115,7 @@ export function traceTable(steps: TraceStep[]): TraceTable {
         check: [],
         cells: {},
         output: [],
+        live: {},
       };
       rows.push(opened);
       row = opened;
@@ -215,6 +220,21 @@ export function traceTable(steps: TraceStep[]): TraceTable {
       });
     if (event.type === "return" && !silent)
       into().check.push({ text: `← ${formatValue(event.value)}`, step });
+    // The state as this row's latest step leaves it. Contexts run outer to
+    // inner, so an inner call's variable overwrites an outer one's.
+    if (row?.last === step) {
+      const live: Record<string, string> = {};
+      for (const context of state.contexts)
+        for (const variable of context.variables) {
+          const column = owner.get(variable.id);
+          if (column) live[column.key] = formatValue(variable.value);
+        }
+      for (const object of state.heap) {
+        const text = shown.get(object.id)?.text;
+        if (text !== undefined) live[object.id] = text;
+      }
+      row.live = live;
+    }
     before = state;
   });
   return { columns: [...[...groups.values()].flat(), ...boxes], rows };

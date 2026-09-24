@@ -130,4 +130,17 @@ describe("Trace table card", () => {
     expect(bodyRows()).toHaveLength(200);
     expect(host.textContent).toContain("1003 earlier rows");
   });
+
+  it("carries what a line did not write, faintly, so each row is the whole state", async () => {
+    await render(loop.rows.at(-1)!.last);
+    // The first condition row (line 2) writes nothing: i and s carry 0.
+    const check = bodyRows()[1];
+    expect(texts(check)).toEqual(["2", "i < 3 → true", "0", "0", ""]);
+    const [i, s] = [check.children[2], check.children[3]];
+    expect(i.hasAttribute("data-carried")).toBe(true);
+    expect(s.hasAttribute("data-carried")).toBe(true);
+    // What a line wrote is not carried.
+    const written = bodyRows()[0].children[2];
+    expect(written.hasAttribute("data-carried")).toBe(false);
+  });
 });

@@ -29,9 +29,12 @@
   color: var(--text-3);
 }
 .trace-table {
+  /* Fills the card; the Output column takes what the others leave. */
+  min-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
   font: var(--size-caption) var(--mono);
+  font-variant-numeric: tabular-nums;
   color: var(--text-2);
   white-space: nowrap;
 }
@@ -62,14 +65,42 @@
   border-bottom: 0;
   font-size: var(--size-caption);
 }
+/* A scope's name spans its columns, with a rule to show how far. */
+.trace-table .table-groups th.table-group {
+  padding: 6px 10px 3px;
+  border-bottom: 1px solid var(--line);
+  border-left: 1px solid var(--line-soft);
+}
+.trace-table .table-groups th.table-group + th.table-group {
+  box-shadow: inset 6px 0 var(--card);
+}
+/* Each value sits in a column of its own, numbers lined up on the right. */
+.trace-table .table-col,
+.trace-table .table-value {
+  text-align: right;
+  border-left: 1px solid var(--line-soft);
+}
+.trace-table thead tr:last-child th:last-child,
+.trace-table .table-output {
+  width: 100%;
+  border-left: 1px solid var(--line-soft);
+}
 .trace-table .table-box {
   color: var(--text-2);
 }
+/* The line numbers are a gutter, as in the code card, not a column of values. */
 .trace-table th:first-child {
   position: sticky;
   left: 0;
   z-index: 1;
+  width: 1%;
+  padding-left: 12px;
+  text-align: right;
   background: var(--card);
+  border-right: 1px solid var(--line);
+}
+.trace-table .table-groups th:first-child {
+  border-right: 0;
 }
 .trace-table thead th:first-child {
   z-index: 3;
@@ -78,7 +109,8 @@
   padding: 0;
   border: 0;
   background: none;
-  font: var(--size-caption) var(--sans);
+  font: var(--size-caption) var(--mono);
+  font-variant-numeric: tabular-nums;
   color: var(--text-3);
   cursor: pointer;
 }
@@ -99,12 +131,12 @@
 .trace-table tbody tr[aria-current="step"] th button {
   color: var(--text);
 }
-/* Spent values are the screen's version of crossing them out. */
+/* What the line wrote is written in ink; what it carried is pencil. */
 .trace-table .table-value {
-  color: var(--text-3);
-}
-.trace-table .table-value[data-current] {
   color: var(--text);
+}
+.trace-table .table-value[data-carried] {
+  color: color-mix(in srgb, var(--text-3) 60%, transparent);
 }
 .trace-table .table-check {
   color: var(--text-2);

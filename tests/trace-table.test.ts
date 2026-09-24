@@ -285,3 +285,26 @@ describe("trace table columns", () => {
     ]);
   });
 });
+
+describe("what each row holds when it ends", () => {
+  it("carries every variable a line did not write", () => {
+    const [, check] = table(WHILE).rows;
+    expect(check.line).toBe(2);
+    expect(check.live).toEqual({ "global:i": "0", "global:s": "0" });
+  });
+  it("drops a function's variables once it has returned", () => {
+    const last = table(ADD).rows.at(-1)!;
+    expect(last.live).toEqual({ "global:r": "3", "global:q": "7" });
+  });
+  it("reads a shared column from the innermost call still running", () => {
+    // Back in fat(3) after fat(2) returned: n is 3 again, not 2 or 1.
+    const back = table(FACTORIAL).rows.filter(
+      (r) => r.line === 3 && r.check.some((c) => c.text === "← 6"),
+    )[0];
+    expect(back.live["fat:n"]).toBe("3");
+  });
+  it("carries a box while it is in the heap", () => {
+    const last = table(REFERENCE).rows.at(-1)!;
+    expect(last.live["#1"]).toBe("[1, 2, 3]");
+  });
+});

@@ -8,8 +8,9 @@ const WINDOW = 200;
 
 /**
  * The run as a dry run table: one row per line executed, one column per
- * variable and per box, filled in as far as the step being shown. Each
- * column's latest value stands out; the ones above it are spent.
+ * variable and per box, filled in as far as the step being shown. What a
+ * line wrote stands out; what it only carried over is faint, so every row
+ * still reads as the whole state.
  */
 export function TraceTablePanel({
   table,
@@ -82,7 +83,7 @@ export function TraceTablePanel({
               <tr className="table-groups">
                 <th colSpan={2} />
                 {groups.map((group, i) => (
-                  <th key={i} colSpan={group.span}>
+                  <th key={i} colSpan={group.span} className="table-group">
                     {group.label}
                   </th>
                 ))}
@@ -95,7 +96,11 @@ export function TraceTablePanel({
                   <th
                     scope="col"
                     key={column.key}
-                    className={column.kind === "box" ? "table-box" : undefined}
+                    className={
+                      column.kind === "box"
+                        ? "table-col table-box"
+                        : "table-col"
+                    }
                   >
                     {column.label}
                   </th>
@@ -129,7 +134,10 @@ export function TraceTablePanel({
                   </td>
                   {columns.map((column) => {
                     // The last write this line had made by the step shown.
-                    const cell = seen(row.cells[column.key] ?? []).at(-1);
+                    const written = row.cells[column.key];
+                    const cell = seen(written ?? []).at(-1);
+                    // A line that did not write the column carries its value.
+                    const carried = written ? undefined : row.live[column.key];
                     return (
                       <td
                         key={column.key}
@@ -139,8 +147,9 @@ export function TraceTablePanel({
                             ? true
                             : undefined
                         }
+                        data-carried={carried !== undefined ? true : undefined}
                       >
-                        {cell?.text ?? ""}
+                        {cell?.text ?? carried ?? ""}
                       </td>
                     );
                   })}
