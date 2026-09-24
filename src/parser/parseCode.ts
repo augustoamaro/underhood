@@ -359,7 +359,14 @@ export function parseCode(code: string, mode: "js" | "react" = "js"): t.File {
     "setInterval",
     "clearInterval",
     ...(mode === "react"
-      ? ["render", "createRoot", "useState", "useEffect"]
+      ? [
+          "render",
+          "createRoot",
+          "useState",
+          "useEffect",
+          "useRef",
+          "useReducer",
+        ]
       : []),
   ]);
   const callable = new Set([

@@ -18,6 +18,7 @@ import {
   stringMethods,
 } from "./primitives";
 import {
+  type HookKind,
   type InputKind,
   type ConsoleLevel,
   consoleText,
@@ -87,7 +88,7 @@ type Instance = {
   record: ElementRecord;
   fn: FunctionValue;
   hooks: {
-    kind: "state" | "effect";
+    kind: HookKind;
     value: Value;
     pending: Value[];
     /** An effect: what to run, what it depends on, what it left to clean. */
@@ -1042,7 +1043,7 @@ export class Interpreter {
     instance.node.hooks = instance.hooks.map((h) => ({
       kind: h.kind,
       value:
-        h.kind === "state"
+        h.kind !== "effect"
           ? h.value
           : h.deps
             ? `[${h.deps.map((d) => formatValue(d)).join(", ")}]`
@@ -1230,6 +1231,44 @@ export class Interpreter {
       });
   }
   /** useEffect: noted during the render, run only after the commit. */
+  /**
+   * useRef: a box of its own, { current }, made on the first render and the
+   * same box on every render after. Writing to current asks for no render.
+   */
+  private *useRef(call: t.CallExpression): Run<Evaluated> {
+    const line = this.line(call);
+    const instance = this.rendering;
+    if (!instance)
+      throw new InterpreterError(
+        "useRef only works inside a component, while it renders.",
+        line,
+      );
+    const index = instance.cursor++;
+    const first = index >= instance.hooks.length;
+    const given = call.arguments[0]
+      ? (yield* this.evaluate(call.arguments[0])).value
+      : undefined;
+    if (first) {
+      const box = this.allocate("object", [["current", given]], call);
+      instance.hooks.push({ kind: "ref", value: box.value, pending: [] });
+    }
+    const slot = instance.hooks[index];
+    this.emit(
+      {
+        type: "hook-state",
+        line,
+        index,
+        value: slot.value,
+        first,
+        hook: "ref",
+      },
+      call,
+    );
+    return {
+      value: slot.value,
+      source: { kind: "heap", id: (slot.value as Reference).id },
+    };
+  }
   private *useEffect(call: t.CallExpression): Run<Evaluated> {
     const line = this.line(call);
     const instance = this.rendering;
@@ -4087,6 +4126,11 @@ export class Interpreter {
         !this.hasBinding("useEffect")
       )
         return yield* this.useEffect(node);
+      if (
+        t.isIdentifier(callee, { name: "useRef" }) &&
+        !this.hasBinding("useRef")
+      )
+        return yield* this.useRef(node);
     }
     if (t.isAwaitExpression(node)) {
       const awaited = yield* this.evaluate(node.argument);

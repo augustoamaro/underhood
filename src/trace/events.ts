@@ -18,13 +18,15 @@ export type ClassValue = {
 export type ElementValue = { kind: "element"; id: string; tag: string };
 /** The two modes never mix: React mode has JSX, hooks and a page. */
 export type Mode = "js" | "react";
+/** useState, useEffect, useRef and useReducer, as React keeps them. */
+export type HookKind = "state" | "effect" | "ref" | "reducer";
 /** A mounted component, as the Components card shows it. */
 export type TreeNode = {
   id: string;
   name: string;
   props: { name: string; value: Value }[];
   /** Its hooks, in the order it calls them: that order is their identity. */
-  hooks: { kind: "state" | "effect"; value: Value }[];
+  hooks: { kind: HookKind; value: Value }[];
   children: TreeNode[];
 };
 /** Something the learner did on the page; recorded, so a replay repeats it. */
@@ -274,7 +276,14 @@ type EventPayload =
       name: string;
       reason: "mount" | "state" | "parent";
     }
-  | { type: "hook-state"; index: number; value: Value; first: boolean }
+  | {
+      type: "hook-state";
+      index: number;
+      value: Value;
+      first: boolean;
+      /** useState when absent. */
+      hook?: HookKind;
+    }
   | {
       type: "state-queue";
       name: string;

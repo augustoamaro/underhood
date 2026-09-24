@@ -4,6 +4,13 @@ import { Arrowed } from "../components/Arrowed";
 import { formatValue, type TreeNode } from "../trace/events";
 
 /** The mounted components: who rendered whom, and what each one received. */
+const hookNames = {
+  state: "useState",
+  effect: "useEffect",
+  ref: "useRef",
+  reducer: "useReducer",
+} as const;
+
 export function ComponentsPanel({ tree }: { tree: TreeNode[] }) {
   const count = (nodes: TreeNode[]): number =>
     nodes.reduce((n, node) => n + 1 + count(node.children), 0);
@@ -28,7 +35,7 @@ export function ComponentsPanel({ tree }: { tree: TreeNode[] }) {
             <ol className="component-hooks">
               {node.hooks.map((hook, i) => (
                 <li key={i}>
-                  {hook.kind === "state" ? "useState" : "useEffect"} #{i + 1}
+                  {hookNames[hook.kind]} #{i + 1}
                   <b>
                     <Arrowed>
                       {hook.kind === "effect"

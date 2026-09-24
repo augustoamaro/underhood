@@ -49,3 +49,38 @@ render(<App />);`;
     expect(logs(trace)).toEqual(["start", "start"]);
   });
 });
+
+describe("useRef: a box that lasts across renders", () => {
+  const counter = `function App() {
+  const clicks = useRef(0);
+  const [n, setN] = useState(0);
+  return (
+    <div>
+      <button onClick={() => { clicks.current++; }}>ref</button>
+      <button onClick={() => setN(n + 1)}>render</button>
+      <p>{clicks.current}</p>
+    </div>
+  );
+}
+render(<App />);`;
+  it("keeps what is stored in current, without rendering again", () => {
+    // Two clicks on "ref": current is 2, but nothing asked for a render.
+    expect(page(clicking(counter, [0, 0]))).toBe("refrender0");
+    // A render, for any reason, then shows what current holds.
+    expect(page(clicking(counter, [0, 0, 1]))).toBe("refrender2");
+  });
+  it("is one box in the heap, the same on every render", () => {
+    const trace = clicking(counter, [0, 1, 1]);
+    const tree = trace.steps.at(-1)!.state.react!.tree;
+    const ref = tree[0].hooks[0];
+    expect(ref.kind).toBe("ref");
+    const refs = trace.steps
+      .filter((s) => s.state.react?.tree[0]?.hooks[0])
+      .map((s) => JSON.stringify(s.state.react!.tree[0].hooks[0].value));
+    expect(new Set(refs).size).toBe(1);
+    const box = trace.steps
+      .at(-1)!
+      .state.heap.find((h) => h.entries.some((e) => e.key === "current"))!;
+    expect(box.entries).toEqual([{ key: "current", value: 1 }]);
+  });
+});

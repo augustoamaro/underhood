@@ -419,6 +419,18 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         ],
       };
     case "hook-state":
+      if (event.hook === "ref")
+        return {
+          title: event.first
+            ? `useRef #${event.index + 1}: first render, so React makes a box, ${f(event.value)}.`
+            : `useRef #${event.index + 1}: the same box as before, ${f(event.value)}.`,
+          detail: event.first
+            ? "The box { current } lives outside the function, like state. Changing box.current asks for no render: the page shows it only when something else renders."
+            : "React hands back the very same box on every render. current holds whatever was last put in it.",
+          label: "Read ref",
+          tone: "blue",
+          route: ["React", "Component"],
+        };
       return {
         title: event.first
           ? `useState #${event.index + 1}: first render, so it starts at ${f(event.value)}.`
