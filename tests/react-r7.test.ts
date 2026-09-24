@@ -84,3 +84,53 @@ render(<App />);`;
     expect(box.entries).toEqual([{ key: "current", value: 1 }]);
   });
 });
+
+describe("ref={…} on an element: current is the node on the page", () => {
+  const focus = `function App() {
+  const input = useRef(null);
+  return (
+    <div>
+      <input ref={input} />
+      <button onClick={() => input.current.focus()}>focus</button>
+    </div>
+  );
+}
+render(<App />);`;
+  it("points current at the page's node after the commit, not before", () => {
+    const trace = react(focus);
+    expect(trace.error).toBeUndefined();
+    const last = trace.steps.at(-1)!.state;
+    const box = last.heap.find((h) => h.className === "HTMLInputElement")!;
+    expect(box.entries).toContainEqual({ key: "tagName", value: "INPUT" });
+    const ref = last.heap.find((h) =>
+      h.entries.some((e) => e.key === "current"),
+    )!;
+    expect(ref.entries[0].value).toEqual({ kind: "ref", id: box.id });
+  });
+  it("focuses that node when the program calls focus()", () => {
+    const trace = clicking(focus, [0]);
+    expect(trace.error).toBeUndefined();
+    const last = trace.steps.at(-1)!.state;
+    const input = all(last.react!.dom, "input")[0];
+    expect(last.react!.focused).toBe(input.id);
+    expect(trace.steps.some((s) => s.event.type === "dom-focus")).toBe(true);
+  });
+  it("sets current back to null when the node leaves the page", () => {
+    const toggle = `function App() {
+  const box = useRef(null);
+  const [on, setOn] = useState(true);
+  return (
+    <div>
+      {on && <p ref={box}>hi</p>}
+      <button onClick={() => setOn(false)}>hide</button>
+    </div>
+  );
+}
+render(<App />);`;
+    const last = clicking(toggle, [0]).steps.at(-1)!.state;
+    const ref = last.heap.find((h) =>
+      h.entries.some((e) => e.key === "current"),
+    )!;
+    expect(ref.entries[0].value).toBeNull();
+  });
+});

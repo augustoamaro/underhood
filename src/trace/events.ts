@@ -307,6 +307,7 @@ type EventPayload =
   | { type: "dom-text"; nodeId: string; text: string; previous: string }
   | { type: "dom-attribute"; nodeId: string; name: string; value: string }
   | { type: "dom-remove"; nodeId: string; tag: string }
+  | { type: "dom-focus"; nodeId: string; tag: string; blur?: boolean }
   | {
       /** JSX became an element: a description, not yet a thing on the page. */
       type: "element";
@@ -398,7 +399,12 @@ export type RuntimeState = {
   inputs: InputEntry[];
   heap: HeapObject[];
   /** React mode only: the mounted components and the simulated page. */
-  react?: { tree: TreeNode[]; dom: DomNode[] };
+  react?: {
+    tree: TreeNode[];
+    dom: DomNode[];
+    /** The node the program gave the focus to, with focus(). */
+    focused?: string;
+  };
   /** Virtual time, and the work the event loop still has to do. */
   clock: { now: number; microtasks: Waiting[]; timers: Waiting[] };
 };

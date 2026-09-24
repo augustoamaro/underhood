@@ -206,6 +206,7 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
     case "dom-text":
     case "dom-attribute":
     case "dom-move":
+    case "dom-focus":
     case "dom-remove":
       return [
         {
@@ -213,7 +214,8 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
           to: "browser-page",
           toArea: "browser",
           toLabel: "Page",
-          label: "commit",
+          // Focus is a call on the node itself, not something React commits.
+          label: event.type === "dom-focus" ? "focus" : "commit",
           value:
             event.type === "dom-text"
               ? event.text

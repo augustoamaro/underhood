@@ -338,3 +338,9 @@
   outline: 2px solid color-mix(in srgb, var(--violet) 70%, var(--card));
   outline-offset: 2px;
 }
+
+/* A node a program focused through a ref: drawn focused, as a browser draws it. */
+.browser-page [data-focused] {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}

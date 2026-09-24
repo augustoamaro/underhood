@@ -147,8 +147,9 @@ type ClassInfo = {
   constructorFn?: FunctionValue;
   methods: Map<string, FunctionValue>;
   fields: t.ClassProperty[];
-  /** JavaScript's own: an error carries a message, a promise settles. */
-  builtin?: "error" | "promise";
+  /** JavaScript's own: an error carries a message, a promise settles, a
+      node of the page can take the focus. */
+  builtin?: "error" | "promise" | "dom";
 };
 
 /** A key JavaScript treats as a whole number: an array index. */
@@ -198,6 +199,21 @@ export const MAX_EVENTS = 5_000;
 const MAX_OPERATIONS = 50_000;
 const MAX_OBJECTS = 200;
 const MAX_ENTRIES = 100;
+/** The class a node of the page belongs to, as a browser names it. */
+const DOM_CLASSES: Record<string, string> = {
+  div: "HTMLDivElement",
+  span: "HTMLSpanElement",
+  p: "HTMLParagraphElement",
+  h1: "HTMLHeadingElement",
+  h2: "HTMLHeadingElement",
+  h3: "HTMLHeadingElement",
+  ul: "HTMLUListElement",
+  ol: "HTMLOListElement",
+  li: "HTMLLIElement",
+  button: "HTMLButtonElement",
+  input: "HTMLInputElement",
+  label: "HTMLLabelElement",
+};
 /** What console can do: log and debug print plainly, the rest with a level. */
 const consoleLevels: Record<string, ConsoleLevel | undefined> = {
   log: undefined,
@@ -264,7 +280,7 @@ export class Interpreter {
       /** The class a method belongs to, which is where `super` starts. */
       homeClassId?: string;
       /** `resolve`, `reject`: the interpreter's own, with no body to step. */
-      native?: (args: Operand[], node: t.Node) => Evaluated;
+      native?: (args: Operand[], node: t.Node, receiver?: Value) => Evaluated;
     }
   >();
   // What a class value stands for: its constructor, its methods, its fields,
@@ -471,6 +487,7 @@ export class Interpreter {
           ? (this.reactCopy ??= {
               tree: structuredClone(this.reactTree),
               dom: structuredClone(this.reactDom),
+              ...(this.reactFocus ? { focused: this.reactFocus } : {}),
             })
           : undefined,
       clock: (this.clockCopy ??= {
@@ -930,7 +947,7 @@ export class Interpreter {
             `<${record.type}> on the page; the tags here are ${[...TAGS].join(", ")}`,
           );
         for (const [name] of record.props)
-          if (!ATTRIBUTES.has(name) && !LISTENERS.has(name))
+          if (!ATTRIBUTES.has(name) && !LISTENERS.has(name) && name !== "ref")
             return unsupported(record.node, `the ${name} attribute`);
         const from =
           before?.kind === "host" && before.record.tag === record.tag
@@ -1215,6 +1232,7 @@ export class Interpreter {
         if (child.kind === "component") yield* this.drop(child);
     const forget = (n: DomNode): void => {
       this.listeners.delete(n.id);
+      this.detachRef(n, item);
       n.children.forEach(forget);
     };
     forget(dom);
@@ -1493,6 +1511,7 @@ export class Interpreter {
         item.dom = node;
         container.splice(index, 0, node);
         this.listen(node, item.record);
+        this.attachRef(item.record, node);
         // Its own text arrives with it; the elements inside come one by one.
         const texts = item.children.filter((c) => c.kind === "text");
         this.patch(texts, node.children, 0);
@@ -1588,7 +1607,7 @@ export class Interpreter {
   private makeNative(
     name: string,
     params: string[],
-    call: (args: Operand[], node: t.Node) => Evaluated,
+    call: (args: Operand[], node: t.Node, receiver?: Value) => Evaluated,
   ): FunctionValue {
     const id = `fn-${this.serial++}`;
     this.functionTable.set(id, { native: call });
@@ -1596,7 +1615,9 @@ export class Interpreter {
   }
   private isNative(id: string) {
     return (this.functionTable.get(id) as { native?: unknown } | undefined)
-      ?.native as ((args: Operand[], node: t.Node) => Evaluated) | undefined;
+      ?.native as
+      | ((args: Operand[], node: t.Node, receiver?: Value) => Evaluated)
+      | undefined;
   }
   private queueMicrotask(label: string, node: t.Node, run: () => void) {
     this.microtasks.push({ id: `micro-${this.serial++}`, label, run });
@@ -3222,6 +3243,138 @@ export class Interpreter {
    * is shown as the computation it was, so the pieces it was given are seen
    * travelling into it.
    */
+  // ---- refs to the page's nodes ----------------------------------------
+  /** The node of the page that has the focus, when a program gave it one. */
+  private reactFocus?: string;
+  /** Each node a ref reached, as a box in the heap, both ways round. */
+  private domBoxes = new Map<string, Reference>();
+  private domOfBox = new Map<string, string>();
+  /** The ref box that points at a node, so it can let go when the node goes. */
+  private refHolders = new Map<string, string>();
+  /**
+   * The class of a node: HTMLInputElement, HTMLButtonElement… all of them
+   * HTMLElement, which is where focus() and blur() live.
+   */
+  private domClass(tag: string): ClassInfo {
+    const base = "class-HTMLElement";
+    if (!this.classTable.has(base)) {
+      const methods = new Map<string, FunctionValue>();
+      for (const name of ["focus", "blur"])
+        methods.set(
+          name,
+          this.makeNative(name, [], (_args, node, receiver) => {
+            const dom = isReference(receiver)
+              ? this.domOfBox.get(receiver.id)
+              : undefined;
+            const tag = dom ? this.findDom(dom)?.tag : undefined;
+            if (dom && tag) {
+              // focus() takes it; blur() lets go only of its own focus.
+              const before = this.reactFocus;
+              this.reactFocus =
+                name === "focus" ? dom : before === dom ? undefined : before;
+              if (this.reactFocus !== before) this.reactCopy = undefined;
+              this.emit(
+                {
+                  type: "dom-focus",
+                  line: this.line(node),
+                  nodeId: dom,
+                  tag,
+                  ...(name === "blur" ? { blur: true } : {}),
+                },
+                node,
+              );
+            }
+            return {
+              value: undefined,
+              source: { kind: "code", line: this.line(node) },
+            };
+          }),
+        );
+      this.classTable.set(base, {
+        id: base,
+        name: "HTMLElement",
+        environment: this.environment,
+        methods,
+        fields: [],
+        builtin: "dom",
+      });
+    }
+    const name = DOM_CLASSES[tag] ?? "HTMLElement";
+    const id = `class-${name}`;
+    if (!this.classTable.has(id))
+      this.classTable.set(id, {
+        id,
+        name,
+        parentId: base,
+        environment: this.environment,
+        methods: new Map(),
+        fields: [],
+        builtin: "dom",
+      });
+    return this.classTable.get(id)!;
+  }
+  private findDom(id: string, nodes = this.reactDom): DomNode | undefined {
+    for (const n of nodes) {
+      if (n.id === id) return n;
+      const inner = this.findDom(id, n.children);
+      if (inner) return inner;
+    }
+  }
+  /** ref={box}: after the commit, box.current is the node on the page. */
+  private attachRef(record: ElementRecord, dom: DomNode) {
+    const ref = record.props.find(([name]) => name === "ref")?.[1];
+    if (ref === undefined || ref === null) return;
+    if (isFunctionValue(ref))
+      unsupported(
+        record.node,
+        "a function as ref; pass a box made by useRef()",
+      );
+    const holder = isReference(ref) ? this.heap.get(ref.id) : undefined;
+    if (!holder || !holder.entries.has("current"))
+      unsupported(record.node, "ref needs a box made by useRef()");
+    let box = this.domBoxes.get(dom.id);
+    if (!box) {
+      box = this.allocate(
+        "object",
+        [["tagName", dom.tag.toUpperCase()]],
+        record.node,
+        this.domClass(dom.tag),
+      ).value as Reference;
+      this.domBoxes.set(dom.id, box);
+      this.domOfBox.set(box.id, dom.id);
+    }
+    this.refHolders.set(dom.id, holder!.id);
+    if (!sameValue(holder!.entries.get("current"), box))
+      this.setProperty(
+        holder!,
+        "current",
+        { value: box, source: { kind: "heap", id: box.id } },
+        record.node,
+      );
+  }
+  /** A node leaving the page: the ref that held it goes back to null. */
+  private detachRef(dom: DomNode, item: Rendered) {
+    const holderId = this.refHolders.get(dom.id);
+    const box = this.domBoxes.get(dom.id);
+    const holder = holderId ? this.heap.get(holderId) : undefined;
+    if (holder && box && sameValue(holder.entries.get("current"), box))
+      this.setProperty(
+        holder,
+        "current",
+        {
+          value: null,
+          source: { kind: "code", line: this.steps.at(-1)?.event.line ?? 1 },
+        },
+        item.kind === "host" ? item.record.node : ({} as t.Node),
+      );
+    this.refHolders.delete(dom.id);
+    if (box) this.domOfBox.delete(box.id);
+    this.domBoxes.delete(dom.id);
+    if (this.reactFocus === dom.id) {
+      this.reactFocus = undefined;
+      this.reactCopy = undefined;
+    }
+  }
   /** `console.log`, `console.error`…: which one, or undefined. */
   private consoleMethod(node: t.MemberExpression): string | undefined {
     return t.isIdentifier(node.object, { name: "console" }) &&
@@ -4774,6 +4927,7 @@ export class Interpreter {
       return native(
         args.map((a, i) => ({ ...a, label: `arg ${i + 1}` })),
         call,
+        receiver,
       );
     }
     // Past the native branch, a function value always has a body and a scope.

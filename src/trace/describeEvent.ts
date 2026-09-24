@@ -529,6 +529,24 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         tone: "green",
         route: ["Components", "Browser"],
       };
+    case "dom-focus":
+      return event.blur
+        ? {
+            title: `The <${event.tag}> lets go of the focus.`,
+            detail:
+              "blur() is a method of the node itself, reached through the ref. React has no say in it: the page changes at once.",
+            label: "Blur",
+            tone: "green",
+            route: ["Ref", "Browser"],
+          }
+        : {
+            title: `Focus the <${event.tag}>: the cursor goes there.`,
+            detail:
+              "ref.current is the node on the page, not a copy. focus() is its own method, so the page changes at once, with no render.",
+            label: "Focus",
+            tone: "green",
+            route: ["Ref", "Browser"],
+          };
     case "dom-remove":
       return {
         title: `Commit: remove <${event.tag}> from the browser.`,

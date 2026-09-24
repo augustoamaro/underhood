@@ -512,6 +512,7 @@ export default function App() {
                 mode === "react" ? (
                   <BrowserPanel
                     dom={state.react?.dom ?? []}
+                    focused={state.react?.focused}
                     waiting={waitingForClick && journey.settled}
                     interactionLimitReached={interactionLimitReached}
                     onInteract={interact}

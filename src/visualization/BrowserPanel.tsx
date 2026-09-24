@@ -12,7 +12,7 @@ const TAGS = new Set(
   ),
 );
 type Act = ((action: Interaction) => void) | undefined;
-function draw(node: DomNode, act: Act): ReactNode {
+function draw(node: DomNode, act: Act, focused?: string): ReactNode {
   if (node.tag === "#text") return node.text;
   if (!TAGS.has(node.tag)) return null;
   const attribute = (name: string) =>
@@ -23,6 +23,9 @@ function draw(node: DomNode, act: Act): ReactNode {
     id: undefined,
     "data-anchor": `dom-${node.id}`,
     "data-dom-node": node.id,
+    // Drawn as focused, never focused for real: that would take the
+    // keyboard away from the stepping controls.
+    "data-focused": focused === node.id ? true : undefined,
     // A click only records that it happened; the program's handler runs in
     // the interpreter, never here.
     onClick:
@@ -65,22 +68,25 @@ function draw(node: DomNode, act: Act): ReactNode {
     return createElement(
       "button",
       { ...props, type: "button", disabled: attribute("disabled") === "true" },
-      node.children.map((child) => draw(child, act)),
+      node.children.map((child) => draw(child, act, focused)),
     );
   return createElement(
     node.tag,
     props,
-    node.children.map((child) => draw(child, act)),
+    node.children.map((child) => draw(child, act, focused)),
   );
 }
 /** The page React is building: the simulated DOM, drawn for real. */
 export function BrowserPanel({
   dom,
+  focused,
   waiting,
   interactionLimitReached = false,
   onInteract,
 }: {
   dom: DomNode[];
+  /** The node a program focused through a ref. */
+  focused?: string;
   /** The program is done for now: a click on the page is the next step. */
   waiting: boolean;
   interactionLimitReached?: boolean;
@@ -112,7 +118,7 @@ export function BrowserPanel({
             A blank page. Nothing is here until React commits.
           </p>
         ) : (
-          dom.map((node) => draw(node, act))
+          dom.map((node) => draw(node, act, focused))
         )}
       </div>
     </section>
