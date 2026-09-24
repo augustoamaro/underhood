@@ -248,3 +248,79 @@ describe("a form on the simulated page", () => {
     host.remove();
   });
 });
+
+describe("select and textarea on the simulated page", () => {
+  it("draws the options, and records a choice and typing as changes", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const actions: Interaction[] = [];
+    const option = (id: string, value: string): DomNode => ({
+      id,
+      tag: "option",
+      attributes: [{ name: "value", value }],
+      listeners: [],
+      children: [
+        {
+          id: `${id}t`,
+          tag: "#text",
+          text: value,
+          attributes: [],
+          listeners: [],
+          children: [],
+        },
+      ],
+    });
+    await act(async () =>
+      root.render(
+        createElement(BrowserPanel, {
+          dom: [
+            {
+              id: "s",
+              tag: "select",
+              attributes: [{ name: "value", value: "red" }],
+              listeners: ["change"],
+              children: [option("o1", "red"), option("o2", "blue")],
+            },
+            {
+              id: "t",
+              tag: "textarea",
+              attributes: [{ name: "value", value: "" }],
+              listeners: ["change"],
+              children: [],
+            },
+          ],
+          waiting: true,
+          onInteract: (a) => actions.push(a),
+        }),
+      ),
+    );
+    const select = host.querySelector("select")!;
+    expect(select.value).toBe("red");
+    expect(select.options).toHaveLength(2);
+    const setValue = (el: HTMLElement, value: string, proto: object) => {
+      Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value);
+      el.dispatchEvent(
+        new Event(el.tagName === "SELECT" ? "change" : "input", {
+          bubbles: true,
+        }),
+      );
+    };
+    await act(async () =>
+      setValue(select, "blue", HTMLSelectElement.prototype),
+    );
+    await act(async () =>
+      setValue(
+        host.querySelector("textarea")!,
+        "hi",
+        HTMLTextAreaElement.prototype,
+      ),
+    );
+    expect(actions).toEqual([
+      { kind: "input", target: "s", value: "blue" },
+      { kind: "input", target: "t", value: "hi" },
+    ]);
+    await act(async () => root.unmount());
+    host.remove();
+  });
+});

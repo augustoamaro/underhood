@@ -7,9 +7,10 @@ import type { DomNode, Interaction } from "../trace/events";
 // these tags and attributes, never markup the program wrote, and no handler
 // of the program is ever attached to anything.
 const TAGS = new Set(
-  "div span p h1 h2 h3 ul ol li button input label strong em section form".split(
-    " ",
-  ),
+  (
+    "div span p h1 h2 h3 ul ol li button input label strong em section form " +
+    "select option textarea"
+  ).split(" "),
 );
 type Act = ((action: Interaction) => void) | undefined;
 // What a program's style may change on the simulated page: how things look,
@@ -118,6 +119,37 @@ function draw(
         : undefined,
     });
   }
+  // A select and a textarea are controlled like an input: they show the
+  // state, and a choice or typing only records what was done.
+  if (node.tag === "select" || node.tag === "textarea") {
+    const listening = act && node.listeners.includes("change");
+    return createElement(
+      node.tag,
+      {
+        ...props,
+        onClick: undefined,
+        value: attribute("value") ?? "",
+        disabled: attribute("disabled") === "true",
+        placeholder:
+          node.tag === "textarea" ? attribute("placeholder") : undefined,
+        readOnly: node.tag === "textarea" ? !listening : undefined,
+        "data-clickable": listening ? true : undefined,
+        onChange: (e: { target: { value: string } }) => {
+          if (listening)
+            act({ kind: "input", target: node.id, value: e.target.value });
+        },
+      },
+      node.tag === "select"
+        ? node.children.map((child) => draw(child, act, focused, inside))
+        : undefined,
+    );
+  }
+  if (node.tag === "option")
+    return createElement(
+      "option",
+      { key: node.id, value: attribute("value") },
+      node.children.map((child) => draw(child, act, focused, inside)),
+    );
   if (node.tag === "button")
     return createElement(
       "button",

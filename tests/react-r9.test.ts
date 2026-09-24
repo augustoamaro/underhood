@@ -104,3 +104,51 @@ render(<App />);`;
     );
   });
 });
+
+describe("<select> and <textarea>, controlled like an input", () => {
+  it("changes the chosen option through onChange", () => {
+    const code = `function App() {
+  const [color, setColor] = useState("red");
+  return (
+    <div>
+      <select value={color} onChange={(e) => setColor(e.target.value)}>
+        <option value="red">Red</option>
+        <option value="blue">Blue</option>
+      </select>
+      <p>{color}</p>
+    </div>
+  );
+}
+render(<App />);`;
+    const trace = acting(code, [
+      (dom) => ({
+        kind: "input",
+        target: all(dom, "select")[0].id,
+        value: "blue",
+      }),
+    ]);
+    expect(page(trace)).toBe("RedBlueblue");
+    const select = all(trace.steps.at(-1)!.state.react!.dom, "select")[0];
+    expect(select.attributes).toContainEqual({ name: "value", value: "blue" });
+  });
+  it("types into a textarea", () => {
+    const code = `function App() {
+  const [note, setNote] = useState("");
+  return (
+    <div>
+      <textarea value={note} onChange={(e) => setNote(e.target.value)} />
+      <p>{note.length}</p>
+    </div>
+  );
+}
+render(<App />);`;
+    const trace = acting(code, [
+      (dom) => ({
+        kind: "input",
+        target: all(dom, "textarea")[0].id,
+        value: "hello",
+      }),
+    ]);
+    expect(page(trace)).toBe("5");
+  });
+});

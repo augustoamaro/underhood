@@ -103,9 +103,10 @@ type Instance = {
 };
 /** What may appear on the simulated page; everything else is refused by name. */
 const TAGS = new Set(
-  "div span p h1 h2 h3 ul ol li button input label strong em section form".split(
-    " ",
-  ),
+  (
+    "div span p h1 h2 h3 ul ol li button input label strong em section form " +
+    "select option textarea"
+  ).split(" "),
 );
 const ATTRIBUTES = new Set(
   "className id type value placeholder checked disabled style".split(" "),
@@ -225,6 +226,10 @@ const DOM_CLASSES: Record<string, string> = {
   button: "HTMLButtonElement",
   input: "HTMLInputElement",
   label: "HTMLLabelElement",
+  form: "HTMLFormElement",
+  select: "HTMLSelectElement",
+  option: "HTMLOptionElement",
+  textarea: "HTMLTextAreaElement",
 };
 /** What console can do: log and debug print plainly, the rest with a level. */
 const consoleLevels: Record<string, ConsoleLevel | undefined> = {
