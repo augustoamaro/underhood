@@ -144,8 +144,13 @@ export function parseCode(code: string, mode: "js" | "react" = "js"): t.File {
       errorRecovery: false,
     });
   } catch (error) {
-    const e = error as Error & { loc?: { line: number } };
-    throw new InterpreterError(e.message, e.loc?.line);
+    const e = error as Error & { loc?: { line: number; column: number } };
+    // The banner already names the line; Babel's "(2:4)" counts columns
+    // from zero, which reads as a typo to a person.
+    const message = e.loc
+      ? `${e.message.replace(/\s*\(\d+:\d+\)$/, "")}, at column ${e.loc.column + 1}.`
+      : e.message;
+    throw new InterpreterError(message, e.loc?.line);
   }
   let count = 0;
   const validate = (node: t.Node, parent?: t.Node, depth = 0) => {

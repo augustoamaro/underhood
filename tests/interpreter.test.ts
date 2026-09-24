@@ -53,6 +53,12 @@ describe("phase 1: observable values and replayable state", () => {
     }
     expect(interpret("let = ;").error?.line).toBe(1);
   });
+
+  it("reports a syntax error's column in words, not as the parser's (line:col)", () => {
+    const error = interpret("let x = 1;\nx = = 2;").error!;
+    expect(error.line).toBe(2);
+    expect(error.message).toBe("Unexpected token, at column 5.");
+  });
 });
 
 describe("phase 2: decisions and block lifetime", () => {
