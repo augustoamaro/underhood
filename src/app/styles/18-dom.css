@@ -1,0 +1,72 @@
+/* The DOM card: the page as a tree of nodes, below the Browser card. */
+.execution-canvas .dom-panel {
+  height: auto;
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+}
+.dom-body {
+  flex: 1;
+  padding: 10px 14px 12px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.dom-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font: var(--size-caption) / 1.4 var(--mono);
+}
+.dom-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  padding-left: calc(var(--depth) * 14px);
+  white-space: nowrap;
+}
+.dom-node {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-3);
+}
+.dom-tag {
+  color: var(--violet-soft);
+}
+.dom-attr {
+  color: var(--text-3);
+}
+.dom-value {
+  color: var(--text);
+}
+.dom-text {
+  color: var(--green-soft);
+}
+/* What the last commit touched, in the tones the steps use. */
+.dom-mark,
+.dom-chip {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  font: var(--size-caption) var(--mono);
+  color: var(--text-2);
+  background: var(--raised);
+}
+.dom-mark[data-kind="new"] {
+  color: var(--green-soft);
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+}
+.dom-mark[data-kind="text"],
+.dom-mark[data-kind="attribute"] {
+  color: var(--blue-soft);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+}
+.dom-mark[data-kind="moved"] {
+  color: var(--amber-soft);
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+}
+.dom-removed {
+  margin: 8px 0 0;
+  font: var(--size-caption) var(--mono);
+  color: var(--rose-soft);
+}
