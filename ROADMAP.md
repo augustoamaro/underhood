@@ -196,14 +196,22 @@ pitfalls shown right), in order of importance and dependency:
 
 | Phase | What | Importance |
 | --- | --- | --- |
-| R6 | `setState` with the same value (`Object.is`) does not render again | high: it taught the opposite |
-| R7 | `useRef`, `useReducer`, lazy `useState(() => …)`, `React.useState` | high |
-| R9 | `<form onSubmit>`, `<select>`, `<textarea>`, `style`, `{...props}`, more events | high |
+| R6 | `setState` with the same value (`Object.is`) does not render again (done) | high: it taught the opposite |
+| R7 | `useRef` (a box, and `ref={…}` with `focus()`), `useReducer`, lazy `useState(() => …)`, `React.useState` (done) | high |
+| R9 | `<form onSubmit>` with `preventDefault`, `<select>`, `<textarea>`, `style`, `{...props}` (done); more events (`onMouseEnter`, `onKeyDown`, `onBlur`) still to come | high |
 | R10 | Why a component rendered, render counts, then `memo`, `useMemo`, `useCallback` (own design first) | high: only a visualizer can show it |
 | R8 | `createContext`, `Provider`, `useContext` | lower |
 | R12 | A simulated `fetch`, answers declared in the program (own design first) | lower |
 | R11 | Predict in React mode | lower, after R10 |
 | R13 | Trace table in React mode; share links that keep the clicks | lower |
+
+Idea (2026-09-24, not decided): show the DOM itself, not only the page it
+draws. Either a tab in the Browser card (Page · Elements, as a browser's
+developer tools do), or a card of its own. The tab keeps one place for a
+commit to land and one card fewer on the canvas; a card of its own shows the
+page and its tree side by side while a commit changes one node, which is the
+moment worth seeing. Either way the tree marks what the last commit touched
+(a text, an attribute, a node moved), and ref.current points into it.
 
 ### Probably never
 
