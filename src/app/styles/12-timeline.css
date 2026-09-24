@@ -2,23 +2,23 @@
 
 .timeline-panel {
   padding: 15px 19px 18px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 15px;
-  background: #18191f;
+  background: var(--card);
 }
 .timeline-label {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #acaebe;
+  color: var(--text-2);
 }
 .timeline-label > svg {
-  color: #787c91;
+  color: var(--glyph);
 }
 .timeline-hint {
-  color: #656a7d;
+  color: var(--text-3);
   margin-left: 7px;
 }
 .timeline-controls {
@@ -40,7 +40,7 @@
 }
 .timeline-percent {
   font: 11px var(--sans);
-  color: #9397aa;
+  color: var(--text-3);
   min-width: 29px;
   text-align: right;
 }
@@ -68,20 +68,20 @@
   height: 10px;
   transform: translateY(-50%);
   border-radius: 2px;
-  background: #30313c;
+  background: var(--hover);
 }
 .timeline-tick:hover:not(:disabled)::before {
   height: 16px;
   background: currentColor;
 }
 .timeline-tick.tick-played::before {
-  background: color-mix(in srgb, currentColor 55%, #292a34);
+  background: color-mix(in srgb, currentColor 55%, var(--control));
 }
 .timeline-tick.tick-current::before {
   height: 18px;
   background: currentColor;
   box-shadow:
-    0 0 0 2px #18191f,
+    0 0 0 2px var(--card),
     0 0 0 3px color-mix(in srgb, currentColor 40%, transparent);
 }
 @media (max-width: 1100px) {
@@ -138,19 +138,19 @@
   border-radius: 2px;
   background: linear-gradient(
     to right,
-    color-mix(in srgb, currentColor 55%, #292a34) var(--progress, 0%),
-    #30313c var(--progress, 0%)
+    color-mix(in srgb, currentColor 55%, var(--control)) var(--progress, 0%),
+    var(--hover) var(--progress, 0%)
   );
 }
 .timeline-slider::-moz-range-track {
   height: 10px;
   border-radius: 2px;
-  background: #30313c;
+  background: var(--hover);
 }
 .timeline-slider::-moz-range-progress {
   height: 10px;
   border-radius: 2px;
-  background: color-mix(in srgb, currentColor 55%, #292a34);
+  background: color-mix(in srgb, currentColor 55%, var(--control));
 }
 .timeline-slider::-webkit-slider-thumb {
   width: 6px;
@@ -160,7 +160,7 @@
   border-radius: 2px;
   background: currentColor;
   box-shadow:
-    0 0 0 2px #18191f,
+    0 0 0 2px var(--card),
     0 0 0 3px color-mix(in srgb, currentColor 40%, transparent);
   appearance: none;
 }
@@ -171,7 +171,7 @@
   border-radius: 2px;
   background: currentColor;
   box-shadow:
-    0 0 0 2px #18191f,
+    0 0 0 2px var(--card),
     0 0 0 3px color-mix(in srgb, currentColor 40%, transparent);
 }
 .timeline-slider:disabled {
@@ -196,7 +196,7 @@
 }
 @media (max-width: 720px) {
   .hud-bottom .timeline-panel {
-    border-top: 1px solid #2e3540;
+    border-top: 1px solid var(--line);
   }
 }
 
@@ -207,7 +207,7 @@
   gap: 12px;
   margin: 0 0 0 auto;
   font-size: 11px;
-  color: #8d91a4;
+  color: var(--text-3);
 }
 .value-legend > span {
   display: flex;
@@ -220,16 +220,16 @@
   border-radius: 2px;
 }
 .violet-swatch {
-  background: #a596fa;
+  background: var(--violet);
 }
 .blue-swatch {
-  background: #81b3f6;
+  background: var(--blue);
 }
 .amber-swatch {
-  background: #edbd7a;
+  background: var(--amber);
 }
 .green-swatch {
-  background: #78d4b0;
+  background: var(--green);
 }
 @media (max-width: 1100px) {
   .value-legend {
@@ -244,5 +244,5 @@
 }
 .timeline-controls .value-legend {
   padding-right: 16px;
-  border-right: 1px solid #2e3540;
+  border-right: 1px solid var(--line);
 }

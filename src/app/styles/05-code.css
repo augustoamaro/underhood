@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
   min-height: 306px;
-  background: #15161c;
+  background: var(--shell);
 }
 .code-heading {
   padding-left: 0;
@@ -17,8 +17,8 @@
   height: 100%;
   font-family: var(--mono);
   padding: 0 16px;
-  border-right: 1px solid #2b2d36;
-  background: #15161c;
+  border-right: 1px solid var(--line);
+  background: var(--shell);
   position: relative;
 }
 .file-tab:before {
@@ -42,7 +42,7 @@
 .file-dot {
   width: 5px;
   height: 5px;
-  background: #6c6b7d;
+  background: var(--hover);
   border-radius: 50%;
   margin-left: 12px;
 }
@@ -53,7 +53,7 @@
   min-height: 230px;
   max-height: 410px;
   scrollbar-width: thin;
-  scrollbar-color: #383a49 transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 .code-lines {
   position: relative;
@@ -83,17 +83,17 @@
   font: inherit;
 }
 .code-line.is-active .line-number {
-  color: #c2b4ff;
+  color: var(--violet-soft);
 }
 .code-line.is-active code {
-  color: #e9e9f0;
+  color: var(--text);
 }
 .active-line {
   position: absolute;
   height: 32px;
   left: 0;
   right: 0;
-  background: #a596fa0c;
+  background: color-mix(in srgb, var(--violet) 5%, transparent);
   border-left: 2px solid var(--violet);
   z-index: 0;
 }
@@ -106,37 +106,37 @@
   z-index: 2;
 }
 .has-error {
-  background: #f18c9d0c;
+  background: color-mix(in srgb, var(--rose) 5%, transparent);
 }
 .syntax-keyword {
-  color: #b6a0ee;
+  color: var(--violet);
 }
 .syntax-number {
-  color: #e9bb82;
+  color: var(--amber);
 }
 .syntax-string {
-  color: #a0ccaa;
+  color: var(--green-muted);
 }
 .syntax-function {
-  color: #85bdf0;
+  color: var(--blue);
 }
 .syntax-object {
-  color: #d3d6e8;
+  color: var(--text);
 }
 .syntax-literal {
-  color: #e2bb83;
+  color: var(--amber-muted);
 }
 .syntax-operator {
-  color: #a1b5c9;
+  color: var(--text-2);
 }
 .syntax-comment {
-  color: #65747a;
+  color: var(--text-3);
 }
 .return-indicator {
   color: var(--amber);
   font: 11px var(--mono);
   padding: 3px 5px;
-  background: #edbd7a14;
+  background: color-mix(in srgb, var(--amber) 10%, transparent);
   border-radius: 4px;
   margin-left: 8px;
 }
@@ -144,11 +144,11 @@
   height: 33px;
   min-height: 33px;
   padding: 0 12px;
-  border-top: 1px solid #252730;
+  border-top: 1px solid var(--line-soft);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #7c7f92;
+  color: var(--text-3);
   gap: 10px;
 }
 .code-footer > span {
@@ -168,8 +168,8 @@
   resize: vertical;
   min-height: 230px;
   width: 100%;
-  background: #12131a;
-  color: #d9dcec;
+  background: var(--ground);
+  color: var(--text);
   font: 12px/26px var(--mono);
   padding: 18px 15px;
   tab-size: 2;
@@ -179,7 +179,7 @@
   overflow-wrap: normal;
 }
 .edit-area textarea:focus-visible {
-  outline: 1px solid #8b79f666;
+  outline: 1px solid color-mix(in srgb, var(--violet) 35%, transparent);
   outline-offset: -1px;
 }
 .edit-actions {
@@ -188,9 +188,9 @@
   align-items: center;
   padding: 8px 12px;
   gap: 10px;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: 11px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
 }
 @media (min-width: 1750px) {
   .code-scroll {
@@ -225,7 +225,7 @@
   font-size: 11px;
 }
 .line-number {
-  color: #82879b;
+  color: var(--text-3);
 }
 @media (max-width: 720px) {
   .code-line {
@@ -235,7 +235,7 @@
 .execution-canvas .code-panel {
   height: 100%;
   min-height: 0;
-  border-color: #444352;
+  border-color: var(--line-strong);
 }
 .execution-canvas .code-scroll {
   min-height: 0;
@@ -258,23 +258,23 @@
 /* The exact code a step is about; then, what that code became. */
 .code-focus {
   color: inherit;
-  background: #81b3f61f;
-  box-shadow: 0 0 0 1px #81b3f659;
+  background: color-mix(in srgb, var(--blue) 10%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--blue) 35%, transparent);
   border-radius: 3px;
   padding-block: 2px;
 }
 /* Code that has already been worked out, showing its value. */
 .code-became {
   color: var(--amber);
-  background: #edbd7a1f;
-  box-shadow: 0 0 0 1px #edbd7a4d;
+  background: color-mix(in srgb, var(--amber) 10%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--amber) 25%, transparent);
   border-radius: 3px;
   padding-block: 2px;
   cursor: help;
 }
 .code-focus .code-became {
   box-shadow: none;
-  background: #edbd7a2e;
+  background: color-mix(in srgb, var(--amber) 15%, transparent);
 }
 
 /* The way back up a loop, drawn in the gutter of the code card itself. */
@@ -314,12 +314,12 @@
   background: #ffffff0d;
 }
 .line-number[aria-pressed="true"] {
-  color: #1c1116;
+  color: var(--on-accent);
   font-weight: 600;
 }
 .line-number[aria-pressed="true"]::before {
   background: var(--rose);
 }
 .code-line.is-active .line-number[aria-pressed="true"] {
-  color: #1c1116;
+  color: var(--on-accent);
 }

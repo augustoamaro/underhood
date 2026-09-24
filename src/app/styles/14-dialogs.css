@@ -5,15 +5,15 @@
   margin: auto;
   width: min(420px, calc(100vw - 32px));
   padding: 0;
-  background: #16181f;
+  background: var(--shell);
   color: var(--text);
-  border: 1px solid #2f3340;
+  border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: 0 30px 90px #000a;
 }
 .sheet-dialog {
   scrollbar-width: thin;
-  scrollbar-color: #3a3e4d transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 .sheet-dialog::backdrop {
   background: #07080bcc;
@@ -56,10 +56,10 @@
 .prompt-form input {
   height: 44px;
   padding: 0 14px;
-  background: #0f1116;
+  background: var(--ground);
   color: var(--text);
   font: 15px var(--mono);
-  border: 1px solid #343846;
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
   outline: none;
 }
@@ -70,11 +70,11 @@
 .prompt-note {
   margin: 10px 0 20px;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .prompt-note code {
   font: 11px var(--mono);
-  color: #c9cbd8;
+  color: var(--text-2);
 }
 .prompt-actions {
   display: flex;
@@ -86,7 +86,7 @@
   padding: 0;
   background: none;
   border: 0;
-  color: var(--muted);
+  color: var(--text-3);
   font-size: 11px;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -96,9 +96,9 @@
   color: var(--text);
 }
 .prompt-continue {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: #0d1320;
+  background: var(--violet);
+  border-color: var(--violet);
+  color: var(--on-accent);
   font-weight: 600;
 }
 .prompt-continue:hover {
@@ -134,7 +134,7 @@
   margin: 18px 0 6px;
   font-size: 11px;
   font-weight: 500;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .shortcuts-sheet dl {
   margin: 0;
@@ -145,12 +145,12 @@
   justify-content: space-between;
   gap: 16px;
   min-height: 32px;
-  border-top: 1px solid #262a35;
+  border-top: 1px solid var(--line-soft);
 }
 .shortcuts-sheet dd {
   margin: 0;
   font-size: 12px;
-  color: #c9cbd8;
+  color: var(--text-2);
   text-align: right;
 }
 .shortcuts-sheet dt {
@@ -165,24 +165,24 @@
   font: 11px/1.3 var(--mono);
   text-align: center;
   color: var(--text);
-  background: #0f1116;
-  border: 1px solid #343846;
+  background: var(--ground);
+  border: 1px solid var(--line-strong);
   border-bottom-width: 2px;
   border-radius: 4px;
 }
 .shortcuts-note {
   margin: 18px 0 0;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 /* Predict mode. */
 .predict-dialog h2 code {
   padding: 2px 6px;
   border-radius: 4px;
-  background: #0f1116;
+  background: var(--ground);
   font: 15px var(--mono);
-  color: #cfe0fb;
+  color: var(--text);
 }
 .predict-choices {
   display: flex;
@@ -208,12 +208,12 @@
   font: 13px var(--mono);
 }
 .predict-right {
-  background: #78d4b01a;
-  color: #a5e6cc;
+  background: color-mix(in srgb, var(--green) 10%, transparent);
+  color: var(--green-soft);
 }
 .predict-wrong {
-  background: #edbd7a1a;
-  color: #f2d2a3;
+  background: color-mix(in srgb, var(--amber) 10%, transparent);
+  color: var(--amber-soft);
 }
 .predict-actions {
   margin-top: 20px;
@@ -238,7 +238,7 @@
 }
 .explain-dialog h2 code {
   font: 14px var(--mono);
-  color: #cfe0fb;
+  color: var(--text);
 }
 .explain-lead {
   margin: 6px 0 12px;
@@ -258,18 +258,18 @@
   padding: 0 8px;
   background: none;
   border: 0;
-  border-top: 1px solid #262a35;
+  border-top: 1px solid var(--line-soft);
   border-left: 2px solid currentColor;
   text-align: left;
   cursor: pointer;
 }
 .explain-steps button:hover {
-  background: #232631;
+  background: var(--control);
 }
 .explain-step,
 .explain-line {
   font: 11px var(--sans);
-  color: var(--muted);
+  color: var(--text-3);
 }
 .explain-what {
   font-size: 12px;
@@ -285,5 +285,5 @@
 .help-version {
   margin: 20px 0 0;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-3);
 }

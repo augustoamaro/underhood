@@ -5,11 +5,11 @@
   flex-direction: column;
 }
 .app-header {
-  border-bottom: 1px solid #24262e;
+  border-bottom: 1px solid var(--line-soft);
   display: flex;
   align-items: center;
   padding: 0 38px;
-  background: #131418;
+  background: var(--ground);
 }
 .brand {
   display: flex;
@@ -22,11 +22,11 @@
 .brand-symbol {
   width: 32px;
   height: 32px;
-  background: #a596fa;
+  background: var(--violet);
   display: grid;
   place-items: center;
   border-radius: 8px;
-  color: #1b1636;
+  color: var(--on-accent);
 }
 .brand-period {
   color: var(--violet);
@@ -45,7 +45,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--muted);
+  color: var(--text-3);
   padding: 8px 0;
 }
 @media (min-width: 1750px) {
@@ -78,8 +78,8 @@
 }
 .runtime-workspace {
   min-width: 0;
-  background: #14171d;
-  border: 1px solid #303440;
+  background: var(--shell);
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 @media (max-width: 900px) {
@@ -138,17 +138,17 @@ main.workspace {
   isolation: isolate;
   border: 0;
   border-radius: 0;
-  background: #10151c;
+  background: var(--shell);
 }
 .hud {
   flex-shrink: 0;
-  background: #181b23;
+  background: var(--card);
 }
 .hud-top {
-  border-bottom: 1px solid #2e3540;
+  border-bottom: 1px solid var(--line);
 }
 .hud-bottom {
-  border-top: 1px solid #2e3540;
+  border-top: 1px solid var(--line);
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   align-items: stretch;
@@ -176,7 +176,7 @@ main.workspace {
   place-items: center;
   list-style: none;
   cursor: pointer;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 6px;
 }
 .mobile-actions summary::-webkit-details-marker {
@@ -191,8 +191,8 @@ main.workspace {
   top: calc(100% + 8px);
   width: 220px;
   padding: 6px;
-  background: #20222c;
-  border: 1px solid #424653;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
   box-shadow: 0 12px 32px #0008;
 }
@@ -210,7 +210,7 @@ main.workspace {
   font-size: 12px;
 }
 .mobile-actions nav button:hover {
-  background: #a596fa18;
+  background: color-mix(in srgb, var(--violet) 10%, transparent);
 }
 .execution-details {
   display: contents;
@@ -228,8 +228,8 @@ main.workspace {
   gap: 12px;
   padding: 8px 16px;
   font-size: 12px;
-  color: #f2d2a3;
-  border-top: 1px solid #edbd7a44;
+  color: var(--amber-soft);
+  border-top: 1px solid color-mix(in srgb, var(--amber) 25%, transparent);
 }
 .session-notice .button {
   flex-shrink: 0;
@@ -256,8 +256,8 @@ main.workspace {
     border: 0;
     padding: 9px 12px;
     text-align: left;
-    background: #1b1b24;
-    color: #e1dff0;
+    background: var(--card);
+    color: var(--text);
     font-size: 12px;
   }
   .step-details-toggle span {

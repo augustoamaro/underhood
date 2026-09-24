@@ -12,7 +12,7 @@
   max-width: 24ch;
   text-align: center;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .steps-list {
   flex: 1;
@@ -26,7 +26,7 @@
 .steps-earlier {
   padding: 4px 14px 8px;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .steps-list button {
   display: grid;
@@ -43,16 +43,16 @@
   cursor: pointer;
 }
 .steps-list button:hover {
-  background: #232631;
+  background: var(--control);
 }
 .steps-list button[aria-current="step"] {
   border-left-color: currentColor;
-  background: #a596fa14;
+  background: color-mix(in srgb, var(--violet) 10%, transparent);
 }
 .steps-number,
 .steps-line {
   font: 11px var(--sans);
-  color: var(--muted);
+  color: var(--text-3);
 }
 .steps-number {
   text-align: right;
@@ -64,7 +64,7 @@
 .steps-what {
   font-size: 12px;
   line-height: 1.35;
-  color: #b9bccb;
+  color: var(--text-2);
 }
 .steps-list button[aria-current="step"] .steps-what {
   color: var(--text);

@@ -21,12 +21,12 @@
   max-width: 26ch;
   text-align: center;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .heap-object {
-  border: 1px solid #3a4a63;
+  border: 1px solid var(--ref-line);
   border-radius: 6px;
-  background: #182030;
+  background: var(--ref-surface);
   transition: opacity 0.2s;
 }
 .heap-object.value-awaiting {
@@ -37,13 +37,13 @@
   align-items: center;
   justify-content: space-between;
   padding: 7px 10px;
-  border-bottom: 1px solid #2b3a52;
+  border-bottom: 1px solid var(--ref-line);
   font-size: 11px;
-  color: #9db0cf;
+  color: var(--text-2);
 }
 .heap-object-title code {
   font: 12px var(--mono);
-  color: #cfe0fb;
+  color: var(--ref-text);
 }
 .heap-entries .heap-entry {
   display: flex;
@@ -54,7 +54,7 @@
 }
 .heap-key {
   font: 12px var(--mono);
-  color: #d5d7e3;
+  color: var(--text);
 }
 /* Arrays: a row of cells, the index above each value. */
 .heap-cells {
@@ -72,7 +72,7 @@
 }
 .heap-cells .heap-key {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .heap-cells .value-chip {
   min-width: 40px;
@@ -81,22 +81,22 @@
 }
 .heap-none {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .heap-length {
   margin-left: 10px;
   padding: 1px 6px;
-  border: 1px solid #2b3a52;
+  border: 1px solid var(--ref-line);
   border-radius: 4px;
   font: 11px var(--sans);
-  color: #9db0cf;
+  color: var(--text-2);
 }
 /* A reference is an address, not a value. */
 .value-chip.value-array,
 .value-chip.value-object {
-  color: #cfe0fb;
-  border-color: #3a4a63;
-  background: #182030;
+  color: var(--ref-text);
+  border-color: var(--ref-line);
+  background: var(--ref-surface);
 }
 /* Permanent arrows from every reference to its box. */
 .reference-arrows {
@@ -107,7 +107,7 @@
 }
 .reference-arrows path {
   fill: none;
-  stroke: #6f8fc4;
+  stroke: color-mix(in srgb, var(--blue) 85%, var(--card));
   stroke-width: 1.5;
   opacity: 0.75;
   transition:
@@ -122,7 +122,7 @@
   stroke-dasharray: 4 3;
 }
 .reference-arrows path[data-hot="true"] {
-  stroke: #cfe0fb;
+  stroke: var(--glyph);
   stroke-width: 2;
   opacity: 1;
 }
@@ -136,11 +136,11 @@
 }
 .loop-clock {
   font: 11px var(--sans);
-  color: #9db0cf;
+  color: var(--text-2);
 }
 .loop-clock b {
   font: 13px var(--mono);
-  color: #cfe0fb;
+  color: var(--text);
 }
 .loop-body {
   flex: 1;
@@ -157,7 +157,7 @@
   align-items: center;
   justify-content: space-between;
   font-size: 11px;
-  color: #9db0cf;
+  color: var(--text-2);
   margin-bottom: 6px;
 }
 .loop-queue ul {
@@ -174,34 +174,34 @@
   justify-content: space-between;
   gap: 8px;
   padding: 5px 9px;
-  border: 1px solid #2b3a52;
+  border: 1px solid var(--ref-line);
   border-radius: 5px;
-  background: #182030;
+  background: var(--ref-surface);
   font: 11px var(--mono);
-  color: #d5d7e3;
+  color: var(--text);
 }
 /* The one that goes next is the point of the card. */
 .loop-queue li[data-next="true"] {
-  border-color: #6f8fc4;
-  background: #1b2740;
+  border-color: color-mix(in srgb, var(--blue) 85%, var(--card));
+  background: var(--control);
 }
 .loop-queue[data-queue="timer"] li[data-next="true"] {
-  border-color: #edbd7a66;
+  border-color: color-mix(in srgb, var(--amber) 35%, transparent);
 }
 .loop-due {
   font: 10px var(--sans);
-  color: #9db0cf;
+  color: var(--text-2);
 }
 .loop-queue-empty {
   margin: 0;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 
 /* React mode: the mode switch, the component tree and the page. */
 .mode-switch {
   display: flex;
-  border: 1px solid #343846;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
   overflow: hidden;
   flex-shrink: 0;
@@ -212,12 +212,12 @@
   border: 0;
   background: transparent;
   font: 12px var(--sans);
-  color: #9d9cb3;
+  color: var(--text-3);
   cursor: pointer;
 }
 .mode-switch button[aria-pressed="true"] {
-  background: #a596fa1f;
-  color: #e1dff0;
+  background: color-mix(in srgb, var(--violet) 10%, transparent);
+  color: var(--text);
 }
 .execution-canvas .components-panel,
 .execution-canvas .browser-panel {
@@ -240,7 +240,7 @@
 .component-tree .component-tree {
   margin: 6px 0 0 12px;
   padding-left: 12px;
-  border-left: 1px solid #2b3a52;
+  border-left: 1px solid var(--line-strong);
 }
 .component-tree li + li {
   margin-top: 6px;
@@ -251,29 +251,29 @@
   align-items: center;
   gap: 6px;
   padding: 6px 9px;
-  border: 1px solid #3b344f;
+  border: 1px solid var(--line-strong);
   border-radius: 5px;
-  background: #1d1b29;
+  background: var(--card);
 }
 .component-name {
   font: 12px var(--mono);
-  color: #d6c8fb;
+  color: var(--violet-soft);
 }
 .component-prop {
   font: 11px var(--mono);
-  color: #9d9cb3;
+  color: var(--text-3);
 }
 .component-prop b {
   margin-left: 5px;
   font-weight: 400;
-  color: #d5d7e3;
+  color: var(--text);
 }
 .browser-address {
   padding: 2px 9px;
-  border: 1px solid #2e3540;
+  border: 1px solid var(--line);
   border-radius: 10px;
   font: 10px var(--mono);
-  color: #73788a;
+  color: var(--text-3);
 }
 /* A page inside the app: light, like the browser it stands for. */
 .browser-page {
@@ -325,16 +325,16 @@
   margin: 4px 0 0 10px;
   padding: 0;
   font: 11px var(--mono);
-  color: #9db0cf;
+  color: var(--text-2);
 }
 .component-hooks b {
   margin-left: 6px;
   font-weight: 400;
-  color: #f2d2a3;
+  color: var(--amber-soft);
 }
 /* While the page waits, what can be clicked says so. */
 .browser-page[data-waiting="true"] [data-clickable] {
   cursor: pointer;
-  outline: 2px solid #7c6cf0;
+  outline: 2px solid color-mix(in srgb, var(--violet) 70%, var(--card));
   outline-offset: 2px;
 }

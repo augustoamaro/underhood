@@ -785,7 +785,7 @@ function CanvasScene(p: Props) {
               "Drag a card by its title. Use arrow keys when focused to reposition it.",
           }}
         >
-          <Background color="#343c4c" gap={22} size={1} />
+          <Background color="var(--line-strong)" gap={22} size={1} />
         </ReactFlow>
         {/* Overlays, so the canvas keeps the whole height. */}
         <CanvasTools

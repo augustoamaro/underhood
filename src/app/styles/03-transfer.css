@@ -3,8 +3,8 @@
 .transfer-dock {
   margin: 0;
   padding: 13px 21px 14px;
-  border-bottom: 1px solid #343745;
-  background: #181b23;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
   position: relative;
   z-index: 2;
 }
@@ -20,7 +20,7 @@
   align-items: center;
   gap: 8px;
   font-size: 11px;
-  color: #b7bfd4;
+  color: var(--text-2);
   font-weight: 550;
 }
 .transfer-dock-heading > div:first-child > svg {
@@ -28,9 +28,9 @@
 }
 .transfer-count {
   font: 11px var(--sans);
-  background: #2a3040;
-  border: 1px solid #394054;
-  color: #9caac4;
+  background: var(--hover);
+  border: 1px solid var(--line-strong);
+  color: var(--text-3);
   padding: 2px 7px;
   border-radius: 4px;
   margin-left: 3px;
@@ -43,7 +43,7 @@
 .transfer-tools > span {
   width: 1px;
   height: 13px;
-  background: #373c4a;
+  background: var(--hover);
 }
 .transfer-tools button {
   display: flex;
@@ -52,11 +52,11 @@
   border: 0;
   background: none;
   font-size: 11px;
-  color: #8d97ae;
+  color: var(--text-3);
   padding: 2px 0;
 }
 .transfer-tools button.tool-active {
-  color: #b5c9eb;
+  color: var(--text-2);
 }
 .transfer-itinerary {
   display: grid;
@@ -73,28 +73,28 @@
   align-items: center;
   gap: 11px;
   padding: 10px 13px;
-  background: #1c202a;
-  border: 1px solid #394151;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
   min-width: 0;
-  color: #afbcd4;
+  color: var(--text-2);
   transition:
     border-color 0.15s,
     background 0.15s;
 }
 .transfer-station.station-engaged {
   border-color: currentColor;
-  background: color-mix(in srgb, currentColor 6%, #191d27);
+  background: color-mix(in srgb, currentColor 6%, var(--card));
 }
 .station-icon {
   width: 32px;
   height: 32px;
   display: grid;
   place-items: center;
-  border: 1px solid #3b4459;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
-  background: #252c3a;
-  color: #93accd;
+  background: var(--control);
+  color: var(--text-3);
   flex-shrink: 0;
 }
 .transfer-station > div {
@@ -106,23 +106,23 @@
 }
 .station-role {
   font-size: 11px;
-  color: #94a0b8;
+  color: var(--text-3);
   display: flex;
   gap: 6px;
 }
 .station-area {
-  color: #a1adc3;
+  color: var(--text-2);
 }
 .transfer-station strong {
   font: 12px var(--mono);
-  color: #e0e6f2;
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .station-port {
-  border: 1px solid #5b6a85;
-  background: #171b23;
+  border: 1px solid var(--glyph);
+  background: var(--card);
   border-radius: 2px;
   width: 6px;
   height: 6px;
@@ -136,7 +136,7 @@
   display: flex;
   gap: 0;
   align-items: center;
-  color: #495269;
+  color: var(--glyph);
 }
 .dock-rail > span {
   flex: 1;
@@ -157,9 +157,9 @@
   gap: 12px;
   min-height: 47px;
   padding: 8px 15px;
-  border: 1px solid color-mix(in srgb, currentColor 62%, #20242f);
+  border: 1px solid color-mix(in srgb, currentColor 62%, var(--line-soft));
   border-radius: 6px;
-  background: color-mix(in srgb, currentColor 9%, #1b202c);
+  background: color-mix(in srgb, currentColor 9%, var(--raised));
   box-shadow:
     inset 0 1px 0 #ffffff09,
     0 4px 9px #0003;
@@ -176,7 +176,7 @@
 }
 .payload-cartridge code {
   font: 600 17px var(--mono);
-  color: #ecf1fb;
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -211,19 +211,19 @@
   gap: 22px;
 }
 .resting-route svg {
-  color: #536078;
+  color: var(--glyph);
 }
 .resting-route b {
   font: 12px var(--sans);
-  border: 1px solid #3b4457;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
   padding: 8px 16px;
-  background: #202631;
-  color: #aebbd1;
+  background: var(--raised);
+  color: var(--text-2);
 }
 .transfer-resting p {
   font-size: 11px;
-  color: #8190a9;
+  color: var(--text-3);
   margin: 0;
   text-align: center;
 }
@@ -247,7 +247,7 @@
 }
 .rail-track-shadow {
   fill: none;
-  stroke: #10141c;
+  stroke: var(--ground);
   stroke-width: 7px;
   stroke-linecap: square;
   stroke-linejoin: round;
@@ -266,7 +266,7 @@
   stroke-linecap: square;
 }
 .rail-socket {
-  fill: #171d27;
+  fill: var(--card);
   stroke: currentColor;
   stroke-width: 1.5px;
 }
@@ -295,13 +295,13 @@
   width: 18px;
   height: 18px;
   font: 11px/1 var(--mono);
-  border: 1px solid color-mix(in srgb, currentColor 45%, #202632);
+  border: 1px solid color-mix(in srgb, currentColor 45%, var(--line-soft));
   border-radius: 50%;
-  background: #181f2b;
+  background: var(--raised);
 }
 .tag-engaged {
   border-color: currentColor;
-  background: color-mix(in srgb, currentColor 10%, #181f2b);
+  background: color-mix(in srgb, currentColor 10%, var(--raised));
 }
 .rail-packet {
   display: flex;
@@ -313,9 +313,9 @@
   translate: -50% -50%;
   border: 1px solid currentColor;
   border-radius: 6px;
-  background: #273042;
+  background: var(--hover);
   box-shadow:
-    0 0 0 3px #151922,
+    0 0 0 3px var(--card),
     0 7px 22px #0008;
   padding: 7px 5px;
   white-space: nowrap;
@@ -326,7 +326,7 @@
 }
 .rail-packet code {
   font: 600 13px var(--mono);
-  color: #f1f5fc;
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -349,7 +349,7 @@
 }
 .packet-docked {
   box-shadow:
-    0 0 0 3px #151922,
+    0 0 0 3px var(--card),
     0 0 18px color-mix(in srgb, currentColor 25%, transparent);
 }
 @media (max-width: 720px) {
@@ -644,8 +644,8 @@
   border-radius: 6px;
 }
 .hud-top .transfer-tools button:hover:not(:disabled) {
-  background: #232a36;
-  color: #d5e0f3;
+  background: var(--control);
+  color: var(--text);
 }
 
 /* Arrival: the packet has nowhere further to go and dissolves into its

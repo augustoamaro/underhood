@@ -2,13 +2,13 @@
 
 .value-awaiting {
   border-style: dashed !important;
-  background: #1b212c !important;
-  color: #7c91b3 !important;
+  background: var(--raised) !important;
+  color: var(--text-3) !important;
 }
 .input-panel {
   margin: 18px 18px 0;
-  border-color: #37596c;
-  background: #14212a;
+  border-color: var(--line-strong);
+  background: var(--raised);
 }
 .input-clear {
   display: flex;
@@ -16,7 +16,7 @@
   align-items: center;
   background: none;
   border: 0;
-  color: #a1b5c5;
+  color: var(--text-2);
   font-size: 11px;
 }
 .input-history {
@@ -31,17 +31,17 @@
   gap: 10px;
   padding: 9px 0;
   min-width: 0;
-  border-bottom: 1px solid #30415180;
+  border-bottom: 1px solid var(--line-soft);
 }
 .input-entry:last-child {
   border: 0;
 }
 .input-index {
-  color: #617c90;
+  color: var(--text-3);
   font: 11px var(--sans);
 }
 .input-question {
-  color: #cad7df;
+  color: var(--text);
   font-size: 11px;
   flex: 1;
   min-width: 0;
@@ -49,8 +49,8 @@
 }
 .input-answer {
   padding: 4px 9px;
-  color: #b2e0ee;
-  border: 1px solid #4b697d;
+  color: var(--text);
+  border: 1px solid var(--glyph);
   border-radius: 4px;
   min-width: 40px;
   max-width: 150px;
@@ -60,23 +60,23 @@
   font-size: 12px;
 }
 .input-empty {
-  color: #8da9bb;
+  color: var(--text-3);
   font-size: 11px;
   padding: 8px 0;
 }
 .program-input-form {
   padding: 10px 14px 15px;
-  border-top: 1px solid #304453;
+  border-top: 1px solid var(--line-strong);
 }
 .program-input-form label {
   display: flex;
   justify-content: space-between;
-  color: #d5e6ee;
+  color: var(--text);
   font-size: 11px;
   margin-bottom: 8px;
 }
 .program-input-form label span {
-  color: #7996a9;
+  color: var(--text-3);
   font-size: 11px;
 }
 .input-form-controls {
@@ -86,32 +86,32 @@
 .input-form-controls input {
   flex: 1;
   min-width: 0;
-  background: #101922;
-  border: 1px solid #54768c;
+  background: var(--shell);
+  border: 1px solid var(--glyph);
   border-radius: 6px;
   padding: 9px 12px;
   font: 12px var(--mono);
-  color: #e1eff9;
+  color: var(--text);
 }
 .input-form-controls input:focus-visible {
-  outline: 2px solid #8ccae1;
+  outline: 2px solid var(--blue-soft);
   outline-offset: 2px;
 }
 .input-send {
-  background: #83bfd1;
-  color: #0d222b;
-  border-color: #98d1e2;
+  background: var(--violet);
+  color: var(--on-accent);
+  border-color: var(--violet);
   font-size: 11px;
 }
 .input-cancel {
   background: transparent;
-  color: #a4b7c5;
+  color: var(--text-2);
   font-size: 11px;
 }
 .input-footnote {
   margin: 0;
   padding: 2px 14px 10px;
-  color: #7893a6;
+  color: var(--text-3);
   font-size: 11px;
 }
 @media (max-width: 600px) {

@@ -34,8 +34,8 @@
   gap: 9px;
   min-height: 41px;
   padding: 10px;
-  border: 1px solid #424056;
-  background: #252330;
+  border: 1px solid var(--line-strong);
+  background: var(--raised);
   border-radius: 4px;
   flex-shrink: 0;
 }
@@ -43,35 +43,35 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #c3b4eb;
+  color: var(--violet-soft);
 }
 .frame-glyph {
   font-size: 15px;
-  color: #a997de;
+  color: var(--violet);
 }
 .frame-active {
   margin-left: auto;
-  color: #a798c7;
-  background: #a596fa12;
+  color: var(--violet-muted);
+  background: color-mix(in srgb, var(--violet) 5%, transparent);
   border-radius: 4px;
   padding: 2px 4px;
 }
 .global-frame {
-  background: #25242e;
-  border-color: #3a3749;
+  background: var(--raised);
+  border-color: var(--line-strong);
 }
 .global-frame code {
-  color: #b8aecb;
+  color: var(--text-2);
 }
 .stack-top {
-  border-left: 2px solid #a596fa;
+  border-left: 2px solid var(--violet);
 }
 .stack-floor {
   height: 5px;
   margin: 0 5px;
-  border-bottom: 1px solid #373540;
-  border-left: 1px solid #373540;
-  border-right: 1px solid #373540;
+  border-bottom: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
   border-radius: 0 0 4px 4px;
 }
 @media (max-width: 1100px) {
@@ -97,7 +97,7 @@
 }
 .stack-direction {
   font-size: 11px;
-  color: #8890a6;
+  color: var(--text-3);
 }
 /* The stack grows with its frames, within reason. The console keeps its
    height and scrolls: output has no natural end. */

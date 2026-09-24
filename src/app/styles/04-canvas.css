@@ -2,13 +2,13 @@
 
 .canvas-tools {
   height: 41px;
-  border-bottom: 1px solid #2e3540;
+  border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 0 14px;
-  background: #151b23;
+  background: var(--card);
 }
 .canvas-actions {
   display: flex;
@@ -23,39 +23,39 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: 4px;
-  color: #c7d2e4;
+  color: var(--text-2);
 }
 .canvas-actions button:hover {
-  background: #2c3749;
-  border-color: #455571;
+  background: var(--hover);
+  border-color: var(--line-strong);
 }
 .canvas-tools-divider {
   height: 16px;
   width: 1px;
-  background: #384253;
+  background: var(--hover);
   margin: 0 5px;
 }
 .canvas-zoom {
   font: 11px var(--mono);
-  color: #9eadc2;
+  color: var(--text-3);
   min-width: 37px;
   text-align: center;
 }
 .execution-canvas {
   height: clamp(540px, calc(100dvh - 350px), 800px);
   width: 100%;
-  background: #10151c;
+  background: var(--shell);
   position: relative;
 }
 .execution-canvas .react-flow {
-  --xy-background-color: #10151c;
+  --xy-background-color: var(--shell);
   --xy-node-border-radius: 8px;
 }
 .execution-canvas .react-flow__node {
   border-radius: 8px;
 }
 .execution-canvas .react-flow__node:focus-visible {
-  outline: 2px solid #a596fa;
+  outline: 2px solid var(--violet);
   outline-offset: 8px;
 }
 /* React Flow's credit stays on the canvas (its authors ask that only Pro
@@ -95,7 +95,7 @@
   padding: 3px 8px;
   border: 1px solid currentColor;
   border-radius: 4px;
-  background: #1c2634;
+  background: var(--raised);
 }
 .card-role:before {
   content: "";
@@ -143,15 +143,15 @@
   z-index: 5;
   height: 35px;
   padding: 0 6px;
-  border: 1px solid #2e3540;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #151b23e6;
+  background: color-mix(in srgb, var(--shell) 90%, transparent);
   backdrop-filter: blur(6px);
 }
 .canvas-actions button[aria-pressed="true"] {
   color: var(--violet);
-  background: #a596fa1f;
-  border-color: #a596fa59;
+  background: color-mix(in srgb, var(--violet) 10%, transparent);
+  border-color: color-mix(in srgb, var(--violet) 35%, transparent);
 }
 
 .canvas-card-menu .menu-button {
@@ -173,7 +173,7 @@
   place-items: center;
   width: 27px;
   height: 27px;
-  color: #c7d2e4;
+  color: var(--text-2);
   border-radius: 4px;
   cursor: pointer;
   list-style: none;
@@ -183,7 +183,7 @@
 }
 .canvas-more > summary:hover,
 .canvas-more[open] > summary {
-  background: #2c3749;
+  background: var(--hover);
 }
 .canvas-more-actions {
   position: absolute;
@@ -191,9 +191,9 @@
   right: 0;
   width: 185px;
   padding: 5px;
-  border: 1px solid #343641;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #1b1d25;
+  background: var(--card);
   box-shadow: 0 14px 40px #0009;
 }
 .canvas-more-actions button {

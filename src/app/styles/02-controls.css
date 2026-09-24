@@ -6,9 +6,9 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 18px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line);
   gap: 15px;
-  background: #191a21;
+  background: var(--card);
 }
 .controls {
   display: flex;
@@ -16,9 +16,9 @@
   gap: 11px;
 }
 .play-button {
-  background: #aa99fa;
-  color: #201937;
-  border-color: #aa99fa;
+  background: var(--violet);
+  color: var(--on-accent);
+  border-color: var(--violet);
   padding: 9px 17px;
   min-width: 88px;
 }
@@ -27,7 +27,7 @@
   gap: 5px;
 }
 .step-button {
-  background: #252631;
+  background: var(--control);
   padding-right: 11px;
   padding-left: 13px;
 }
@@ -37,19 +37,19 @@
 .control-divider {
   height: 22px;
   width: 1px;
-  background: #343640;
+  background: var(--hover);
   margin: 0 4px;
 }
 .execution-status {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .status-dot {
   width: 6px;
   height: 6px;
-  background: #9395a7;
+  background: var(--hover);
   border-radius: 50%;
 }
 .status-dot.is-playing,
@@ -57,7 +57,7 @@
   background: var(--green);
 }
 .status-dot.is-playing {
-  box-shadow: 0 0 0 4px #78d4b013;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 5%, transparent);
 }
 .status-dot.is-error {
   background: var(--rose);
@@ -65,11 +65,11 @@
 .step-counter {
   font: 11px var(--sans);
   margin-left: 16px;
-  border-left: 1px solid #373841;
+  border-left: 1px solid var(--line-strong);
   padding-left: 17px;
 }
 .step-counter b {
-  color: #dadce8;
+  color: var(--text);
   font-weight: 500;
 }
 @media (max-width: 720px) {
@@ -120,7 +120,7 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background: #181b23;
+  background: var(--card);
 }
 .runtime-workspace .transport-controls {
   border-radius: 8px 8px 0 0;
@@ -177,14 +177,14 @@
   padding: 0 14px;
   gap: 12px;
   border-bottom: 0;
-  border-right: 1px solid #2e3540;
+  border-right: 1px solid var(--line);
 }
 @media (max-width: 900px) {
   .hud-top .playground-toolbar {
     flex: 1 1 100%;
     min-height: 48px;
     border-right: 0;
-    border-bottom: 1px solid #2e3540;
+    border-bottom: 1px solid var(--line);
   }
 }
 
@@ -211,7 +211,7 @@
   align-items: center;
   gap: 10px;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .menu-button {
   display: flex;
@@ -220,19 +220,19 @@
   gap: 8px;
   height: 32px;
   padding: 0 8px 0 10px;
-  background: #1d2029;
-  border: 1px solid #343641;
+  background: var(--raised);
+  border: 1px solid var(--line);
   border-radius: 6px;
   font-size: 12px;
-  color: #d5d7e3;
+  color: var(--text);
 }
 .menu-button:hover,
 .menu-button[aria-expanded="true"] {
-  border-color: #4b4f60;
-  background: #252833;
+  border-color: var(--line-strong);
+  background: var(--control);
 }
 .menu-button > svg:last-child {
-  color: var(--muted);
+  color: var(--text-3);
   transition: transform 0.14s;
 }
 .menu-button[aria-expanded="true"] > svg:last-child {
@@ -249,8 +249,8 @@
   margin: 0;
   padding: 4px;
   list-style: none;
-  background: #1b1d25;
-  border: 1px solid #343641;
+  background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: 0 14px 40px #0009;
   outline: none;
@@ -265,11 +265,11 @@
   padding: 5px 8px 5px 10px;
   border-radius: 4px;
   font-size: 12px;
-  color: #c9cad5;
+  color: var(--text-2);
   cursor: pointer;
 }
 .menu-list li[data-active="true"] {
-  background: #2a2d3a;
+  background: var(--hover);
   color: var(--text);
 }
 .menu-list li[aria-selected="true"] {
@@ -282,7 +282,7 @@
 }
 .menu-text small {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .visually-hidden {
   position: absolute;
@@ -349,17 +349,17 @@
 /* Predict: off by default, and plainly on when it is on. */
 .predict-toggle {
   gap: 6px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .predict-toggle[aria-pressed="true"] {
-  color: #f2d2a3;
-  border-color: #edbd7a66;
-  background: #edbd7a14;
+  color: var(--amber-soft);
+  border-color: color-mix(in srgb, var(--amber) 35%, transparent);
+  background: color-mix(in srgb, var(--amber) 10%, transparent);
 }
 .predict-score {
   padding-left: 8px;
   margin-left: 2px;
-  border-left: 1px solid #edbd7a44;
+  border-left: 1px solid color-mix(in srgb, var(--amber) 25%, transparent);
   font: 11px var(--sans);
 }
 @media (max-width: 1100px) {
@@ -429,7 +429,7 @@
     flex: 1 1 100%;
     flex-wrap: nowrap;
     border-right: 0;
-    border-bottom: 1px solid #2e3540;
+    border-bottom: 1px solid var(--line);
   }
   .hud-top .execution-status {
     width: auto;

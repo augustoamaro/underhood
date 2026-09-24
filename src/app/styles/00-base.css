@@ -1,17 +1,49 @@
 /* Tokens, elements and shared pieces (panels, buttons, tones, values). */
 
 :root {
-  --bg: #101115;
-  --surface: #17181e;
-  --raised: #1d1f27;
-  --border: #2a2c37;
-  --muted: #8e91a2;
-  --text: #e5e6ee;
+  /* One neutral family. Surfaces, from the room to the raised control: */
+  --ground: #0f1218; /* the canvas, and fields you type into */
+  --shell: #14171e; /* header, bars, the code editor */
+  --card: #181b22;
+  --raised: #1e222a; /* card headings, scopes, menus, dialogs */
+  --control: #252a33;
+  --hover: #2c323c;
+  /* Lines, from a divider inside a card to a control's edge. */
+  --line-soft: #232730;
+  --line: #2c313b;
+  --line-strong: #3a404c;
+  /* Text: three levels, each at least 4.6:1 on every surface. --glyph is
+     for arrows, separators and icons, never for words. */
+  --text: #e6e8ef;
+  --text-2: #b9bdc9;
+  --text-3: #959bab;
+  --glyph: #697084;
+  /* Tones mean something: store, read, output, update, error. Colour
+     appears where a value is, never as decoration. -soft is the tone as
+     text on a dark surface; -muted is the tone held back (code, a stage
+     already passed). */
   --violet: #a596fa;
   --blue: #81b3f6;
   --green: #78d4b0;
   --amber: #edbd7a;
   --rose: #f18c9d;
+  --violet-soft: #cbc1fc;
+  --blue-soft: #b3d1fa;
+  --green-soft: #a8e6cd;
+  --amber-soft: #f3d4a6;
+  --rose-soft: #f5b7c2;
+  --violet-muted: color-mix(in srgb, var(--violet) 50%, var(--text-2));
+  --blue-muted: color-mix(in srgb, var(--blue) 50%, var(--text-2));
+  --green-muted: color-mix(in srgb, var(--green) 50%, var(--text-2));
+  --amber-muted: color-mix(in srgb, var(--amber) 50%, var(--text-2));
+  --rose-muted: color-mix(in srgb, var(--rose) 50%, var(--text-2));
+  /* A reference is an address, not a value: the heap's boxes and the chips
+     that point at them carry a trace of blue, the tone of reading. */
+  --ref-surface: color-mix(in srgb, var(--blue) 7%, var(--card));
+  --ref-line: color-mix(in srgb, var(--blue) 30%, var(--line));
+  --ref-text: var(--blue-soft);
+  /* The one action colour is violet; text on any filled tone is this. */
+  --on-accent: #16122b;
   --mono: "JetBrains Mono Variable", monospace;
   --sans: "Inter Variable", sans-serif;
 }
@@ -23,7 +55,7 @@ html {
 }
 body {
   margin: 0;
-  background: var(--bg);
+  background: var(--ground);
   color: var(--text);
   font-family: "Inter Variable", sans-serif;
   font-size: 14px;
@@ -98,8 +130,8 @@ h1 {
   justify-content: center;
   gap: 8px;
   padding: 9px 13px;
-  border: 1px solid #343641;
-  background: #252630;
+  border: 1px solid var(--line);
+  background: var(--control);
   border-radius: 6px;
   font-weight: 550;
   min-height: 34px;
@@ -114,24 +146,24 @@ h1 {
   border-radius: 6px;
   width: 32px;
   height: 32px;
-  color: #a5a7b7;
+  color: var(--text-3);
   flex-shrink: 0;
 }
 .icon-button:hover:not(:disabled) {
-  background: #282a34;
+  background: var(--control);
   color: var(--text);
 }
 .step-controls > .icon-button {
-  border-color: #363842;
-  background: #22232c;
+  border-color: var(--line-strong);
+  background: var(--raised);
   height: 35px;
   width: 34px;
 }
 .panel {
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 8px;
   overflow: hidden;
-  background: #18191f;
+  background: var(--card);
   min-width: 0;
 }
 .panel-heading {
@@ -142,8 +174,8 @@ h1 {
   justify-content: space-between;
   gap: 7px;
   padding: 0 14px;
-  border-bottom: 1px solid #282a33;
-  background: #1c1d24;
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--card);
 }
 .panel-heading h2 {
   margin: 0;
@@ -155,36 +187,36 @@ h1 {
   white-space: nowrap;
 }
 .panel-heading h2 > svg {
-  color: #9699ad;
+  color: var(--text-3);
   flex-shrink: 0;
 }
 .heading-muted {
-  color: #7e8092;
+  color: var(--text-3);
   font-weight: 400;
   font-size: 11px;
   margin-left: -4px;
 }
 .subtle-label {
-  color: #a0a4b8;
+  color: var(--text-3);
   white-space: nowrap;
 }
 .footer-separator {
-  color: #6e7286;
+  color: var(--glyph);
   margin: 0 8px;
 }
 .apply-button {
-  color: #d5caff;
-  background: #a596fa19;
-  border-color: #a596fa40;
+  color: var(--violet-soft);
+  background: color-mix(in srgb, var(--violet) 10%, transparent);
+  border-color: color-mix(in srgb, var(--violet) 25%, transparent);
   font-size: 11px;
   min-height: 28px;
   padding: 5px 8px;
 }
 .value-chip {
   font: 12px var(--mono);
-  border: 1px solid #a596fa49;
-  background: #a596fa0c;
-  color: #c3b5fa;
+  border: 1px solid color-mix(in srgb, var(--violet) 25%, transparent);
+  background: color-mix(in srgb, var(--violet) 5%, transparent);
+  color: var(--violet-soft);
   border-radius: 4px;
   padding: 5px 10px;
   max-width: 150px;
@@ -194,19 +226,19 @@ h1 {
   white-space: nowrap;
 }
 .value-number {
-  color: #e4bd84;
-  border-color: #e4bd8438;
-  background: #e4bd840d;
+  color: var(--amber-muted);
+  border-color: color-mix(in srgb, var(--amber) 25%, transparent);
+  background: color-mix(in srgb, var(--amber) 5%, transparent);
 }
 .value-string {
-  color: #94c9a4;
-  border-color: #94c9a438;
-  background: #94c9a40c;
+  color: var(--green-muted);
+  border-color: color-mix(in srgb, var(--green) 25%, transparent);
+  background: color-mix(in srgb, var(--green) 5%, transparent);
 }
 .value-boolean {
-  color: #86b8ef;
-  border-color: #86b8ef38;
-  background: #86b8ef0d;
+  color: var(--blue);
+  border-color: color-mix(in srgb, var(--blue) 25%, transparent);
+  background: color-mix(in srgb, var(--blue) 5%, transparent);
 }
 .value-function,
 .value-class {
@@ -215,16 +247,16 @@ h1 {
 }
 /* A class is a value of its own kind: neither data nor a plain function. */
 .value-class {
-  color: #d6c8fb;
-  border-color: #a596fa4d;
-  background: #a596fa12;
+  color: var(--violet-soft);
+  border-color: color-mix(in srgb, var(--violet) 25%, transparent);
+  background: color-mix(in srgb, var(--violet) 5%, transparent);
 }
 .panel-note {
   padding: 10px 14px;
   display: flex;
   gap: 6px;
   align-items: center;
-  border-top: 1px solid #242630;
+  border-top: 1px solid var(--line-soft);
   line-height: 1.4;
 }
 .mini-dot {
@@ -234,10 +266,10 @@ h1 {
   flex-shrink: 0;
 }
 .violet-dot {
-  background: #a596fa;
+  background: var(--violet);
 }
 .evaluation-panel > .panel-heading {
-  background: #1c1d24;
+  background: var(--card);
 }
 .tone-violet {
   color: var(--violet);
@@ -258,10 +290,10 @@ h1 {
   display: flex;
   gap: 12px;
   align-items: center;
-  background: #f18c9d0d;
+  background: color-mix(in srgb, var(--rose) 5%, transparent);
   padding: 15px 18px;
   color: var(--rose);
-  border-bottom: 1px solid #f18c9d30;
+  border-bottom: 1px solid color-mix(in srgb, var(--rose) 15%, transparent);
 }
 .error-banner > div {
   flex: 1;
@@ -275,20 +307,20 @@ h1 {
   font: 11px/1.7 var(--mono);
   margin: 4px 0 0;
   overflow-wrap: anywhere;
-  color: #d0a0ad;
+  color: var(--text-2);
 }
 .error-banner > .button {
-  border-color: #f18c9d40;
-  background: #f18c9d0b;
+  border-color: color-mix(in srgb, var(--rose) 25%, transparent);
+  background: color-mix(in srgb, var(--rose) 5%, transparent);
   color: var(--rose);
 }
 kbd {
-  border: 1px solid #444654;
+  border: 1px solid var(--line-strong);
   border-bottom-width: 2px;
   border-radius: 4px;
   padding: 3px 6px;
   font-size: 11px;
-  color: #c4bfd8;
+  color: var(--text-2);
   min-width: 25px;
   text-align: center;
 }
@@ -349,7 +381,7 @@ kbd {
 }
 .panel-note {
   font-size: 11px;
-  color: #868b9c;
+  color: var(--text-3);
 }
 .subtle-label {
   font-size: 11px;
@@ -364,15 +396,15 @@ kbd {
 }
 .journey-source-panel,
 .journey-target-panel {
-  border-color: #6884ad !important;
+  border-color: color-mix(in srgb, var(--blue) 70%, var(--card)) !important;
 }
 .journey-source-panel > .panel-heading,
 .journey-target-panel > .panel-heading {
-  background: #242d3c;
+  background: var(--control);
 }
 .journey-source-panel > .panel-heading h2,
 .journey-target-panel > .panel-heading h2 {
-  color: #d2e3ff;
+  color: var(--text);
 }
 .panel-heading {
   position: relative;
@@ -385,7 +417,7 @@ kbd {
   right: 16px;
   width: 20px;
   height: 3px;
-  background: #81b3f6;
+  background: var(--blue);
   border-radius: 1px;
 }
 .value-chip {
@@ -400,10 +432,10 @@ kbd {
   overflow-wrap: anywhere;
 }
 .input-panel .panel-heading {
-  background: #1b2c38;
+  background: var(--control);
 }
 .input-panel .panel-heading h2 {
-  color: #a7d5e5;
+  color: var(--text-2);
 }
 @media (min-width: 901px) and (max-width: 1200px) {
   main {
@@ -465,7 +497,7 @@ body {
   position: absolute;
   border-radius: 1px;
   background: currentColor;
-  color: #cfc8ee;
+  color: var(--text-2);
 }
 .context-card,
 .variable-row,

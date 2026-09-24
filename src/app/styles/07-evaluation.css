@@ -2,27 +2,30 @@
 
 .empty-value {
   padding: 7px 19px;
-  border: 1px dashed #44404e;
+  border: 1px dashed var(--line-strong);
   border-radius: 4px;
-  color: #9994ad;
+  color: var(--text-3);
 }
 .previous-value {
   display: flex;
   gap: 5px;
   align-items: center;
-  color: #8f8274;
+  color: var(--text-3);
   font: 11px var(--mono);
 }
 .previous-value > span {
-  color: #c9a775;
+  color: var(--amber-muted);
 }
 .evaluation-panel {
   display: flex;
   flex-direction: column;
   min-height: 279px;
   flex: 1;
-  background-color: #16181f;
-  background-image: radial-gradient(#848bba19 0.7px, transparent 0.7px);
+  background-color: var(--shell);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--violet) 10%, transparent) 0.7px,
+    transparent 0.7px
+  );
   background-size: 16px 16px;
 }
 .evaluation-stage {
@@ -45,7 +48,7 @@
 .evaluation-content > p {
   font-size: 12px;
   margin: 9px 0 0;
-  color: #a9aabc;
+  color: var(--text-3);
 }
 .evaluation-hint {
   line-height: 1.5;
@@ -55,7 +58,7 @@
   display: flex;
   align-items: center;
   gap: 13px;
-  color: #555b70;
+  color: var(--glyph);
   font: 19px var(--mono);
   padding: 8px 0;
 }
@@ -64,21 +67,21 @@
   place-items: center;
   height: 41px;
   width: 41px;
-  border: 1px solid #41475e;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
-  background: #262c3d7a;
-  color: #a4aecd;
+  background: color-mix(in srgb, var(--hover) 50%, transparent);
+  color: var(--text-2);
   font-size: 15px;
 }
 .result-placeholder {
   height: 41px;
   width: 41px;
-  border: 1px dashed #625874;
+  border: 1px dashed var(--glyph);
   border-radius: 6px;
   display: grid;
   place-items: center;
-  color: #ac9fcb;
-  background: #2f263e50;
+  color: var(--violet-muted);
+  background: color-mix(in srgb, var(--violet) 10%, transparent);
   font-size: 18px;
 }
 .operator-placeholder {
@@ -86,7 +89,7 @@
 }
 .expression-source {
   font: 11px var(--sans);
-  color: #a9a6bb;
+  color: var(--text-3);
   line-height: 1.6;
 }
 .operands {
@@ -102,7 +105,7 @@
   gap: 5px;
 }
 .operand-label {
-  color: #737f9a;
+  color: var(--text-3);
   font: 11px var(--mono);
   max-width: 100px;
   overflow: hidden;
@@ -112,9 +115,9 @@
 .operand-token {
   font: 15px var(--mono);
   padding: 7px 14px;
-  border: 1px solid #81b3f652;
-  background: #81b3f60b;
-  color: #acd1ff;
+  border: 1px solid color-mix(in srgb, var(--blue) 35%, transparent);
+  background: color-mix(in srgb, var(--blue) 5%, transparent);
+  color: var(--blue-soft);
   border-radius: 6px;
   min-width: 40px;
   max-width: 150px;
@@ -124,11 +127,11 @@
 }
 .resolved-expression {
   font: 12px var(--mono);
-  color: #cacddd;
+  color: var(--text-2);
   margin-top: 3px;
 }
 .evaluation-arrow {
-  color: #667087;
+  color: var(--glyph);
   margin: -2px 0;
 }
 .evaluation-result {
@@ -147,11 +150,11 @@
   justify-content: center;
   gap: 18px;
   margin: 7px 0 12px;
-  color: #838aa1;
+  color: var(--text-3);
   font: 20px var(--mono);
 }
 .read-name {
-  color: #bac7de;
+  color: var(--text-2);
 }
 .big-value {
   border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
@@ -166,10 +169,10 @@
   white-space: nowrap;
 }
 .old-big-value {
-  color: #928b8a;
+  color: var(--text-3);
 }
 .equals {
-  color: #65697b;
+  color: var(--glyph);
   font-size: 17px;
 }
 .call-expression {
@@ -203,12 +206,12 @@
 }
 .semantic-label {
   font-size: 13px;
-  color: #c6c7d7;
+  color: var(--text-2);
   margin: 5px 0;
 }
 .loop-flow {
-  border-top: 1px solid #292d3b;
-  background: #181a22dc;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 86%, transparent);
   padding: 12px 12px 9px;
 }
 .loop-stages {
@@ -221,10 +224,10 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #4f566e;
+  color: var(--glyph);
 }
 .loop-stage {
-  color: #838b9f;
+  color: var(--text-3);
   white-space: nowrap;
   padding: 4px 5px;
   border-radius: 4px;
@@ -241,24 +244,24 @@
     box-shadow 0.2s;
 }
 .loop-stage.stage-done {
-  color: #a79fcf;
-  border-color: #a596fa26;
+  color: var(--violet-muted);
+  border-color: color-mix(in srgb, var(--violet) 15%, transparent);
 }
 .loop-stage.stage-active {
-  color: #e2dbff;
-  background: #a596fa24;
-  border-color: #a596fa80;
-  box-shadow: 0 0 14px #a596fa40;
+  color: var(--text);
+  background: color-mix(in srgb, var(--violet) 15%, transparent);
+  border-color: color-mix(in srgb, var(--violet) 50%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--violet) 25%, transparent);
 }
 .loop-count {
   display: block;
   width: fit-content;
   margin: 0 auto 8px;
   padding: 1px 8px;
-  border: 1px solid #a596fa40;
+  border: 1px solid color-mix(in srgb, var(--violet) 25%, transparent);
   border-radius: 999px;
   font: 11px var(--sans);
-  color: #c9bdfb;
+  color: var(--violet-soft);
   animation: loop-count-in 0.3s ease-out;
 }
 @keyframes loop-count-in {
@@ -299,12 +302,12 @@
   stroke-linecap: round;
 }
 .loop-arc-track {
-  stroke: #343a4d;
+  stroke: var(--line-strong);
   stroke-width: 1.5;
   transition: stroke 0.2s;
 }
 .loop-arc-light {
-  stroke: #e2dbff;
+  stroke: var(--glyph);
   stroke-width: 2;
   stroke-dasharray: 14 200;
   stroke-dashoffset: 14;
@@ -315,16 +318,16 @@
   left: 18px;
   bottom: 14px;
   border: 4px solid transparent;
-  border-bottom: 5px solid #343a4d;
+  border-bottom: 5px solid var(--line-strong);
   border-top: 0;
   transition: border-color 0.2s;
 }
 /* Repeating: light runs the arc, right to left, into the first stage. */
 .loop-returning .loop-arc-track {
-  stroke: #8f7ff0;
+  stroke: color-mix(in srgb, var(--violet) 85%, var(--card));
 }
 .loop-returning .loop-arc-head {
-  border-bottom-color: #c2b3ff;
+  border-bottom-color: var(--violet-soft);
 }
 .loop-returning .loop-arc-light {
   opacity: 1;
@@ -341,34 +344,34 @@
 .loop-exit-mark,
 .loop-lead {
   display: flex;
-  color: #4f566e;
+  color: var(--glyph);
   padding-bottom: 18px;
 }
 .loop-stages > .loop-exit-stage {
   margin-bottom: 18px;
 }
 .loop-exit-stage.stage-active {
-  color: #ffd0d8;
-  background: #f18c9d24;
-  border-color: #f18c9d80;
-  box-shadow: 0 0 14px #f18c9d40;
+  color: var(--text);
+  background: color-mix(in srgb, var(--rose) 15%, transparent);
+  border-color: color-mix(in srgb, var(--rose) 50%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--rose) 25%, transparent);
 }
 .loop-verdict {
   margin: 4px 0 2px;
   text-align: center;
   font-size: 11px;
-  color: #f4b3be;
+  color: var(--rose-soft);
 }
 /* Finished: the loop is off. */
 .loop-finished .loop-stage:not(.loop-exit-stage) {
-  color: #5c6177;
+  color: var(--text-3);
   border-color: transparent;
   background: none;
   box-shadow: none;
 }
 .loop-finished .loop-count {
-  color: #8a8fa6;
-  border-color: #343846;
+  color: var(--text-3);
+  border-color: var(--line-strong);
 }
 @media (prefers-reduced-motion: reduce) {
   .loop-returning .loop-arc-light,
@@ -394,7 +397,7 @@
 }
 .evaluation-hint {
   font-size: 11px;
-  color: #9299ad;
+  color: var(--text-3);
 }
 .loop-stage {
   font-size: 11px;
@@ -412,15 +415,15 @@
 }
 .empty-slot {
   letter-spacing: 4px;
-  color: #778ba9;
+  color: var(--text-3);
 }
 .pending-result {
   font-size: 11px;
-  color: #8391a8;
+  color: var(--text-3);
   font-weight: 400;
 }
 .old-big-value {
-  border: 1px solid #535267;
+  border: 1px solid var(--line-strong);
   padding: 11px 17px;
   border-radius: 6px;
   min-width: 50px;
@@ -430,21 +433,21 @@
 .value-registers {
   margin: 16px 18px 0;
   padding: 11px 13px;
-  border: 1px solid #334155;
-  border-left: 2px solid #688dab;
+  border: 1px solid var(--line-strong);
+  border-left: 2px solid color-mix(in srgb, var(--blue) 70%, var(--card));
   border-radius: 6px;
-  background: #111c27;
+  background: var(--card);
 }
 .register-heading {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  color: #c5d2df;
+  color: var(--text-2);
   font-size: 11px;
   font-weight: 600;
 }
 .register-heading > span {
-  color: #8091a4;
+  color: var(--text-3);
   font-weight: 400;
 }
 .register-cells {
@@ -460,7 +463,7 @@
   min-width: 0;
 }
 .register-cell > span {
-  color: #9eafc1;
+  color: var(--text-2);
   font: 11px var(--font-mono);
   overflow-wrap: anywhere;
 }
@@ -471,10 +474,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 5px 9px;
-  border: 1px solid #50677e;
+  border: 1px solid var(--glyph);
   border-radius: 4px;
-  color: #c6e2f7;
-  background: #1b2d3c;
+  color: var(--text);
+  background: var(--control);
   font: 13px var(--font-mono);
 }
 .template-assembly {
@@ -489,7 +492,7 @@
 .template-fixed {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: #a1d3ad;
+  color: var(--green-muted);
   font: 13px/36px var(--mono);
 }
 .template-insertion {
@@ -534,8 +537,8 @@
 }
 
 .loop-finished .loop-arc-track {
-  stroke: #2a2e3c;
+  stroke: var(--line);
 }
 .loop-finished .loop-arc-head {
-  border-bottom-color: #2a2e3c;
+  border-bottom-color: var(--line);
 }

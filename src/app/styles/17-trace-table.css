@@ -12,7 +12,7 @@
   max-width: 26ch;
   text-align: center;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .table-scroll {
   /* The table's offsets are measured from here when following the run. */
@@ -26,13 +26,13 @@
   margin: 0;
   padding: 6px 12px;
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text-3);
 }
 .trace-table {
   border-collapse: separate;
   border-spacing: 0;
   font: 11px var(--mono);
-  color: #b9bccb;
+  color: var(--text-2);
   white-space: nowrap;
 }
 .trace-table th,
@@ -40,7 +40,7 @@
   padding: 4px 10px;
   text-align: left;
   font-weight: 400;
-  border-bottom: 1px solid #262a35;
+  border-bottom: 1px solid var(--line-soft);
 }
 /* The names stay above the rows, and the line numbers beside them. */
 .trace-table thead {
@@ -49,12 +49,12 @@
   z-index: 2;
 }
 .trace-table thead th {
-  background: #18191f;
+  background: var(--card);
   font: 11px var(--sans);
-  color: var(--muted);
+  color: var(--text-3);
 }
 .trace-table thead tr:last-child th {
-  color: #d6d1e7;
+  color: var(--text);
   font-family: var(--mono);
 }
 .trace-table .table-groups th {
@@ -63,13 +63,13 @@
   font-size: 10px;
 }
 .trace-table .table-box {
-  color: #9fb4d8;
+  color: var(--text-2);
 }
 .trace-table th:first-child {
   position: sticky;
   left: 0;
   z-index: 1;
-  background: #18191f;
+  background: var(--card);
 }
 .trace-table thead th:first-child {
   z-index: 3;
@@ -79,21 +79,21 @@
   border: 0;
   background: none;
   font: 11px var(--sans);
-  color: var(--muted);
+  color: var(--text-3);
   cursor: pointer;
 }
 .trace-table tbody tr {
   cursor: pointer;
 }
 .trace-table tbody tr:hover > * {
-  background: #232631;
+  background: var(--control);
 }
 .trace-table tbody tr[aria-current="step"] > * {
-  background: #a596fa14;
+  background: color-mix(in srgb, var(--violet) 10%, transparent);
 }
 .trace-table tbody tr[aria-current="step"] th {
   /* The same tint, opaque: the line number stays fixed over the row. */
-  background: #232330;
+  background: var(--raised);
   box-shadow: inset 2px 0 var(--violet);
 }
 .trace-table tbody tr[aria-current="step"] th button {
@@ -101,13 +101,13 @@
 }
 /* Spent values are the screen's version of crossing them out. */
 .trace-table .table-value {
-  color: #6f7384;
+  color: var(--text-3);
 }
 .trace-table .table-value[data-current] {
   color: var(--text);
 }
 .trace-table .table-check {
-  color: #c9c3e6;
+  color: var(--text-2);
 }
 .trace-table .table-output {
   color: var(--green);

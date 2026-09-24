@@ -2,8 +2,14 @@
 
 .current-step {
   min-height: 185px;
-  background: linear-gradient(120deg, #a596fa08, transparent 70%), #1b1b24;
-  border: 1px solid #3b344f;
+  background:
+    linear-gradient(
+      120deg,
+      color-mix(in srgb, var(--violet) 5%, transparent),
+      transparent 70%
+    ),
+    var(--card);
+  border: 1px solid var(--line-strong);
   border-radius: 8px;
   padding: 17px 18px;
   flex-shrink: 0;
@@ -23,13 +29,13 @@
 }
 .current-step-top > span:last-child {
   font: 11px var(--sans);
-  color: #89839e;
+  color: var(--text-3);
 }
 .current-step h3 {
   font-size: 13px;
   line-height: 1.5;
   margin: 0 0 8px;
-  color: #e1dff0;
+  color: var(--text);
   font-weight: 550;
   letter-spacing: -0.2px;
   overflow-wrap: anywhere;
@@ -50,11 +56,11 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #9d9cb3;
+  color: var(--text-3);
 }
 .event-route .route-destination {
   color: var(--violet);
-  background: #a596fa10;
+  background: color-mix(in srgb, var(--violet) 5%, transparent);
   padding: 3px 7px;
   border-radius: 4px;
 }
@@ -80,7 +86,7 @@
 }
 .current-step p {
   font-size: 12px;
-  color: #a6a2b8;
+  color: var(--text-3);
   line-height: 1.75;
 }
 .current-step-top {
@@ -94,7 +100,7 @@
   min-height: 0;
   padding: 10px 16px 12px;
   border: 0;
-  border-right: 1px solid #2e3540;
+  border-right: 1px solid var(--line);
   border-radius: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -162,27 +168,27 @@
 }
 .step-changes li {
   padding: 3px 8px;
-  border: 1px solid #343846;
+  border: 1px solid var(--line-strong);
   border-radius: 4px;
-  background: #15171e;
+  background: var(--shell);
   font: 11px/1.4 var(--mono);
-  color: #d5d7e3;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
 }
 .step-changes li[data-kind="created"] {
-  border-color: #78d4b059;
-  color: #a5e6cc;
+  border-color: color-mix(in srgb, var(--green) 35%, transparent);
+  color: var(--green-soft);
 }
 .step-changes li[data-kind="changed"] {
-  border-color: #edbd7a66;
-  color: #f2d2a3;
+  border-color: color-mix(in srgb, var(--amber) 35%, transparent);
+  color: var(--amber-soft);
 }
 .step-changes li[data-kind="removed"] {
-  border-color: #f18c9d59;
-  color: #f4b3be;
+  border-color: color-mix(in srgb, var(--rose) 35%, transparent);
+  color: var(--rose-soft);
 }
 .event-route[hidden] {
   display: none;
