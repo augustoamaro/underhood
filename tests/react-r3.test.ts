@@ -180,3 +180,69 @@ render(<App />);`;
     ).toBe("An");
   });
 });
+
+describe("state set later: a timer, an await, a promise", () => {
+  const page = (code: string) => {
+    const trace = react(code);
+    expect(trace.error).toBeUndefined();
+    return text(trace.steps.at(-1)!.state.react!.dom);
+  };
+  it("renders again after a timer sets state", () => {
+    expect(
+      page(`function App() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const id = setTimeout(() => setN(1), 100);
+    return () => clearTimeout(id);
+  }, []);
+  return <p>{n}</p>;
+}
+render(<App />);`),
+    ).toBe("1");
+  });
+  it("renders again after an await, as when data arrives in an effect", () => {
+    expect(
+      page(`function App() {
+  const [items, setItems] = useState([]);
+  useEffect(() => {
+    async function load() {
+      const data = await Promise.resolve(["a", "b"]);
+      setItems(data);
+    }
+    load();
+  }, []);
+  return <p>{items.length ? items.join(",") : "loading"}</p>;
+}
+render(<App />);`),
+    ).toBe("a,b");
+  });
+  it("renders once for several sets in one task, as React batches them", () => {
+    const trace = react(`function App() {
+  const [a, setA] = useState(0);
+  const [b, setB] = useState(0);
+  useEffect(() => {
+    setTimeout(() => {
+      setA(1);
+      setB(2);
+    }, 10);
+  }, []);
+  return <p>{a + b}</p>;
+}
+render(<App />);`);
+    expect(text(trace.steps.at(-1)!.state.react!.dom)).toBe("3");
+    const renders = trace.steps.filter((s) => s.event.type === "render").length;
+    expect(renders).toBe(2);
+  });
+  it("renders what a timer set before the page waits for a click", () => {
+    const trace = react(`function App() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    setTimeout(() => setN(5), 10);
+  }, []);
+  return <button onClick={() => setN(n + 1)}>{n}</button>;
+}
+render(<App />);`);
+    expect(trace.steps.at(-1)!.event.type).toBe("wait-interaction");
+    expect(text(trace.steps.at(-1)!.state.react!.dom)).toBe("5");
+  });
+});

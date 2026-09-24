@@ -1688,6 +1688,16 @@ export class Interpreter {
         micro.run();
         continue;
       }
+      // A task and its microtasks are done: React renders what they asked
+      // for, all at once, before the next timer (a timer's setState, or one
+      // after an await, renders here).
+      if (
+        this.options.mode === "react" &&
+        this.instances.some((i) => i.dirty)
+      ) {
+        this.drain(this.flushRenders());
+        continue;
+      }
       if (!this.timers.length) return;
       this.timers.sort((a, b) => a.due - b.due || a.order - b.order);
       const timer = this.timers.shift()!;
