@@ -289,4 +289,29 @@ render(<Form />);`);
     await page.interact("accept");
     expect(page.reference.querySelector("p")!.textContent).toBe("Waiting");
   });
+
+  it("renders each component as many times as React does", async () => {
+    const page = await compareWithReact(`function Row({ label }) {
+  console.log("Row", label);
+  return <li>{label}</li>;
+}
+function Child({ onBump }) {
+  const [m, setM] = useState(0);
+  console.log("Child", m);
+  return <button id="both" type="button" onClick={() => { setM(m + 1); onBump(); }}>{m}</button>;
+}
+function List() {
+  const [n, setN] = useState(0);
+  console.log("List", n);
+  return <div>
+    <button id="more" type="button" onClick={() => setN(n + 1)}>More</button>
+    <ul><Row label="a" /><Row label={"n" + n} /></ul>
+    <Child onBump={() => setN(n + 1)} />
+  </div>;
+}
+render(<List />);`);
+    await page.interact("more");
+    await page.interact("both");
+    await page.interact("more");
+  });
 });

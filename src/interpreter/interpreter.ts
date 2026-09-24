@@ -33,6 +33,8 @@ import {
   type FunctionValue,
   type HeapObject,
   type Reference,
+  type RenderAsk,
+  type RenderCause,
   type Evaluated,
   type EventInput,
   type Operand,
@@ -99,6 +101,8 @@ type Instance = {
   }[];
   cursor: number;
   dirty: boolean;
+  /** What its own setters and dispatches asked for since it last rendered. */
+  asked: RenderAsk[];
   rendered: Rendered[];
 };
 /** What may appear on the simulated page; everything else is refused by name. */
@@ -171,7 +175,8 @@ const logical = (assignment: string) =>
 /** The same value, as a box sees it: references and functions by identity. */
 const sameValue = (a: Value, b: Value) =>
   (isReference(a) && isReference(b)) ||
-  (isFunctionValue(a) && isFunctionValue(b))
+  (isFunctionValue(a) && isFunctionValue(b)) ||
+  (isElementValue(a) && isElementValue(b))
     ? a.id === b.id
     : Object.is(a, b);
 /**
@@ -919,7 +924,7 @@ export class Interpreter {
       [given],
       this.reactTree,
       this.rootRendered,
-      "mount",
+      undefined,
     );
     yield* this.applyRemovals();
     this.patch(this.rootRendered, this.reactDom, 0);
@@ -936,7 +941,8 @@ export class Interpreter {
     children: readonly (ElementValue | string | number)[],
     tree: TreeNode[],
     old: Rendered[],
-    reason: "mount" | "state" | "parent",
+    /** The component whose render gave these; none at the root. */
+    parent: string | undefined,
     shared?: { at: number; used: Set<Rendered> },
   ): Run<Rendered[]> {
     const pairing = shared ?? { at: 0, used: new Set<Rendered>() };
@@ -976,7 +982,7 @@ export class Interpreter {
             record.children,
             tree,
             old,
-            reason,
+            parent,
             pairing,
           )),
         );
@@ -1017,7 +1023,7 @@ export class Interpreter {
             record.children,
             tree,
             from?.children ?? [],
-            reason,
+            parent,
           ),
         });
         continue;
@@ -1027,9 +1033,7 @@ export class Interpreter {
           ? before.instance
           : undefined;
       if (before && !kept) this.removals.push(before);
-      out.push(
-        yield* this.renderInstance(kept, record, tree, kept ? reason : "mount"),
-      );
+      out.push(yield* this.renderInstance(kept, record, tree, parent));
     }
     if (!shared) this.removals.push(...old.filter((r) => !pairing.used.has(r)));
     return out;
@@ -1039,20 +1043,9 @@ export class Interpreter {
     kept: Instance | undefined,
     record: ElementRecord,
     tree: TreeNode[],
-    reason: "mount" | "state" | "parent",
+    parent: string | undefined,
   ): Run<Rendered> {
-    const props = [...record.props];
-    if (record.children.length === 1)
-      props.push(["children", record.children[0]]);
-    else if (record.children.length > 1)
-      props.push([
-        "children",
-        this.allocate(
-          "array",
-          record.children.map((c, i): [string, Value] => [String(i), c]),
-          record.node,
-        ).value,
-      ]);
+    const props = this.propsOf(record);
     const instance: Instance = kept ?? {
       node: {
         id: `instance-${this.serial++}`,
@@ -1066,6 +1059,7 @@ export class Interpreter {
       hooks: [],
       cursor: 0,
       dirty: false,
+      asked: [],
       rendered: [],
     };
     if (!kept) {
@@ -1076,6 +1070,21 @@ export class Interpreter {
         );
       this.instances.push(instance);
     }
+    // Why: what its own setters asked for, else its parent, with what the
+    // props it still holds say about the new ones.
+    const cause: RenderCause = !kept
+      ? { kind: "mount" }
+      : kept.asked.length
+        ? {
+            kind: "state",
+            asked: kept.asked.splice(0),
+            ...(parent ? { parent } : {}),
+          }
+        : {
+            kind: "parent",
+            parent: parent ?? "render()",
+            changed: this.changedProps(kept.node.props, props),
+          };
     instance.record = record;
     instance.node.props = props.map(([name, value]) => ({ name, value }));
     instance.node.children = [];
@@ -1089,7 +1098,7 @@ export class Interpreter {
         line: this.line(record.node),
         instanceId: instance.node.id,
         name: record.tag,
-        reason,
+        cause,
       },
       record.node,
     );
@@ -1133,9 +1142,66 @@ export class Interpreter {
       children,
       instance.node.children,
       instance.rendered,
-      kept ? "parent" : "mount",
+      record.tag,
     );
     return { kind: "component", instance, children: instance.rendered };
+  }
+  /** What a component receives: its attributes, and its children as one. */
+  private propsOf(record: ElementRecord): [string, Value][] {
+    const props = [...record.props];
+    if (record.children.length === 1)
+      props.push(["children", record.children[0]]);
+    else if (record.children.length > 1)
+      props.push([
+        "children",
+        this.allocate(
+          "array",
+          record.children.map((c, i): [string, Value] => [String(i), c]),
+          record.node,
+        ).value,
+      ]);
+    return props;
+  }
+  /** The props that differ from last render, compared as React.memo would. */
+  private changedProps(
+    before: { name: string; value: Value }[],
+    after: [string, Value][],
+  ): { name: string; before: string; after: string }[] {
+    const was = (name: string) => before.find((p) => p.name === name)?.value;
+    const is = (name: string) => after.find(([n]) => n === name)?.[1];
+    const names = new Set([
+      ...before.map((p) => p.name),
+      ...after.map(([n]) => n),
+    ]);
+    const changed = [...names].filter((n) => !sameValue(was(n), is(n)));
+    if (!changed.length) return [];
+    const heap = this.heapSnapshot();
+    return changed.map((name) => ({
+      name,
+      before: formatValue(was(name), heap),
+      after: formatValue(is(name), heap),
+    }));
+  }
+  /** A setter call as the step names it: short enough to read in a title. */
+  private asking(
+    hook: HookKind,
+    index: number,
+    node: t.Node,
+    fallback: string,
+  ): RenderAsk {
+    const call = t.isCallExpression(node) ? node : undefined;
+    const name = call ? this.text(call.callee) : fallback;
+    const written = call ? this.text(call) : `${fallback}(…)`;
+    return {
+      hook,
+      index,
+      line: this.line(node),
+      name,
+      call:
+        written.length <= 40 && !written.includes("\n")
+          ? written
+          : `${name}(…)`,
+    };
   }
   /**
    * useState: a slot per call, in order. The argument is worked out on every
@@ -1159,7 +1225,49 @@ export class Interpreter {
       const initial = isFunctionValue(given)
         ? (yield* this.callFunction(call, given, [])).value
         : given;
-      instance.hooks.push({ kind: "state", value: initial, pending: [] });
+      const slot: Instance["hooks"][number] = {
+        kind: "state",
+        value: initial,
+        pending: [],
+      };
+      // Made once: the same function on every render, as React promises,
+      // so a child given it sees the same prop.
+      slot.fn = this.makeNative("setState", ["valor"], (args, node) => {
+        if (this.rendering)
+          throw new InterpreterError(
+            `${instance.node.name} sets its state while it renders, which asks for another render, and another. Set state in a handler instead.`,
+            this.line(node),
+          );
+        const next = args[0]?.value;
+        // React's own shortcut: with nothing else asked for yet, a value that
+        // is the same as the current one (Object.is) needs no render. An array
+        // changed in place is still the same array.
+        const same =
+          !slot.pending.length &&
+          !isFunctionValue(next) &&
+          sameValue(next, slot.value);
+        if (!same) {
+          slot.pending.push(next);
+          instance.dirty = true;
+          instance.asked.push(this.asking("state", index, node, "setState"));
+        }
+        this.emit(
+          {
+            type: "state-queue",
+            line: this.line(node),
+            name: instance.node.name,
+            index,
+            value: next,
+            ...(same ? { same: true } : {}),
+          },
+          node,
+        );
+        return {
+          value: undefined,
+          source: { kind: "code", line: this.line(node) },
+        };
+      });
+      instance.hooks.push(slot);
     }
     const slot = instance.hooks[index];
     // What was asked for since the last render, one after the other.
@@ -1173,45 +1281,11 @@ export class Interpreter {
       { type: "hook-state", line, index, value: slot.value, first },
       call,
     );
-    const setter = this.makeNative("setState", ["valor"], (args, node) => {
-      if (this.rendering)
-        throw new InterpreterError(
-          `${instance.node.name} sets its state while it renders, which asks for another render, and another. Set state in a handler instead.`,
-          this.line(node),
-        );
-      const next = args[0]?.value;
-      // React's own shortcut: with nothing else asked for yet, a value that
-      // is the same as the current one (Object.is) needs no render. An array
-      // changed in place is still the same array.
-      const same =
-        !slot.pending.length &&
-        !isFunctionValue(next) &&
-        sameValue(next, slot.value);
-      if (!same) {
-        slot.pending.push(next);
-        instance.dirty = true;
-      }
-      this.emit(
-        {
-          type: "state-queue",
-          line: this.line(node),
-          name: instance.node.name,
-          index,
-          value: next,
-          ...(same ? { same: true } : {}),
-        },
-        node,
-      );
-      return {
-        value: undefined,
-        source: { kind: "code", line: this.line(node) },
-      };
-    });
     return this.allocate(
       "array",
       [
         ["0", slot.value],
-        ["1", setter],
+        ["1", slot.fn!],
       ],
       call,
     );
@@ -1258,6 +1332,7 @@ export class Interpreter {
           );
         slot.pending.push(args[0]?.value);
         instance.dirty = true;
+        instance.asked.push(this.asking("reducer", index, node, "dispatch"));
         this.emit(
           {
             type: "state-queue",
@@ -1315,7 +1390,7 @@ export class Interpreter {
         this.parentOf(instance.node, this.reactTree) ?? this.reactTree;
       const at = parent.indexOf(instance.node);
       const holder: TreeNode[] = [];
-      yield* this.renderInstance(instance, instance.record, holder, "state");
+      yield* this.renderInstance(instance, instance.record, holder, undefined);
       if (at >= 0) parent[at] = instance.node;
       yield* this.applyRemovals();
       this.patch(instance.rendered, where.container, where.index);

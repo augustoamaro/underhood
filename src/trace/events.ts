@@ -20,6 +20,31 @@ export type ElementValue = { kind: "element"; id: string; tag: string };
 export type Mode = "js" | "react";
 /** useState, useEffect, useRef and useReducer, as React keeps them. */
 export type HookKind = "state" | "effect" | "ref" | "reducer";
+/** A setter or dispatch call that asked for a render, as the program wrote it. */
+export type RenderAsk = {
+  hook: HookKind;
+  index: number;
+  line: number;
+  /** The call as written, `setCount(count + 1)`, or `setCount(…)` when long. */
+  call: string;
+  /** What was called: `setCount`. */
+  name: string;
+};
+/** Why a component rendered, or did not. */
+export type RenderCause =
+  | { kind: "mount" }
+  | {
+      kind: "state";
+      asked: RenderAsk[];
+      /** Its parent rendered in the same flush: one render, both causes. */
+      parent?: string;
+    }
+  | {
+      kind: "parent";
+      parent: string;
+      changed: { name: string; before: string; after: string }[];
+    }
+  | { kind: "memo-skip"; parent: string };
 /** A mounted component, as the Components card shows it. */
 export type TreeNode = {
   id: string;
@@ -275,7 +300,7 @@ type EventPayload =
       type: "render";
       instanceId: string;
       name: string;
-      reason: "mount" | "state" | "parent";
+      cause: RenderCause;
     }
   | {
       type: "hook-state";

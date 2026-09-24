@@ -51,7 +51,7 @@ describe("state, a click, and another render", () => {
       .map((s) => s.event);
     expect(after.filter((e) => e.type === "state-queue")).toHaveLength(1);
     expect(after.filter((e) => e.type === "render")).toMatchObject([
-      { reason: "state" },
+      { cause: { kind: "state" } },
     ]);
     // One text node changed. Nothing was created, nothing removed.
     expect(
@@ -79,7 +79,7 @@ describe("state, a click, and another render", () => {
     expect(text(trace.steps.at(-1)!.state.react!.dom)).toBe("Valor: 1Somar");
     expect(
       trace.steps.filter(
-        (s) => s.event.type === "render" && s.event.reason === "state",
+        (s) => s.event.type === "render" && s.event.cause.kind === "state",
       ),
     ).toHaveLength(1);
   });

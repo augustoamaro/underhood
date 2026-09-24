@@ -593,20 +593,52 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         tone: "rose",
         route: ["Browser", "Gone"],
       };
-    case "render":
+    case "render": {
+      const { cause, name } = event;
+      const parentSaid = (parent: string) =>
+        parent === "render()"
+          ? "render() was called again"
+          : `its parent ${parent} rendered`;
+      const names = (list: string[]) =>
+        list.length === 1
+          ? list[0]
+          : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
+      let title: string;
+      let detail: string;
+      if (cause.kind === "state") {
+        const [one] = cause.asked;
+        const who =
+          cause.asked.length === 1
+            ? `${one.call} asked for it (line ${one.line})`
+            : `${names([...new Set(cause.asked.map((a) => a.name))])} asked for it`;
+        title = `Render ${name} again: ${who}${cause.parent ? `, and ${parentSaid(cause.parent)}` : ""}.`;
+        detail =
+          "Setting state asked React for this render. The function runs again from the top, and each hook hands back what React kept, with what was asked for applied.";
+      } else if (cause.kind === "parent" && cause.changed.length) {
+        const [one] = cause.changed;
+        const what =
+          cause.changed.length === 1 && one.name !== "children"
+            ? `${one.name} changed (${one.before} → ${one.after})`
+            : `${names(cause.changed.map((c) => c.name))} changed`;
+        title = `Render ${name} again: ${parentSaid(cause.parent)}, and ${what}.`;
+        detail =
+          "When a component renders, React renders every component in what it returned. This time a prop is different, so there is something new to show.";
+      } else if (cause.kind === "parent" || cause.kind === "memo-skip") {
+        title = `Render ${name} again: ${parentSaid(cause.parent)}. Its props are the same as before.`;
+        detail = `React renders every child of a component that rendered, even when its props are the same. React.memo(${name}) would skip this render.`;
+      } else {
+        title = `Render ${name}: call it like any function.`;
+        detail =
+          "A component is a function. React calls it with its props and keeps what it returns: a description of what should be on the page. Nothing is on the page yet.";
+      }
       return {
-        title:
-          event.reason === "mount"
-            ? `Render ${event.name}: call it like any function.`
-            : event.reason === "state"
-              ? `Render ${event.name} again: its state changed.`
-              : `Render ${event.name} again: its parent rendered.`,
-        detail:
-          "A component is a function. React calls it with its props and keeps what it returns: a description of what should be on the page. Nothing is on the page yet.",
+        title,
+        detail,
         label: "Render component",
         tone: "violet",
-        route: ["React", event.name],
+        route: ["React", name],
       };
+    }
     case "element":
       return {
         title: `<${event.tag}> becomes an element.`,

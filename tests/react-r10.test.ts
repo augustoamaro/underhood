@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+import { interpret } from "../src/interpreter/interpreter";
+import { describeEvent } from "../src/trace/describeEvent";
+import type { DomNode, Interaction } from "../src/trace/events";
+
+const react = (code: string, interactions: Interaction[] = []) =>
+  interpret(code, { mode: "react", interactions });
+const all = (nodes: DomNode[], tag: string): DomNode[] =>
+  nodes.flatMap((n) => [
+    ...(n.tag === tag ? [n] : []),
+    ...all(n.children, tag),
+  ]);
+/** Click the nth button of the page as it stands, one click after another. */
+const clicking = (code: string, buttons: number[]) => {
+  const done: Interaction[] = [];
+  for (const n of buttons) {
+    const page = react(code, done).steps.at(-1)!.state.react!.dom;
+    done.push({ kind: "click", target: all(page, "button")[n].id });
+  }
+  const trace = react(code, done);
+  expect(trace.error).toBeUndefined();
+  return trace;
+};
+/** The render steps after the last click, as the learner reads them. */
+const lastRenders = (trace: ReturnType<typeof react>) => {
+  const from = trace.steps.findLastIndex((s) => s.event.type === "interaction");
+  return trace.steps
+    .slice(from)
+    .filter((s) => s.event.type === "render")
+    .map((s) => describeEvent(s.event).title);
+};
+
+const list = `function Row({ label }) {
+  return <li>{label}</li>;
+}
+function List() {
+  const [n, setN] = useState(0);
+  return (
+    <div>
+      <button onClick={() => setN(n + 1)}>More</button>
+      <ul>
+        <Row label="a" />
+        <Row label={"n" + n} />
+      </ul>
+    </div>
+  );
+}
+render(<List />);`;
+
+describe("why a component rendered", () => {
+  it("names the setter call, and the line it is on", () => {
+    expect(lastRenders(clicking(list, [0]))[0]).toBe(
+      "Render List again: setN(n + 1) asked for it (line 8).",
+    );
+  });
+  it("names every setter when a handler asks more than once", () => {
+    const code = `function Form() {
+  const [a, setA] = useState(0);
+  const [b, setB] = useState(0);
+  return <button onClick={() => { setA(1); setB(1); }}>{a + b}</button>;
+}
+render(<Form />);`;
+    expect(lastRenders(clicking(code, [0]))[0]).toBe(
+      "Render Form again: setA and setB asked for it.",
+    );
+  });
+  it("names the dispatch call of a reducer", () => {
+    const code = `function Todos() {
+  const [n, dispatch] = useReducer((s, a) => s + a.by, 0);
+  return <button onClick={() => dispatch({ by: 2 })}>{n}</button>;
+}
+render(<Todos />);`;
+    expect(lastRenders(clicking(code, [0]))[0]).toBe(
+      "Render Todos again: dispatch({ by: 2 }) asked for it (line 3).",
+    );
+  });
+  it("says which prop changed, and which children got the same ones", () => {
+    const [, same, changed] = lastRenders(clicking(list, [0]));
+    expect(same).toBe(
+      "Render Row again: its parent List rendered. Its props are the same as before.",
+    );
+    expect(changed).toBe(
+      'Render Row again: its parent List rendered, and label changed ("n0" → "n1").',
+    );
+  });
+  it("names memo in the detail of a render that changed nothing", () => {
+    const trace = clicking(list, [0]);
+    const step = trace.steps.findLast(
+      (s) =>
+        s.event.type === "render" &&
+        s.event.cause.kind === "parent" &&
+        !s.event.cause.changed.length,
+    )!;
+    expect(describeEvent(step.event).detail).toContain(
+      "React.memo(Row) would skip this render.",
+    );
+  });
+  it("renders a child once when both it and its parent asked, and says both", () => {
+    const code = `function Child({ onBump }) {
+  const [m, setM] = useState(0);
+  return <button onClick={() => { setM(m + 1); onBump(); }}>{m}</button>;
+}
+function Parent() {
+  const [n, setN] = useState(0);
+  return <div>{n}<Child onBump={() => setN(n + 1)} /></div>;
+}
+render(<Parent />);`;
+    expect(lastRenders(clicking(code, [0]))).toEqual([
+      "Render Parent again: setN(n + 1) asked for it (line 7).",
+      "Render Child again: setM(m + 1) asked for it (line 3), and its parent Parent rendered.",
+    ]);
+  });
+});
+
+describe("setters stay the same function", () => {
+  it("hands back the very same setter on every render", () => {
+    const code = `let first;
+function App() {
+  const [n, setN] = useState(0);
+  if (!first) first = setN;
+  console.log(first === setN);
+  return <button onClick={() => setN(n + 1)}>{n}</button>;
+}
+render(<App />);`;
+    const trace = clicking(code, [0, 0]);
+    expect(trace.steps.at(-1)!.state.console.map((e) => e.values[0])).toEqual([
+      true,
+      true,
+      true,
+    ]);
+  });
+});
