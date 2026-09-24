@@ -56,8 +56,16 @@ Chromium headless (a janela do Chrome minimizada parava a renderização e
 fazia as capturas mentirem), comparados pixel a pixel antes e depois de
 cada etapa.
 
-Em aberto: C2 (comprimento dos exemplos / passo por linha), C12 (caminho de
-Tab até os cards) e o editor com destaque de sintaxe enquanto se digita.
+## Terceira leva
+
+| ID | Estado | O que mudou |
+| --- | --- | --- |
+| C2 | Corrigido | Next line (botão ao lado do Step, ou Shift + →) roda o resto de uma linha, com as funções que ela chama, e para antes num breakpoint dentro delas (5 testes). Template strings caiu de 873 passos para 81; cada exemplo se percorre em 2 a 26 linhas |
+| C12 | Corrigido | O primeiro Tab mostra "Skip to the cards" e leva o foco ao card de código |
+| Editor | Corrigido | O campo é transparente sobre as mesmas linhas destacadas e numeradas da vista: entrar em edição não move nada (medido: a linha 1 fica em 89, 259 nos dois modos) |
+| C10 | Refinado | Mensagens do parser que já terminavam em ponto saíam com ponto e vírgula juntos |
+
+Nada em aberto desta passada.
 
 ## Resultado em uma linha
 
