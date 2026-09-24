@@ -57,6 +57,7 @@ const allowed = new Set([
   "BooleanLiteral",
   "NullLiteral",
   "BinaryExpression",
+  "SequenceExpression",
   "LogicalExpression",
   "UnaryExpression",
   "UpdateExpression",

@@ -165,3 +165,18 @@ describe("conditional (ternary) expression", () => {
     ).toEqual(["zero", "ok"]);
   });
 });
+
+describe("the comma: several expressions, the last one's value", () => {
+  it("moves two indexes in one for, as two pointers do", () => {
+    expect(
+      output(
+        "for (let i = 0, j = 3; i < j; i++, j--) {\n  console.log(i, j);\n}",
+      ),
+    ).toEqual(["0 3", "1 2"]);
+  });
+  it("evaluates left to right and gives the last value", () => {
+    expect(
+      output("let a = 0;\nconst b = (a++, a++, a * 10);\nconsole.log(a, b);"),
+    ).toEqual(["2 20"]);
+  });
+});

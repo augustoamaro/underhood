@@ -3985,6 +3985,16 @@ export class Interpreter {
       };
       return resumed;
     }
+    // a, b, c: each in turn, and the value is the last one's.
+    if (t.isSequenceExpression(node)) {
+      let last: Evaluated = {
+        value: undefined,
+        source: { kind: "evaluation" },
+      };
+      for (const expression of node.expressions)
+        last = yield* this.evaluate(expression);
+      return last;
+    }
     if (t.isNewExpression(node)) {
       if (this.isArrayConstructor(node)) return yield* this.arrayOf(node);
       const target = yield* this.evaluate(node.callee as t.Expression);
