@@ -6,12 +6,10 @@ import type { Change } from "../trace/changes";
 import { useJourney } from "../animation/useJourney";
 export function CurrentStep({
   event,
-  index,
   changes,
   interactionLimitReached = false,
 }: {
   event?: ExecutionEvent;
-  index: number;
   /** What this step changed, shown once its values have arrived. */
   changes: Change[];
   interactionLimitReached?: boolean;
@@ -40,7 +38,9 @@ export function CurrentStep({
         </span>
         <span>
           {event
-            ? `Step ${String(index + 1).padStart(2, "0")}`
+            ? event.line
+              ? `Line ${event.line}`
+              : ""
             : "One event at a time"}
         </span>
       </div>

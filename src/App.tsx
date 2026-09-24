@@ -394,7 +394,7 @@ export default function App() {
                             : interactionLimitReached
                               ? "Interaction limit reached"
                               : event?.type === "wait-interaction"
-                                ? "Waiting for your click"
+                                ? "Your turn, in the Browser"
                                 : pendingInput
                                   ? "Waiting for input"
                                   : playing
@@ -577,7 +577,6 @@ export default function App() {
                 <CurrentStep
                   event={event}
                   interactionLimitReached={interactionLimitReached}
-                  index={index}
                   changes={describeChanges(
                     trace.steps[index - 1]?.state ?? initialState,
                     state,
