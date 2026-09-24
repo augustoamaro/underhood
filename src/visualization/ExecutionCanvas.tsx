@@ -775,7 +775,6 @@ function CanvasScene(p: Props) {
           nodesConnectable={false}
           deleteKeyCode={null}
           colorMode="dark"
-          proOptions={{ hideAttribution: true }}
           panOnDrag
           zoomOnDoubleClick={false}
           zoomOnScroll

@@ -58,10 +58,14 @@
   outline: 2px solid #a596fa;
   outline-offset: 8px;
 }
+/* React Flow's credit stays on the canvas (its authors ask that only Pro
+   subscribers remove it), but beneath the cards: a card that reaches the
+   corner covers the credit instead of the credit covering the card. */
 .execution-canvas .react-flow__attribution {
-  font-size: 11px;
-  background: #17202b;
-  color: #758da6;
+  z-index: 3;
+  font-size: 10px;
+  background: none;
+  opacity: 0.7;
 }
 .runtime-card {
   position: relative;
