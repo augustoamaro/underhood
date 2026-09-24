@@ -1064,7 +1064,11 @@ export class Interpreter {
     );
     return { kind: "component", instance, children: instance.rendered };
   }
-  /** useState: a slot per call, in order; the argument counts only once. */
+  /**
+   * useState: a slot per call, in order. The argument is worked out on every
+   * render, as any JavaScript argument is, but counts only on the first; a
+   * function there is the lazy form, called on the first render only.
+   */
   private *useState(call: t.CallExpression): Run<Evaluated> {
     const line = this.line(call);
     const instance = this.rendering;
@@ -1075,10 +1079,13 @@ export class Interpreter {
       );
     const index = instance.cursor++;
     const first = index >= instance.hooks.length;
+    const given = call.arguments[0]
+      ? (yield* this.evaluate(call.arguments[0])).value
+      : undefined;
     if (first) {
-      const initial = call.arguments[0]
-        ? (yield* this.evaluate(call.arguments[0])).value
-        : undefined;
+      const initial = isFunctionValue(given)
+        ? (yield* this.callFunction(call, given, [])).value
+        : given;
       instance.hooks.push({ kind: "state", value: initial, pending: [] });
     }
     const slot = instance.hooks[index];
