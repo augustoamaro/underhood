@@ -19,7 +19,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-2);
   font-weight: 550;
 }
@@ -27,12 +27,12 @@
   color: var(--blue);
 }
 .transfer-count {
-  font: 11px var(--sans);
+  font: var(--size-caption) var(--sans);
   background: var(--hover);
   border: 1px solid var(--line-strong);
   color: var(--text-3);
   padding: 2px 7px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   margin-left: 3px;
 }
 .transfer-tools {
@@ -51,7 +51,7 @@
   align-items: center;
   border: 0;
   background: none;
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
   padding: 2px 0;
 }
@@ -75,7 +75,7 @@
   padding: 10px 13px;
   background: var(--raised);
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   min-width: 0;
   color: var(--text-2);
   transition:
@@ -92,7 +92,7 @@
   display: grid;
   place-items: center;
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--control);
   color: var(--text-3);
   flex-shrink: 0;
@@ -105,7 +105,7 @@
   flex: 1;
 }
 .station-role {
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
   display: flex;
   gap: 6px;
@@ -114,7 +114,7 @@
   color: var(--text-2);
 }
 .transfer-station strong {
-  font: 12px var(--mono);
+  font: var(--size-ui) var(--mono);
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -123,7 +123,7 @@
 .station-port {
   border: 1px solid var(--glyph);
   background: var(--card);
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
   width: 6px;
   height: 6px;
   flex-shrink: 0;
@@ -158,7 +158,7 @@
   min-height: 47px;
   padding: 8px 15px;
   border: 1px solid color-mix(in srgb, currentColor 62%, var(--line-soft));
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, currentColor 9%, var(--raised));
   box-shadow:
     inset 0 1px 0 #ffffff09,
@@ -167,7 +167,7 @@
   min-width: 0;
 }
 .cartridge-label {
-  font: 11px var(--mono);
+  font: var(--size-caption) var(--mono);
   opacity: 0.8;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -175,7 +175,7 @@
   max-width: 65px;
 }
 .payload-cartridge code {
-  font: 600 17px var(--mono);
+  font: 600 var(--size-value) var(--mono);
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -214,15 +214,15 @@
   color: var(--glyph);
 }
 .resting-route b {
-  font: 12px var(--sans);
+  font: var(--size-ui) var(--sans);
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 8px 16px;
   background: var(--raised);
   color: var(--text-2);
 }
 .transfer-resting p {
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
   margin: 0;
   text-align: center;
@@ -294,7 +294,7 @@
   place-items: center;
   width: 18px;
   height: 18px;
-  font: 11px/1 var(--mono);
+  font: var(--size-caption)/1 var(--mono);
   border: 1px solid color-mix(in srgb, currentColor 45%, var(--line-soft));
   border-radius: 50%;
   background: var(--raised);
@@ -312,7 +312,7 @@
   left: 0;
   translate: -50% -50%;
   border: 1px solid currentColor;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--hover);
   box-shadow:
     0 0 0 3px var(--card),
@@ -325,13 +325,13 @@
   will-change: transform;
 }
 .rail-packet code {
-  font: 600 13px var(--mono);
+  font: 600 var(--size-body) var(--mono);
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .packet-label {
-  font: 11px var(--mono);
+  font: var(--size-caption) var(--mono);
   max-width: 65px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -361,14 +361,14 @@
     margin-bottom: 14px;
   }
   .transfer-dock-heading > div:first-child {
-    font-size: 11px;
+    font-size: var(--size-caption);
     gap: 5px;
   }
   .transfer-tools {
     gap: 8px;
   }
   .transfer-tools button {
-    font-size: 11px;
+    font-size: var(--size-caption);
     gap: 4px;
   }
   .transfer-tools button:first-child {
@@ -380,7 +380,7 @@
     height: 14px;
   }
   .transfer-count {
-    font-size: 11px;
+    font-size: var(--size-caption);
     padding: 2px 4px;
   }
   .transfer-itinerary {
@@ -397,10 +397,10 @@
   .station-role {
     flex-direction: column;
     gap: 1px;
-    font-size: 11px;
+    font-size: var(--size-caption);
   }
   .transfer-station strong {
-    font-size: 11px;
+    font-size: var(--size-caption);
   }
   .station-port {
     display: none;
@@ -412,22 +412,22 @@
     min-height: 42px;
   }
   .cartridge-label {
-    font-size: 11px;
+    font-size: var(--size-caption);
     max-width: 44px;
   }
   .payload-cartridge code {
-    font-size: 13px;
+    font-size: var(--size-body);
   }
   .resting-route,
   .resting-route > span {
     gap: 9px;
   }
   .resting-route b {
-    font-size: 11px;
+    font-size: var(--size-caption);
     padding: 6px 9px;
   }
   .transfer-resting p {
-    font-size: 11px;
+    font-size: var(--size-caption);
     max-width: 32ch;
     line-height: 1.6;
   }
@@ -465,7 +465,7 @@
   height: 29px;
 }
 .runtime-workspace .station-role {
-  font-size: 11px;
+  font-size: var(--size-caption);
 }
 @media (min-width: 901px) and (max-width: 1200px) {
   .runtime-workspace .station-icon {
@@ -546,7 +546,7 @@
   min-width: 0;
 }
 .hud-top .transfer-station strong {
-  font-size: 12px;
+  font-size: var(--size-ui);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -570,7 +570,7 @@
   padding: 0 10px;
 }
 .hud-top .payload-cartridge code {
-  font-size: 13px;
+  font-size: var(--size-body);
 }
 .hud-top .transfer-resting {
   display: flex;
@@ -586,7 +586,7 @@
 }
 .hud-top .resting-route b {
   padding: 4px 9px;
-  font-size: 11px;
+  font-size: var(--size-caption);
 }
 .hud-top .resting-route svg {
   width: 15px;
@@ -641,7 +641,7 @@
 .hud-top .transfer-tools button {
   height: 32px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 .hud-top .transfer-tools button:hover:not(:disabled) {
   background: var(--control);

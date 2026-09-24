@@ -20,12 +20,12 @@
   margin: auto;
   max-width: 26ch;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
 }
 .heap-object {
   border: 1px solid var(--ref-line);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--ref-surface);
   transition: opacity 0.2s;
 }
@@ -38,11 +38,11 @@
   justify-content: space-between;
   padding: 7px 10px;
   border-bottom: 1px solid var(--ref-line);
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-2);
 }
 .heap-object-title code {
-  font: 12px var(--mono);
+  font: var(--size-ui) var(--mono);
   color: var(--ref-text);
 }
 .heap-entries .heap-entry {
@@ -53,7 +53,7 @@
   padding: 0 10px;
 }
 .heap-key {
-  font: 12px var(--mono);
+  font: var(--size-ui) var(--mono);
   color: var(--text);
 }
 /* Arrays: a row of cells, the index above each value. */
@@ -71,7 +71,7 @@
   min-width: 40px;
 }
 .heap-cells .heap-key {
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
 }
 .heap-cells .value-chip {
@@ -80,15 +80,15 @@
   text-align: center;
 }
 .heap-none {
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
 }
 .heap-length {
   margin-left: 10px;
   padding: 1px 6px;
   border: 1px solid var(--ref-line);
-  border-radius: 4px;
-  font: 11px var(--sans);
+  border-radius: var(--radius-sm);
+  font: var(--size-caption) var(--sans);
   color: var(--text-2);
 }
 /* A reference is an address, not a value. */
@@ -135,11 +135,11 @@
   flex-direction: column;
 }
 .loop-clock {
-  font: 11px var(--sans);
+  font: var(--size-caption) var(--sans);
   color: var(--text-2);
 }
 .loop-clock b {
-  font: 13px var(--mono);
+  font: var(--size-body) var(--mono);
   color: var(--text);
 }
 .loop-body {
@@ -156,7 +156,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-2);
   margin-bottom: 6px;
 }
@@ -175,9 +175,9 @@
   gap: 8px;
   padding: 5px 9px;
   border: 1px solid var(--ref-line);
-  border-radius: 5px;
+  border-radius: var(--radius-md);
   background: var(--ref-surface);
-  font: 11px var(--mono);
+  font: var(--size-caption) var(--mono);
   color: var(--text);
 }
 /* The one that goes next is the point of the card. */
@@ -189,12 +189,12 @@
   border-color: color-mix(in srgb, var(--amber) 35%, transparent);
 }
 .loop-due {
-  font: 10px var(--sans);
+  font: var(--size-caption) var(--sans);
   color: var(--text-2);
 }
 .loop-queue-empty {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
 }
 
@@ -202,7 +202,7 @@
 .mode-switch {
   display: flex;
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -211,7 +211,7 @@
   padding: 0 11px;
   border: 0;
   background: transparent;
-  font: 12px var(--sans);
+  font: var(--size-ui) var(--sans);
   color: var(--text-3);
   cursor: pointer;
 }
@@ -252,15 +252,15 @@
   gap: 6px;
   padding: 6px 9px;
   border: 1px solid var(--line-strong);
-  border-radius: 5px;
+  border-radius: var(--radius-md);
   background: var(--card);
 }
 .component-name {
-  font: 12px var(--mono);
+  font: var(--size-ui) var(--mono);
   color: var(--violet-soft);
 }
 .component-prop {
-  font: 11px var(--mono);
+  font: var(--size-caption) var(--mono);
   color: var(--text-3);
 }
 .component-prop b {
@@ -271,8 +271,8 @@
 .browser-address {
   padding: 2px 9px;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  font: 10px var(--mono);
+  border-radius: 999px;
+  font: var(--size-caption) var(--mono);
   color: var(--text-3);
 }
 /* A page inside the app: light, like the browser it stands for. */
@@ -318,13 +318,13 @@
 }
 .browser-blank {
   color: #8d8b84;
-  font-size: 12px;
+  font-size: var(--size-ui);
 }
 .component-hooks {
   list-style: none;
   margin: 4px 0 0 10px;
   padding: 0;
-  font: 11px var(--mono);
+  font: var(--size-caption) var(--mono);
   color: var(--text-2);
 }
 .component-hooks b {

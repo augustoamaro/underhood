@@ -25,7 +25,7 @@
   background: var(--violet);
   display: grid;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   color: var(--on-accent);
 }
 .brand-period {
@@ -69,18 +69,18 @@
     gap: 0;
   }
   .nav-button {
-    font-size: 11px;
+    font-size: var(--size-caption);
     gap: 6px;
   }
 }
 .header-nav {
-  font-size: 12px;
+  font-size: var(--size-ui);
 }
 .runtime-workspace {
   min-width: 0;
   background: var(--shell);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 @media (max-width: 900px) {
   .runtime-workspace {
@@ -177,7 +177,7 @@ main.workspace {
   list-style: none;
   cursor: pointer;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 .mobile-actions summary::-webkit-details-marker {
   display: none;
@@ -193,7 +193,7 @@ main.workspace {
   padding: 6px;
   background: var(--raised);
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 12px 32px #0008;
 }
 .mobile-actions nav button {
@@ -205,9 +205,9 @@ main.workspace {
   padding: 8px 10px;
   text-align: left;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
-  font-size: 12px;
+  font-size: var(--size-ui);
 }
 .mobile-actions nav button:hover {
   background: color-mix(in srgb, var(--violet) 10%, transparent);
@@ -227,7 +227,7 @@ main.workspace {
   justify-content: space-between;
   gap: 12px;
   padding: 8px 16px;
-  font-size: 12px;
+  font-size: var(--size-ui);
   color: var(--amber-soft);
   border-top: 1px solid color-mix(in srgb, var(--amber) 25%, transparent);
 }
@@ -258,7 +258,7 @@ main.workspace {
     text-align: left;
     background: var(--card);
     color: var(--text);
-    font-size: 12px;
+    font-size: var(--size-ui);
   }
   .step-details-toggle span {
     overflow: hidden;

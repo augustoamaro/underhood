@@ -6,7 +6,7 @@
 .help-lead {
   margin: 8px 0 4px;
   max-width: 60ch;
-  font-size: 13px;
+  font-size: var(--size-body);
   line-height: 1.55;
   color: var(--text-2);
 }
@@ -19,7 +19,7 @@
   padding: 7px 0;
 }
 .help-dialog .help-rows dt {
-  font-size: 12px;
+  font-size: var(--size-ui);
   font-weight: 550;
   color: var(--text);
 }
@@ -31,7 +31,7 @@
   margin: 0;
   padding-top: 8px;
   border-top: 1px solid var(--line-soft);
-  font-size: 12px;
+  font-size: var(--size-ui);
   line-height: 1.6;
   color: var(--text-2);
 }

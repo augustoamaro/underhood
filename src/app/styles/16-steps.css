@@ -11,7 +11,7 @@
   margin: auto;
   max-width: 24ch;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
 }
 .steps-list {
@@ -25,7 +25,7 @@
 }
 .steps-earlier {
   padding: 4px 14px 8px;
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
 }
 .steps-list button {
@@ -51,7 +51,7 @@
 }
 .steps-number,
 .steps-line {
-  font: 11px var(--sans);
+  font: var(--size-caption) var(--sans);
   color: var(--text-3);
 }
 .steps-number {
@@ -62,7 +62,7 @@
   opacity: 0.6;
 }
 .steps-what {
-  font-size: 12px;
+  font-size: var(--size-ui);
   line-height: 1.35;
   color: var(--text-2);
 }

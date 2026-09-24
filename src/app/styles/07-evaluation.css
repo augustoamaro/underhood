@@ -3,7 +3,7 @@
 .empty-value {
   padding: 7px 19px;
   border: 1px dashed var(--line-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: var(--text-3);
 }
 .previous-value {
@@ -11,7 +11,7 @@
   gap: 5px;
   align-items: center;
   color: var(--text-3);
-  font: 11px var(--mono);
+  font: var(--size-caption) var(--mono);
 }
 .previous-value > span {
   color: var(--amber-muted);
@@ -46,7 +46,7 @@
   gap: 8px;
 }
 .evaluation-content > p {
-  font-size: 12px;
+  font-size: var(--size-ui);
   margin: 9px 0 0;
   color: var(--text-3);
 }
@@ -59,7 +59,7 @@
   align-items: center;
   gap: 13px;
   color: var(--glyph);
-  font: 19px var(--mono);
+  font: var(--size-display) var(--mono);
   padding: 8px 0;
 }
 .operand-placeholder {
@@ -68,27 +68,27 @@
   height: 41px;
   width: 41px;
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--hover) 50%, transparent);
   color: var(--text-2);
-  font-size: 15px;
+  font-size: var(--size-title);
 }
 .result-placeholder {
   height: 41px;
   width: 41px;
   border: 1px dashed var(--glyph);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   display: grid;
   place-items: center;
   color: var(--violet-muted);
   background: color-mix(in srgb, var(--violet) 10%, transparent);
-  font-size: 18px;
+  font-size: var(--size-value);
 }
 .operator-placeholder {
-  font-size: 17px;
+  font-size: var(--size-value);
 }
 .expression-source {
-  font: 11px var(--sans);
+  font: var(--size-caption) var(--sans);
   color: var(--text-3);
   line-height: 1.6;
 }
@@ -106,19 +106,19 @@
 }
 .operand-label {
   color: var(--text-3);
-  font: 11px var(--mono);
+  font: var(--size-caption) var(--mono);
   max-width: 100px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .operand-token {
-  font: 15px var(--mono);
+  font: var(--size-title) var(--mono);
   padding: 7px 14px;
   border: 1px solid color-mix(in srgb, var(--blue) 35%, transparent);
   background: color-mix(in srgb, var(--blue) 5%, transparent);
   color: var(--blue-soft);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   min-width: 40px;
   max-width: 150px;
   overflow: hidden;
@@ -126,7 +126,7 @@
   white-space: nowrap;
 }
 .resolved-expression {
-  font: 12px var(--mono);
+  font: var(--size-ui) var(--mono);
   color: var(--text-2);
   margin-top: 3px;
 }
@@ -135,8 +135,8 @@
   margin: -2px 0;
 }
 .evaluation-result {
-  font: 600 17px var(--mono);
-  border-radius: 6px;
+  font: 600 var(--size-value) var(--mono);
+  border-radius: var(--radius-md);
   padding: 6px 17px;
   background: color-mix(in srgb, currentColor 8%, transparent);
   border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
@@ -151,7 +151,7 @@
   gap: 18px;
   margin: 7px 0 12px;
   color: var(--text-3);
-  font: 20px var(--mono);
+  font: var(--size-display) var(--mono);
 }
 .read-name {
   color: var(--text-2);
@@ -159,7 +159,7 @@
 .big-value {
   border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
   background: color-mix(in srgb, currentColor 7%, transparent);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 11px 17px;
   min-width: 53px;
   text-align: center;
@@ -173,10 +173,10 @@
 }
 .equals {
   color: var(--glyph);
-  font-size: 17px;
+  font-size: var(--size-value);
 }
 .call-expression {
-  font: 20px var(--mono);
+  font: var(--size-display) var(--mono);
   color: var(--violet);
   margin: 16px 0;
 }
@@ -187,7 +187,7 @@
   display: flex;
   align-items: center;
   gap: 15px;
-  font: 22px var(--mono);
+  font: var(--size-display) var(--mono);
   color: var(--green);
   margin: 15px 0;
   max-width: 100%;
@@ -199,13 +199,13 @@
   display: grid;
   place-items: center;
   border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-  border-radius: 14px;
+  border-radius: var(--radius-xl);
   background: color-mix(in srgb, currentColor 6%, transparent);
   font-size: 26px;
   margin: 6px 0;
 }
 .semantic-label {
-  font-size: 13px;
+  font-size: var(--size-body);
   color: var(--text-2);
   margin: 5px 0;
 }
@@ -230,7 +230,7 @@
   color: var(--text-3);
   white-space: nowrap;
   padding: 4px 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
 }
 /* The diagram behaves like the loop: stages light as execution passes them,
@@ -260,7 +260,7 @@
   padding: 1px 8px;
   border: 1px solid color-mix(in srgb, var(--violet) 25%, transparent);
   border-radius: 999px;
-  font: 11px var(--sans);
+  font: var(--size-caption) var(--sans);
   color: var(--violet-soft);
   animation: loop-count-in 0.3s ease-out;
 }
@@ -359,7 +359,7 @@
 .loop-verdict {
   margin: 4px 0 2px;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--rose-soft);
 }
 /* Finished: the loop is off. */
@@ -386,7 +386,7 @@
 }
 @media (max-width: 1100px) {
   .evaluation-content > p {
-    font-size: 13px;
+    font-size: var(--size-body);
   }
 }
 @media (max-width: 720px) {
@@ -396,11 +396,11 @@
   }
 }
 .evaluation-hint {
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
 }
 .loop-stage {
-  font-size: 11px;
+  font-size: var(--size-caption);
 }
 .evaluation-stage {
   position: relative;
@@ -418,14 +418,14 @@
   color: var(--text-3);
 }
 .pending-result {
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
   font-weight: 400;
 }
 .old-big-value {
   border: 1px solid var(--line-strong);
   padding: 11px 17px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   min-width: 50px;
   text-align: center;
 }
@@ -435,7 +435,7 @@
   padding: 11px 13px;
   border: 1px solid var(--line-strong);
   border-left: 2px solid color-mix(in srgb, var(--blue) 70%, var(--card));
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--card);
 }
 .register-heading {
@@ -443,7 +443,7 @@
   justify-content: space-between;
   gap: 8px;
   color: var(--text-2);
-  font-size: 11px;
+  font-size: var(--size-caption);
   font-weight: 600;
 }
 .register-heading > span {
@@ -464,7 +464,7 @@
 }
 .register-cell > span {
   color: var(--text-2);
-  font: 11px var(--font-mono);
+  font: var(--size-caption) var(--font-mono);
   overflow-wrap: anywhere;
 }
 .register-cell > code {
@@ -475,10 +475,10 @@
   text-overflow: ellipsis;
   padding: 5px 9px;
   border: 1px solid var(--glyph);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: var(--text);
   background: var(--control);
-  font: 13px var(--font-mono);
+  font: var(--size-body) var(--font-mono);
 }
 .template-assembly {
   display: flex;
@@ -493,7 +493,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--green-muted);
-  font: 13px/36px var(--mono);
+  font: var(--size-body)/36px var(--mono);
 }
 .template-insertion {
   display: flex;
@@ -503,7 +503,7 @@
   max-width: 100%;
 }
 .template-insertion .operand-label {
-  font-size: 11px;
+  font-size: var(--size-caption);
   overflow-wrap: anywhere;
 }
 .template-insertion .operand-token {
@@ -512,7 +512,7 @@
   overflow-wrap: anywhere;
 }
 .template-result {
-  font-size: 13px;
+  font-size: var(--size-body);
   max-width: 100%;
   overflow-wrap: anywhere;
   white-space: pre-wrap;

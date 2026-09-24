@@ -63,7 +63,7 @@
   background: var(--rose);
 }
 .step-counter {
-  font: 11px var(--sans);
+  font: var(--size-caption) var(--sans);
   margin-left: 16px;
   border-left: 1px solid var(--line-strong);
   padding-left: 17px;
@@ -104,14 +104,14 @@
   }
 }
 .execution-status {
-  font-size: 12px;
+  font-size: var(--size-ui);
 }
 @media (max-width: 720px) {
   .controls {
     gap: 5px;
   }
   .execution-status {
-    font-size: 11px;
+    font-size: var(--size-caption);
   }
 }
 
@@ -123,7 +123,7 @@
   background: var(--card);
 }
 .runtime-workspace .transport-controls {
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   overflow: clip;
 }
 .runtime-workspace .playground-toolbar {
@@ -134,13 +134,13 @@
   gap: 8px;
 }
 .runtime-workspace .execution-status {
-  font-size: 11px;
+  font-size: var(--size-caption);
   gap: 7px;
 }
 .runtime-workspace .step-counter {
   margin-left: 6px;
   padding-left: 12px;
-  font-size: 11px;
+  font-size: var(--size-caption);
 }
 @media (min-width: 901px) and (max-width: 1200px) {
   .runtime-workspace .playground-toolbar {
@@ -210,7 +210,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12px;
+  font-size: var(--size-ui);
   color: var(--text-3);
 }
 .menu-button {
@@ -222,8 +222,8 @@
   padding: 0 8px 0 10px;
   background: var(--raised);
   border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: var(--radius-md);
+  font-size: var(--size-ui);
   color: var(--text);
 }
 .menu-button:hover,
@@ -251,7 +251,7 @@
   list-style: none;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 14px 40px #0009;
   outline: none;
   scrollbar-width: thin;
@@ -263,8 +263,8 @@
   gap: 12px;
   min-height: 30px;
   padding: 5px 8px 5px 10px;
-  border-radius: 4px;
-  font-size: 12px;
+  border-radius: var(--radius-sm);
+  font-size: var(--size-ui);
   color: var(--text-2);
   cursor: pointer;
 }
@@ -281,7 +281,7 @@
   gap: 1px;
 }
 .menu-text small {
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
 }
 .visually-hidden {
@@ -308,7 +308,7 @@
   min-width: 214px;
   height: 32px;
   padding-inline: 12px;
-  font-size: 13px;
+  font-size: var(--size-body);
   color: var(--text);
 }
 .example-menu .menu-button > svg:first-child {
@@ -360,7 +360,7 @@
   padding-left: 8px;
   margin-left: 2px;
   border-left: 1px solid color-mix(in srgb, var(--amber) 25%, transparent);
-  font: 11px var(--sans);
+  font: var(--size-caption) var(--sans);
 }
 @media (max-width: 1100px) {
   .predict-toggle {
@@ -368,7 +368,7 @@
     gap: 0;
   }
   .predict-score {
-    font-size: 11px;
+    font-size: var(--size-caption);
   }
 }
 @media (max-width: 720px) {

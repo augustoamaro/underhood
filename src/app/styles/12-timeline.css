@@ -39,7 +39,7 @@
   background: currentColor;
 }
 .timeline-percent {
-  font: 11px var(--sans);
+  font: var(--size-caption) var(--sans);
   color: var(--text-3);
   min-width: 29px;
   text-align: right;
@@ -67,7 +67,7 @@
   inset: 50% 0 auto;
   height: 10px;
   transform: translateY(-50%);
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
   background: var(--hover);
 }
 .timeline-tick:hover:not(:disabled)::before {
@@ -106,20 +106,20 @@
   }
 }
 .timeline-label {
-  font-size: 11px;
+  font-size: var(--size-caption);
 }
 .event-badge {
-  font-size: 11px;
+  font-size: var(--size-caption);
 }
 .timeline-hint {
-  font-size: 11px;
+  font-size: var(--size-caption);
 }
 @media (max-width: 720px) {
   .timeline-label {
-    font-size: 11px;
+    font-size: var(--size-caption);
   }
   .event-badge {
-    font-size: 11px;
+    font-size: var(--size-caption);
   }
 }
 /* Past ninety steps the marks give way to a slider drawn like them: the
@@ -135,7 +135,7 @@
 }
 .timeline-slider::-webkit-slider-runnable-track {
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
   background: linear-gradient(
     to right,
     color-mix(in srgb, currentColor 55%, var(--control)) var(--progress, 0%),
@@ -144,12 +144,12 @@
 }
 .timeline-slider::-moz-range-track {
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
   background: var(--hover);
 }
 .timeline-slider::-moz-range-progress {
   height: 10px;
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
   background: color-mix(in srgb, currentColor 55%, var(--control));
 }
 .timeline-slider::-webkit-slider-thumb {
@@ -157,7 +157,7 @@
   height: 18px;
   margin-top: -4px;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
   background: currentColor;
   box-shadow:
     0 0 0 2px var(--card),
@@ -168,7 +168,7 @@
   width: 6px;
   height: 18px;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
   background: currentColor;
   box-shadow:
     0 0 0 2px var(--card),
@@ -187,7 +187,7 @@
   display: none;
 }
 .runtime-workspace .timeline-panel {
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 .hud-bottom .timeline-panel {
   border: 0;
@@ -206,7 +206,7 @@
   align-items: center;
   gap: 12px;
   margin: 0 0 0 auto;
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
 }
 .value-legend > span {
@@ -217,7 +217,7 @@
 .legend-swatch {
   width: 6px;
   height: 6px;
-  border-radius: 2px;
+  border-radius: var(--radius-mark);
 }
 .violet-swatch {
   background: var(--violet);

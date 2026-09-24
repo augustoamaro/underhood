@@ -11,7 +11,7 @@
   margin: auto;
   max-width: 26ch;
   text-align: center;
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
 }
 .table-scroll {
@@ -25,13 +25,13 @@
 .table-earlier {
   margin: 0;
   padding: 6px 12px;
-  font-size: 11px;
+  font-size: var(--size-caption);
   color: var(--text-3);
 }
 .trace-table {
   border-collapse: separate;
   border-spacing: 0;
-  font: 11px var(--mono);
+  font: var(--size-caption) var(--mono);
   color: var(--text-2);
   white-space: nowrap;
 }
@@ -50,7 +50,7 @@
 }
 .trace-table thead th {
   background: var(--card);
-  font: 11px var(--sans);
+  font: var(--size-caption) var(--sans);
   color: var(--text-3);
 }
 .trace-table thead tr:last-child th {
@@ -60,7 +60,7 @@
 .trace-table .table-groups th {
   padding-bottom: 0;
   border-bottom: 0;
-  font-size: 10px;
+  font-size: var(--size-caption);
 }
 .trace-table .table-box {
   color: var(--text-2);
@@ -78,7 +78,7 @@
   padding: 0;
   border: 0;
   background: none;
-  font: 11px var(--sans);
+  font: var(--size-caption) var(--sans);
   color: var(--text-3);
   cursor: pointer;
 }
