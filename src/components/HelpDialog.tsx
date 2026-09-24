@@ -141,15 +141,17 @@ export function HelpDialog({
               render. Effects run after the commit. The Components card counts
               each component&apos;s renders and says why the last one happened:
               mount, its own state, new props, only its parent, or skipped by
-              memo. Here: components, props and children, fragments,
-              conditionals, lists with key, useState (and useState(() =&gt;
-              value)), useEffect, useRef (a box, or ref=&#123;…&#125; to reach a
-              node and focus it), useReducer, React.memo, useMemo, useCallback,
-              custom hooks, React.useState, onClick, onChange and onSubmit (with
-              e.preventDefault()), controlled inputs, selects and textareas,
-              style objects and &#123;...props&#125;. Not here yet: context,
-              other events, class components. This is a model of React, without
-              concurrent rendering or StrictMode&apos;s double render.
+              memo. The DOM card shows the page as a tree of nodes and marks
+              what the last commit touched. Here: components, props and
+              children, fragments, conditionals, lists with key, useState (and
+              useState(() =&gt; value)), useEffect, useRef (a box, or
+              ref=&#123;…&#125; to reach a node and focus it), useReducer,
+              React.memo, useMemo, useCallback, custom hooks, React.useState,
+              onClick, onChange and onSubmit (with e.preventDefault()),
+              controlled inputs, selects and textareas, style objects and
+              &#123;...props&#125;. Not here yet: context, other events, class
+              components. This is a model of React, without concurrent rendering
+              or StrictMode&apos;s double render.
             </p>
           </section>
         )}

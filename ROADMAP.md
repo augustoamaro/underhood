@@ -205,7 +205,7 @@ pitfalls shown right), in order of importance and dependency:
 | R11   | Predict in React mode                                                                                                                                              | lower, after R10                    |
 | R13   | Trace table in React mode; share links that keep the clicks                                                                                                        | lower                               |
 
-R14, decided 2026-09-24: a DOM card of its own, below the Browser card, so the
+R14 (done), decided 2026-09-24: a DOM card of its own, below the Browser card, so the
 page and its tree show side by side while a commit changes one node. The tree
 marks what the last commit touched (a text, an attribute, a node moved), and
 ref.current points into it. After R10.

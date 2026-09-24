@@ -12,7 +12,8 @@ export type CardArea =
   | "heap"
   | "loop"
   | "components"
-  | "browser";
+  | "browser"
+  | "dom";
 export type LayoutKind = "grid" | "row";
 export type Layout = {
   positions: Record<CardArea, { x: number; y: number }>;
@@ -35,6 +36,7 @@ export const layouts: Record<LayoutKind, Layout> = {
       // React mode: what rendered, and the page, right of everything else.
       components: { x: 1845, y: 35 },
       browser: { x: 1845, y: 495 },
+      dom: { x: 1845, y: 869 },
       // Top of the column when on, above the steps; placed by `arranged`.
       table: { x: -415, y: 35 },
     },
@@ -54,6 +56,7 @@ export const layouts: Record<LayoutKind, Layout> = {
       loop: { x: 1845, y: 315 },
       components: { x: 2290, y: 35 },
       browser: { x: 2290, y: 315 },
+      dom: { x: 2290, y: 689 },
       // Top of the column when on, above the steps; placed by `arranged`.
       table: { x: -415, y: 35 },
     },
@@ -82,6 +85,7 @@ const cardHeights: Record<Exclude<CardArea, "code">, number> = {
   loop: 330,
   components: 400,
   browser: 330,
+  dom: 300,
 };
 const COLUMN = 445;
 /**
@@ -102,6 +106,7 @@ export function arranged(
   // React mode: what rendered and the page sit right beside the code, and
   // everything else moves one column over.
   const column = plain.positions.memory.x;
+  const browserY = kind === "grid" ? 495 : 455;
   const positions = Object.fromEntries(
     (Object.keys(plain.positions) as CardArea[]).map((area) => {
       const at = plain.positions[area];
@@ -110,10 +115,12 @@ export function arranged(
         area === "components"
           ? { x: column, y: 35 }
           : area === "browser"
-            ? { x: column, y: kind === "grid" ? 495 : 455 }
-            : at.x >= column
-              ? { x: at.x + COLUMN, y: at.y }
-              : at,
+            ? { x: column, y: browserY }
+            : area === "dom"
+              ? { x: column, y: browserY + cardHeights.browser + CARD_GAP }
+              : at.x >= column
+                ? { x: at.x + COLUMN, y: at.y }
+                : at,
       ];
     }),
   ) as Layout["positions"];
@@ -187,6 +194,7 @@ export function layoutBounds(
       (hasTable || area !== "table") &&
       area !== "components" &&
       area !== "browser" &&
+      area !== "dom" &&
       (hasSteps || area !== "steps"),
   );
   const boxes = areas.map((area) => ({

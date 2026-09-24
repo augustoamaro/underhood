@@ -83,6 +83,7 @@ type Props = {
   /** React mode only. */
   componentsPanel?: ReactNode;
   browserPanel?: ReactNode;
+  domPanel?: ReactNode;
   awaitingInput: boolean;
   editing: boolean;
 };
@@ -111,6 +112,7 @@ const cardLabels: Record<CardArea, string> = {
   input: "Input",
   components: "Components",
   browser: "Browser",
+  dom: "DOM",
   steps: "Steps",
   table: "Trace table",
 };
@@ -199,6 +201,8 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
         p.componentsPanel
       ) : data.area === "browser" ? (
         p.browserPanel
+      ) : data.area === "dom" ? (
+        p.domPanel
       ) : data.area === "memory" ? (
         <MemoryPanel
           state={p.state}
@@ -257,9 +261,9 @@ function CanvasTools({
   const journey = useJourney();
   const transfer = journey.transfers[journey.active];
   const active = [transfer?.fromArea, transfer?.toArea].filter(
-    // Every area a value can travel to is a card; the steps and the table
-    // are not.
-    (area): area is Exclude<CardArea, "steps" | "table"> =>
+    // Every area a value can travel to is a card; the steps, the table and
+    // the DOM tree are not.
+    (area): area is Exclude<CardArea, "steps" | "table" | "dom"> =>
       !!area && area in positions,
   );
   const duration = journey.reduced ? 0 : 180;
@@ -673,7 +677,9 @@ function CanvasScene(p: Props) {
                   ? { ...n, hidden: !showHeap }
                   : n.id === "loop"
                     ? { ...n, hidden: !showLoop }
-                    : n.id === "components" || n.id === "browser"
+                    : n.id === "components" ||
+                        n.id === "browser" ||
+                        n.id === "dom"
                       ? { ...n, hidden: !p.browserPanel }
                       : n,
       )

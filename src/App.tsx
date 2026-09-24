@@ -18,6 +18,7 @@ import { traceTable } from "./trace/traceTable";
 import { encodeProgram, modeFromHash, programFromHash } from "./share";
 import { ComponentsPanel } from "./visualization/ComponentsPanel";
 import { BrowserPanel } from "./visualization/BrowserPanel";
+import { DomPanel } from "./visualization/DomPanel";
 import { initialState } from "./trace/events";
 import { examples } from "./examples/examples";
 import { JourneyContext } from "./animation/useJourney";
@@ -519,6 +520,16 @@ export default function App() {
                     waiting={waitingForClick && journey.settled}
                     interactionLimitReached={interactionLimitReached}
                     onInteract={interact}
+                  />
+                ) : undefined
+              }
+              domPanel={
+                mode === "react" ? (
+                  <DomPanel
+                    dom={state.react?.dom ?? []}
+                    touched={state.react?.touched ?? { nodes: [], removed: [] }}
+                    refs={state.react?.refs ?? []}
+                    focused={state.react?.focused}
                   />
                 ) : undefined
               }
