@@ -134,10 +134,61 @@
     font-size: 11px;
   }
 }
+/* Past ninety steps the marks give way to a slider drawn like them: the
+   same 10px track, the part already played filled in, and the current step
+   as a bar in its tone. */
 .timeline-slider {
   width: 100%;
-  accent-color: var(--violet);
+  height: 24px;
+  margin: 0;
+  background: none;
   cursor: pointer;
+  appearance: none;
+}
+.timeline-slider::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, currentColor 55%, #292a34) var(--progress, 0%),
+    #30313c var(--progress, 0%)
+  );
+}
+.timeline-slider::-moz-range-track {
+  height: 10px;
+  border-radius: 2px;
+  background: #30313c;
+}
+.timeline-slider::-moz-range-progress {
+  height: 10px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 55%, #292a34);
+}
+.timeline-slider::-webkit-slider-thumb {
+  width: 6px;
+  height: 18px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 2px;
+  background: currentColor;
+  box-shadow:
+    0 0 0 2px #18191f,
+    0 0 0 3px color-mix(in srgb, currentColor 40%, transparent);
+  appearance: none;
+}
+.timeline-slider::-moz-range-thumb {
+  width: 6px;
+  height: 18px;
+  border: 0;
+  border-radius: 2px;
+  background: currentColor;
+  box-shadow:
+    0 0 0 2px #18191f,
+    0 0 0 3px color-mix(in srgb, currentColor 40%, transparent);
+}
+.timeline-slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
 }
 @media (max-width: 720px) {
   .timeline-track {

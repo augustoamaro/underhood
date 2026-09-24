@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { GitBranch } from "lucide-react";
 import { describeEvent } from "../trace/describeEvent";
 import type { Trace } from "../trace/events";
@@ -48,7 +48,8 @@ export function ExecutionTimeline({
       >
         {trace.steps.length > 90 ? (
           <input
-            className="timeline-slider"
+            className={`timeline-slider tone-${description.tone}`}
+            style={{ "--progress": `${progress}%` } as CSSProperties}
             type="range"
             aria-label="Seek execution step"
             min={-1}
