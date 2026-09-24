@@ -170,6 +170,25 @@ one column per variable grouped by scope, one per heap box, and the output. The
 design is in `docs/trace-table-design.md`. Left for later: filling in the next
 row as a Predict exercise, and React mode.
 
+### 7. Coverage: what a course asks for (next)
+
+Measured on 2026-09-24 in `docs/evals/2026-09-24-coverage`: 86 of 120
+typical JavaScript programs run, and 15 of 32 typical React ones. In order:
+
+1. Four defects that teach the wrong behaviour: an error the engine throws
+   reaches `catch` as text, not an `Error`; a class's own `toString()` is
+   ignored when it becomes text; the console prints nested arrays and objects
+   as addresses; in React, `setState` from a timer, an `await` or a `.then`
+   never renders again.
+2. The cheap, frequent gaps: `console.error/warn/info`, `alert`, `confirm`,
+   the comma in `for (i, j)`, `new Array(n)`, `.entries()`, `flatMap`,
+   `replaceAll`, `charCodeAt` / `fromCharCode`, `hasOwnProperty`,
+   `isFinite`, `setInterval`.
+3. React: `useRef`, `useReducer`, `useContext`, `useMemo` / `useCallback`,
+   lazy `useState`; `<form onSubmit>`, `<select>`, `<textarea>`; `style`,
+   `{...props}`, more events.
+4. `Map` and `Set`; `static`, getters and setters, private names.
+
 ### Probably never
 
 Modules, the DOM, `fetch`, generators, real TypeScript type checking.
