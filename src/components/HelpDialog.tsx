@@ -142,10 +142,12 @@ export function HelpDialog({
               children, fragments, conditionals, lists with key, useState (and
               useState(() =&gt; value)), useEffect, useRef (a box, or
               ref=&#123;…&#125; to reach a node and focus it), useReducer,
-              custom hooks, React.useState, onClick and onChange. Not here yet:
-              context, useMemo, useCallback, forms, class components, styles.
-              This is a model of React, without concurrent rendering or
-              StrictMode&apos;s double render.
+              custom hooks, React.useState, onClick, onChange and onSubmit (with
+              e.preventDefault()), controlled inputs, selects and textareas,
+              style objects and &#123;...props&#125;. Not here yet: context,
+              useMemo, useCallback, other events, class components. This is a
+              model of React, without concurrent rendering or StrictMode&apos;s
+              double render.
             </p>
           </section>
         )}
