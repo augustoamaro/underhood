@@ -342,4 +342,27 @@ render(<List />);`);
     await page.interact("flip");
     await page.interact("a");
   });
+
+  it("recomputes useMemo when React does, and useCallback keeps memo skipping", async () => {
+    const page =
+      await compareWithReact(`const Child = React.memo(function Child({ onPick }) {
+  console.log("Child");
+  return <button id="pick" type="button" onClick={onPick}>pick</button>;
+});
+function App() {
+  const [n, setN] = useState(0);
+  const [other, setOther] = useState(0);
+  const double = useMemo(() => { console.log("work", n); return n * 2; }, [n]);
+  const pick = useCallback(() => setOther((o) => o + 1), []);
+  return <div>
+    <button id="more" type="button" onClick={() => setN(n + 1)}>{double}</button>
+    <p>{other}</p>
+    <Child onPick={pick} />
+  </div>;
+}
+render(<App />);`);
+    await page.interact("more");
+    await page.interact("pick");
+    await page.interact("more");
+  });
 });

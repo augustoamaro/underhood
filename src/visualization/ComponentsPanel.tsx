@@ -9,6 +9,8 @@ const hookNames = {
   effect: "useEffect",
   ref: "useRef",
   reducer: "useReducer",
+  memo: "useMemo",
+  callback: "useCallback",
 } as const;
 
 export function ComponentsPanel({

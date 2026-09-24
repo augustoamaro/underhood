@@ -236,3 +236,64 @@ describe("React.memo", () => {
     );
   });
 });
+
+describe("useMemo and useCallback", () => {
+  const counter = (deps: string) => `function App() {
+  const [n, setN] = useState(0);
+  const [other, setOther] = useState(0);
+  const double = useMemo(() => {
+    console.log("work");
+    return n * 2;
+  }, ${deps});
+  return (
+    <div>
+      <button onClick={() => setN(n + 1)}>{double}</button>
+      <button onClick={() => setOther(other + 1)}>{other}</button>
+    </div>
+  );
+}
+render(<App />);`;
+  const logs = (trace: ReturnType<typeof react>) =>
+    trace.steps.at(-1)!.state.console.map((e) => e.values.join(" "));
+  const memoSteps = (trace: ReturnType<typeof react>) =>
+    trace.steps
+      .filter((s) => s.event.type === "hook-state" && s.event.hook === "memo")
+      .map((s) => describeEvent(s.event).title);
+  it("works the value out again only when a dependency changed", () => {
+    const trace = clicking(counter("[n]"), [1, 0]);
+    expect(logs(trace)).toEqual(["work", "work"]);
+    expect(memoSteps(trace)).toEqual([
+      "useMemo #3: first render, so it works the value out: 0.",
+      "useMemo #3: the dependencies are the same, so it keeps 0.",
+      "useMemo #3: a dependency changed, so it works it out again: 2.",
+    ]);
+  });
+  it("works it out on every render without deps, and once with []", () => {
+    expect(logs(clicking(counter("undefined"), [1]))).toEqual(["work", "work"]);
+    expect(logs(clicking(counter("[]"), [1, 0]))).toEqual(["work"]);
+  });
+  it("hands back the same function while the deps are the same, so memo can skip", () => {
+    const code = (
+      pick: string,
+    ) => `const Child = memo(function Child({ onPick }) {
+  return <button onClick={onPick}>pick</button>;
+});
+function App() {
+  const [n, setN] = useState(0);
+  const pick = ${pick};
+  return <div><button onClick={() => setN(n + 1)}>{n}</button><Child onPick={pick} /></div>;
+}
+render(<App />);`;
+    expect(
+      lastRenders(clicking(code("useCallback(() => setN(0), [])"), [0]))[1],
+    ).toBe("Child does not render: memo found the same props.");
+    expect(lastRenders(clicking(code("() => setN(0)"), [0]))[1]).toMatch(
+      /onPick changed/,
+    );
+  });
+  it("refuses a useMemo without a function", () => {
+    const code =
+      "function App() {\n  const v = useMemo(3, []);\n  return <p>{v}</p>;\n}\nrender(<App />);";
+    expect(react(code).error?.message).toMatch(/useMemo needs a function/);
+  });
+});

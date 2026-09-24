@@ -1609,11 +1609,7 @@ export class Interpreter {
         "useEffect needs a function to run after the render.",
         line,
       );
-    const list = isReference(args[1]?.value)
-      ? this.heap.get(args[1].value.id)
-      : undefined;
-    const deps =
-      list?.type === "array" ? [...list.entries.values()] : undefined;
+    const deps = this.depsOf(args[1]?.value);
     const index = instance.cursor++;
     const slot = instance.hooks[index];
     if (!slot)
@@ -1627,16 +1623,79 @@ export class Interpreter {
       });
     else {
       // Same dependencies as last render: nothing to do this time.
-      const same =
-        !!deps &&
-        !!slot.deps &&
-        deps.length === slot.deps.length &&
-        deps.every((d, i) => sameValue(d, slot.deps![i]));
+      const same = this.sameDeps(deps, slot.deps);
       slot.fn = fn;
       slot.deps = deps;
       slot.due = !same;
     }
     return { value: undefined, source: { kind: "code", line } };
+  }
+  /** A dependency list's values; undefined when there is no array. */
+  private depsOf(value: Value): Value[] | undefined {
+    const list = isReference(value) ? this.heap.get(value.id) : undefined;
+    return list?.type === "array" ? [...list.entries.values()] : undefined;
+  }
+  /** The same dependencies as last render, one by one with Object.is. */
+  private sameDeps(deps?: Value[], last?: Value[]): boolean {
+    return (
+      !!deps &&
+      !!last &&
+      deps.length === last.length &&
+      deps.every((d, i) => sameValue(d, last[i]))
+    );
+  }
+  /**
+   * useMemo and useCallback: one slot each, kept while the dependencies are
+   * the same. useMemo keeps what its function returned, calling it only when
+   * it must; useCallback keeps the function itself.
+   */
+  private *useMemo(
+    call: t.CallExpression,
+    kind: "memo" | "callback",
+  ): Run<Evaluated> {
+    const line = this.line(call);
+    const name = kind === "memo" ? "useMemo" : "useCallback";
+    const instance = this.rendering;
+    if (!instance)
+      throw new InterpreterError(
+        `${name} only works inside a component, while it renders.`,
+        line,
+      );
+    const args = yield* this.evaluateArguments(call.arguments);
+    const fn = args[0]?.value;
+    if (!isFunctionValue(fn))
+      throw new InterpreterError(
+        kind === "memo"
+          ? "useMemo needs a function that works the value out, like useMemo(() => a + b, [a, b])."
+          : "useCallback needs the function to keep, like useCallback(() => …, [a]).",
+        line,
+        "TypeError",
+      );
+    const deps = this.depsOf(args[1]?.value);
+    const index = instance.cursor++;
+    const first = index >= instance.hooks.length;
+    if (first) instance.hooks.push({ kind, value: undefined, pending: [] });
+    const slot = instance.hooks[index];
+    const kept = !first && this.sameDeps(deps, slot.deps);
+    if (!kept) {
+      slot.value =
+        kind === "memo" ? (yield* this.callFunction(call, fn, [])).value : fn;
+      slot.deps = deps;
+    }
+    this.emit(
+      {
+        type: "hook-state",
+        line,
+        index,
+        value: slot.value,
+        first,
+        hook: kind,
+        ...(kept ? { kept: true as const } : {}),
+        ...(!deps ? { everyRender: true as const } : {}),
+      },
+      call,
+    );
+    return { value: slot.value, source: { kind: "code", line } };
   }
   private *cleanUp(instance: Instance, index: number): Run<void> {
     const hook = instance.hooks[index];
@@ -4643,6 +4702,8 @@ export class Interpreter {
       if (hook === "useRef") return yield* this.useRef(node);
       if (hook === "useReducer") return yield* this.useReducer(node);
       if (hook === "memo") return yield* this.memo(node);
+      if (hook === "useMemo") return yield* this.useMemo(node, "memo");
+      if (hook === "useCallback") return yield* this.useMemo(node, "callback");
     }
     if (t.isAwaitExpression(node)) {
       const awaited = yield* this.evaluate(node.argument);

@@ -18,8 +18,10 @@ export type ClassValue = {
 export type ElementValue = { kind: "element"; id: string; tag: string };
 /** The two modes never mix: React mode has JSX, hooks and a page. */
 export type Mode = "js" | "react";
-/** useState, useEffect, useRef and useReducer, as React keeps them. */
-export type HookKind = "state" | "effect" | "ref" | "reducer";
+/** useState, useEffect, useRef, useReducer, useMemo and useCallback, as
+    React keeps them. */
+export type HookKind =
+  "state" | "effect" | "ref" | "reducer" | "memo" | "callback";
 /** A setter or dispatch call that asked for a render, as the program wrote it. */
 export type RenderAsk = {
   hook: HookKind;
@@ -333,6 +335,10 @@ type EventPayload =
       first: boolean;
       /** useState when absent. */
       hook?: HookKind;
+      /** useMemo, useCallback: the dependencies were the same, nothing ran. */
+      kept?: true;
+      /** useMemo, useCallback: no dependency list, so every render. */
+      everyRender?: true;
     }
   | {
       type: "state-queue";

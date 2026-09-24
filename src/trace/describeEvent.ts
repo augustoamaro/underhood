@@ -419,6 +419,32 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         ],
       };
     case "hook-state":
+      if (event.hook === "memo" || event.hook === "callback") {
+        const memo = event.hook === "memo";
+        const hook = `${memo ? "useMemo" : "useCallback"} #${event.index + 1}`;
+        const why = event.first
+          ? "first render"
+          : event.everyRender
+            ? "no dependency list, so every render"
+            : "a dependency changed";
+        return {
+          title: event.kept
+            ? memo
+              ? `${hook}: the dependencies are the same, so it keeps ${f(event.value)}.`
+              : `${hook}: the dependencies are the same, so it hands back the same function.`
+            : memo
+              ? event.first
+                ? `${hook}: ${why}, so it works the value out: ${f(event.value)}.`
+                : `${hook}: ${why}, so it works it out again: ${f(event.value)}.`
+              : `${hook}: ${why}, so it keeps ${event.first ? "this" : "the new"} function.`,
+          detail: memo
+            ? "React compares each dependency with last render's, with Object.is. Only when one changed does it call the function again; otherwise it hands back the value it kept."
+            : "A function written in a component is a new function on every render. useCallback hands back the one it kept while the dependencies are the same, so a memo child receiving it sees the same prop.",
+          label: memo ? "Read memo" : "Read callback",
+          tone: "blue",
+          route: ["React", "Component"],
+        };
+      }
       if (event.hook === "reducer")
         return {
           title: event.first
