@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { interpret } from "../src/interpreter/interpreter";
+import { describeEvent } from "../src/trace/describeEvent";
 import type { DomNode, Interaction } from "../src/trace/events";
 
 const react = (code: string, interactions: Interaction[] = []) =>
@@ -136,5 +137,38 @@ render(<App />);`;
     expect(react("render(<p>oi</p>);").steps.at(-1)!.event.type).toBe(
       "complete",
     );
+  });
+});
+
+describe("the same value asks for nothing: React compares with Object.is", () => {
+  const mutated = `function App() {
+  const [xs, setXs] = useState([1]);
+  return <button onClick={() => { xs.push(2); setXs(xs); }}>{xs.length}</button>;
+}
+render(<App />);`;
+  it("does not render again when the array was changed in place", () => {
+    const trace = click(mutated, 1);
+    expect(trace.error).toBeUndefined();
+    expect(text(trace.steps.at(-1)!.state.react!.dom)).toBe("1");
+    const queued = trace.steps.find((s) => s.event.type === "state-queue")!;
+    expect(queued.event).toMatchObject({ same: true });
+  });
+  it("does not render again for the number it already has", () => {
+    const code = `function App() {
+  const [n, setN] = useState(0);
+  console.log("render", n);
+  return <button onClick={() => setN(0)}>{n}</button>;
+}
+render(<App />);`;
+    const trace = click(code, 1);
+    expect(
+      trace.steps.at(-1)!.state.console.map((e) => e.values.join(" ")),
+    ).toEqual(["render 0"]);
+  });
+  it("says why nothing happens", () => {
+    const queued = click(mutated, 1).steps.find(
+      (s) => s.event.type === "state-queue",
+    )!;
+    expect(describeEvent(queued.event).title).toMatch(/same/i);
   });
 });

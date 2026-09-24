@@ -275,7 +275,14 @@ type EventPayload =
       reason: "mount" | "state" | "parent";
     }
   | { type: "hook-state"; index: number; value: Value; first: boolean }
-  | { type: "state-queue"; name: string; index: number; value: Value }
+  | {
+      type: "state-queue";
+      name: string;
+      index: number;
+      value: Value;
+      /** The value it already has, by Object.is: React asks for no render. */
+      same?: boolean;
+    }
   | {
       type: "interaction";
       kind: "click" | "input";

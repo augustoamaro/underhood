@@ -1,5 +1,6 @@
 import {
   isFunctionValue,
+  isReference,
   formatValue as f,
   type ExecutionEvent,
 } from "./events";
@@ -430,6 +431,16 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         route: ["React", "Component"],
       };
     case "state-queue":
+      if (event.same)
+        return {
+          title: `${event.name} already has this same value: no new render.`,
+          detail: isReference(event.value)
+            ? "React compares the new value with the old one using Object.is. An array or object changed in place is still the same box, so React sees nothing new. Make a new one instead: [...items, next]."
+            : "React compares the new value with the old one using Object.is. Nothing changed, so nothing renders.",
+          label: "Same state",
+          tone: "amber",
+          route: ["Handler", "React"],
+        };
       return {
         title: `Ask React for a new render of ${event.name}, with ${f(event.value)}.`,
         detail:

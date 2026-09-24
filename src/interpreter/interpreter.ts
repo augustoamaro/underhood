@@ -1099,15 +1099,26 @@ export class Interpreter {
           `${instance.node.name} sets its state while it renders, which asks for another render, and another. Set state in a handler instead.`,
           this.line(node),
         );
-      slot.pending.push(args[0]?.value);
-      instance.dirty = true;
+      const next = args[0]?.value;
+      // React's own shortcut: with nothing else asked for yet, a value that
+      // is the same as the current one (Object.is) needs no render. An array
+      // changed in place is still the same array.
+      const same =
+        !slot.pending.length &&
+        !isFunctionValue(next) &&
+        sameValue(next, slot.value);
+      if (!same) {
+        slot.pending.push(next);
+        instance.dirty = true;
+      }
       this.emit(
         {
           type: "state-queue",
           line: this.line(node),
           name: instance.node.name,
           index,
-          value: args[0]?.value,
+          value: next,
+          ...(same ? { same: true } : {}),
         },
         node,
       );
