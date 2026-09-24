@@ -422,6 +422,34 @@ export function formatValue(value: Value, heap?: HeapObject[]): string {
   if (Object.is(value, -0)) return "-0";
   return String(value);
 }
+/**
+ * A value as the console prints it. Memory and the heap show one level and an
+ * arrow, because the arrows are drawn; the console is what the program
+ * printed, so it shows what is inside, as console.log does: five levels
+ * down, and a box met again inside itself as [Circular].
+ */
+export function consoleText(
+  value: Value,
+  heap: HeapObject[],
+  depth = 1,
+  path = new Set<string>(),
+): string {
+  const object = isReference(value)
+    ? heap.find((h) => h.id === value.id)
+    : undefined;
+  if (!object) return formatValue(value);
+  const name = object.className ? `${object.className} ` : "";
+  if (path.has(object.id)) return "[Circular]";
+  if (depth > 5) return object.type === "array" ? "[…]" : `${name}{…}`;
+  path.add(object.id);
+  const inner = (v: Value) => consoleText(v, heap, depth + 1, path);
+  const text =
+    object.type === "array"
+      ? `[${object.entries.map((e) => inner(e.value)).join(", ")}]`
+      : `${name}{${object.entries.map((e) => `${e.key}: ${inner(e.value)}`).join(", ")}}`;
+  path.delete(object.id);
+  return text;
+}
 export function valueType(value: Value, heap?: HeapObject[]): string {
   if (isReference(value))
     return heap?.find((h) => h.id === value.id)?.type ?? "object";

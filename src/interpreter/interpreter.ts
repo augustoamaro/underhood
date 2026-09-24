@@ -18,6 +18,7 @@ import {
   stringMethods,
 } from "./primitives";
 import {
+  consoleText,
   formatValue,
   isClassValue,
   isElementValue,
@@ -4270,7 +4271,7 @@ export class Interpreter {
         this.consoleCopy = undefined;
         const previews = args.map((a) =>
           isReference(a.value)
-            ? formatValue(a.value, this.heapSnapshot())
+            ? consoleText(a.value, this.heapSnapshot())
             : undefined,
         );
         this.console.push({

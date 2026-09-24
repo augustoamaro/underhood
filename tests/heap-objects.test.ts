@@ -82,7 +82,7 @@ describe("taking things apart and putting them together", () => {
     const code =
       "const a = [1, 2];\nconst b = [...a, 3];\nconst o = { x: 1, inner: a };\nconst p = { ...o, y: 2 };\nb[0] = 9;\nconsole.log(a, b, p, p.inner === a);";
     expect(output(code)).toEqual([
-      "[1, 2] [9, 2, 3] {x: 1, inner: → #1, y: 2} true",
+      "[1, 2] [9, 2, 3] {x: 1, inner: [1, 2], y: 2} true",
     ]);
   });
   it("spreads into a call, and collects the rest", () => {
@@ -96,5 +96,39 @@ describe("taking things apart and putting them together", () => {
     expect(interpret("const { a } = null;").error?.message).toMatch(
       /Cannot destructure/,
     );
+  });
+});
+
+describe("the console prints what is inside, as console.log does", () => {
+  it("shows nested arrays and objects by their contents", () => {
+    expect(
+      output(
+        "const m = [[1, 2], [3, 4]];\nconsole.log(m, { a: 1, b: [2], c: { d: 'x' } });",
+      ),
+    ).toEqual(['[[1, 2], [3, 4]] {a: 1, b: [2], c: {d: "x"}}']);
+  });
+  it("names instances inside, as the top level does", () => {
+    expect(
+      output(
+        "class P {\n  constructor(x) {\n    this.x = x;\n  }\n}\nconsole.log([new P(1)]);",
+      ),
+    ).toEqual(["[P {x: 1}]"]);
+  });
+  it("marks a box met again inside itself, instead of looping", () => {
+    expect(output("const a = [1];\na.push(a);\nconsole.log(a);")).toEqual([
+      "[1, [Circular]]",
+    ]);
+  });
+  it("stops five levels down", () => {
+    expect(
+      output(
+        "console.log([[[[[[1]]]]]], { a: { b: { c: { d: { e: { f: 1 } } } } } });",
+      ),
+    ).toEqual(["[[[[[[…]]]]]] {a: {b: {c: {d: {e: {…}}}}}}"]);
+  });
+  it("keeps what was printed when the box changes later", () => {
+    expect(
+      output("const o = { list: [1] };\nconsole.log(o);\no.list.push(2);"),
+    ).toEqual(["{list: [1]}"]);
   });
 });
