@@ -2835,6 +2835,36 @@ export class Interpreter {
         ]);
         return removed;
       }
+      case "keys":
+      case "values":
+      case "entries": {
+        // JavaScript hands back an iterator; what for…of and spread see of it
+        // is this list: indexes, the entries, or [index, entry] pairs.
+        const list = values().map((v, i): Value =>
+          name === "keys"
+            ? i
+            : name === "values"
+              ? v
+              : this.allocate(
+                  "array",
+                  [
+                    ["0", i],
+                    ["1", v],
+                  ],
+                  call,
+                ).value,
+        );
+        return this.showBuilt(
+          call,
+          this.allocate(
+            "array",
+            list.map((v, i): [string, Value] => [String(i), v]),
+            call,
+          ),
+          [{ ...target, label: this.text(callee.object) }],
+          `${shown()}.${name}()`,
+        );
+      }
       case "flat": {
         const depth = args[0]?.value === undefined ? 1 : whole(args[0]);
         const out: Value[] = [];
@@ -2918,6 +2948,7 @@ export class Interpreter {
       }
       case "forEach":
       case "map":
+      case "flatMap":
       case "filter":
       case "find":
       case "findIndex":
@@ -2954,9 +2985,10 @@ export class Interpreter {
             total = yield* invoke(i, [total]);
           return total;
         }
-        // map and filter build their result in a new box, entry by entry.
+        // map, flatMap and filter build their result in a new box, entry by
+        // entry.
         const built =
-          name === "map" || name === "filter"
+          name === "map" || name === "flatMap" || name === "filter"
             ? this.allocate("array", [], call)
             : undefined;
         const result = built && this.heap.get((built.value as Reference).id)!;
@@ -2965,7 +2997,26 @@ export class Interpreter {
           const answer = yield* invoke(i);
           if (name === "map")
             this.setProperty(result!, String(i), answer, call);
-          else if (name === "filter" && answer.value)
+          else if (name === "flatMap") {
+            // A list the callback hands back is poured in, one level only.
+            const list = isReference(answer.value)
+              ? this.heap.get(answer.value.id)
+              : undefined;
+            const parts: Evaluated[] =
+              list?.type === "array"
+                ? [...list.entries.values()].map((value) => ({
+                    value,
+                    source: answer.source,
+                  }))
+                : [answer];
+            for (const part of parts)
+              this.setProperty(
+                result!,
+                String(result!.entries.size),
+                part,
+                call,
+              );
+          } else if (name === "filter" && answer.value)
             this.setProperty(result!, String(result!.entries.size), item, call);
           else if (name === "find" && answer.value) return item;
           else if (name === "findIndex" && answer.value)
@@ -3030,6 +3081,79 @@ export class Interpreter {
    * is shown as the computation it was, so the pieces it was given are seen
    * travelling into it.
    */
+  /** `new Array(…)` or `Array(…)`, where the program has no Array of its own. */
+  private isArrayConstructor(node: t.Node): boolean {
+    return (
+      (t.isNewExpression(node) || t.isCallExpression(node)) &&
+      t.isIdentifier(node.callee, { name: "Array" }) &&
+      !this.hasBinding("Array")
+    );
+  }
+  /**
+   * `new Array(1, 2)`: an array of those entries. `new Array(3)` alone would
+   * be three empty slots, which JavaScript skips in map() and forEach(); the
+   * visualizer has no holes, so it asks for the form that fills them.
+   */
+  private *arrayOf(node: t.NewExpression | t.CallExpression): Run<Evaluated> {
+    const args = yield* this.evaluateArguments(node.arguments);
+    const [only] = args;
+    if (args.length === 1 && typeof only.value === "number") {
+      const n = only.value;
+      throw new ToolLimitError(
+        `new Array(${n}) makes ${n} empty slots, which the visualizer does not show. Write new Array(${n}).fill(value), or Array.from({ length: ${n} }, (_, i) => i).`,
+        this.line(node),
+      );
+    }
+    return this.showBuilt(
+      node as unknown as Call,
+      this.allocate(
+        "array",
+        args.map((a, i): [string, Value] => [String(i), a.value]),
+        node,
+      ),
+      args,
+      `${this.text(node)}`,
+    );
+  }
+  /** `new Array(n).fill(v)`: n entries, each v, made at once. */
+  private *filledArray(
+    call: t.CallExpression,
+    made: t.NewExpression | t.CallExpression,
+  ): Run<Evaluated> {
+    const line = this.line(call);
+    const [size] = yield* this.evaluateArguments(made.arguments);
+    const fill = yield* this.evaluateArguments(call.arguments);
+    if (fill.length > 1)
+      return unsupported(
+        call,
+        "fill() with a start or an end here: the slots outside it would stay empty",
+      );
+    const n = typeof size.value === "number" ? size.value : 1;
+    if (!Number.isInteger(n) || n < 0)
+      throw new InterpreterError("Invalid array length.", line, "RangeError");
+    if (n > MAX_ENTRIES)
+      throw new ToolLimitError(
+        `This object has more than ${MAX_ENTRIES} entries, which is more than the visualizer can show.`,
+        line,
+      );
+    const value = fill[0]?.value;
+    return this.showBuilt(
+      call,
+      this.allocate(
+        "array",
+        Array.from({ length: n }, (_, i): [string, Value] => [
+          String(i),
+          value,
+        ]),
+        call,
+      ),
+      [
+        { ...size, label: this.text(made.arguments[0]) },
+        ...fill.map((f, i) => ({ ...f, label: this.text(call.arguments[i]) })),
+      ],
+      `new Array(${formatValue(size.value)}).fill(${fill.map((f) => formatValue(f.value, this.heapSnapshot())).join(", ")})`,
+    );
+  }
   private showBuilt(
     call: Call,
     made: Evaluated,
@@ -3826,6 +3950,7 @@ export class Interpreter {
       return resumed;
     }
     if (t.isNewExpression(node)) {
+      if (this.isArrayConstructor(node)) return yield* this.arrayOf(node);
       const target = yield* this.evaluate(node.callee as t.Expression);
       if (!isClassValue(target.value))
         throw new InterpreterError(
@@ -4268,6 +4393,16 @@ export class Interpreter {
     if (
       t.isCallExpression(node) &&
       t.isMemberExpression(node.callee) &&
+      t.isIdentifier(node.callee.property, { name: "fill" }) &&
+      (t.isNewExpression(node.callee.object) ||
+        t.isCallExpression(node.callee.object)) &&
+      this.isArrayConstructor(node.callee.object) &&
+      node.callee.object.arguments.length === 1
+    )
+      return yield* this.filledArray(node, node.callee.object);
+    if (
+      t.isCallExpression(node) &&
+      t.isMemberExpression(node.callee) &&
       !(
         t.isIdentifier(node.callee.object, { name: "console" }) &&
         t.isIdentifier(node.callee.property, { name: "log" })
@@ -4305,6 +4440,7 @@ export class Interpreter {
       if (t.isIdentifier(node.callee) && !this.hasBinding(node.callee.name)) {
         if (["setTimeout", "clearTimeout"].includes(node.callee.name))
           return yield* this.timerCall(node, node.callee.name);
+        if (this.isArrayConstructor(node)) return yield* this.arrayOf(node);
         if (
           node.callee.name === "prompt" ||
           models(conversions, node.callee.name)

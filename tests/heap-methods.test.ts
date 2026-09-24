@@ -67,9 +67,9 @@ describe("array methods that need no callback", () => {
     ).toEqual(['["a", "b"] [1, 2] false true']);
   });
   it("says plainly what is not available", () => {
-    expect(interpret("const xs = [1];\nxs.flatMap(1);").error?.message).toMatch(
-      /\.flatMap\(\) is not available/,
-    );
+    expect(
+      interpret("const xs = [1];\nxs.copyWithin(0);").error?.message,
+    ).toMatch(/\.copyWithin\(\) is not available/);
     expect(
       interpret("const b = true;\nb.toUpperCase();").error?.message,
     ).toMatch(/only arrays/i);
@@ -112,5 +112,34 @@ describe("for…of", () => {
     expect(interpret("for (const x of 5) {}").error?.message).toMatch(
       /can only go through arrays/,
     );
+  });
+});
+
+describe("flatMap, entries and new Array", () => {
+  it("maps each entry to a list and joins the lists", () => {
+    expect(
+      output(
+        "console.log([1, 2].flatMap((n) => [n, n * 10]), [1, 2].flatMap((n) => n));",
+      ),
+    ).toEqual(["[1, 10, 2, 20] [1, 2]"]);
+  });
+  it("walks entries, keys and values in for…of", () => {
+    expect(
+      output(
+        "for (const [i, v] of ['a', 'b'].entries()) {\n  console.log(i, v);\n}\nconsole.log([...['x', 'y'].keys()], ['x'].values());",
+      ),
+    ).toEqual(['0 "a"', '1 "b"', '[0, 1] ["x"]']);
+  });
+  it("makes an array of n copies with new Array(n).fill(v)", () => {
+    expect(
+      output(
+        "const zeros = new Array(3).fill(0);\nconst row = Array(2).fill('-');\nconsole.log(zeros, row, new Array(1, 2), Array('a'));",
+      ),
+    ).toEqual(['[0, 0, 0] ["-", "-"] [1, 2] ["a"]']);
+  });
+  it("refuses new Array(n) alone, which leaves empty slots, and says what to write", () => {
+    const error = interpret("const a = new Array(3);").error!;
+    expect(error.message).toContain("new Array(3).fill(");
+    expect(error.message).toContain("Array.from({ length: 3 }");
   });
 });
