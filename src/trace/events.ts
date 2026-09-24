@@ -329,6 +329,14 @@ type EventPayload =
       cause: RenderCause;
     }
   | {
+      /** React found the state the same: before rendering (early), or after,
+          when it keeps the last output and renders no child. */
+      type: "render-bailout";
+      instanceId: string;
+      name: string;
+      early?: true;
+    }
+  | {
       /** React.memo compared the props and kept the last render's output. */
       type: "render-skip";
       instanceId: string;

@@ -85,7 +85,9 @@ type Rendered =
       dom?: DomNode;
       from?: Rendered;
     }
-  | { kind: "component"; instance: Instance; children: Rendered[] };
+  /** Its output is always read from the instance: a component that renders
+      again on its own replaces it there, not in its parent's list. */
+  | { kind: "component"; instance: Instance };
 /** A mounted component: what React keeps for it between renders. */
 type Instance = {
   node: TreeNode;
@@ -1082,11 +1084,7 @@ export class Interpreter {
           },
           record.node,
         );
-        out.push({
-          kind: "component",
-          instance: kept,
-          children: kept.rendered,
-        });
+        out.push({ kind: "component", instance: kept });
         continue;
       }
       out.push(yield* this.renderInstance(kept, record, tree, parent));
@@ -1152,6 +1150,8 @@ export class Interpreter {
     instance.node.cause = chipOf(cause);
     instance.node.round = this.reactRound;
     instance.node.props = props.map(([name, value]) => ({ name, value }));
+    const childrenBefore = instance.node.children;
+    const stateBefore = instance.hooks.map((h) => h.value);
     instance.node.children = [];
     instance.cursor = 0;
     instance.dirty = false;
@@ -1196,6 +1196,32 @@ export class Interpreter {
             : "every render",
     }));
     this.reactCopy = undefined;
+    // React's bail-out: rendered for its own state alone, and every state
+    // came out the same, so it keeps what it returned last time and no child
+    // renders. Its effects do not run either.
+    if (
+      kept &&
+      !parent &&
+      cause.kind === "state" &&
+      instance.hooks.every(
+        (h, i) =>
+          (h.kind !== "state" && h.kind !== "reducer") ||
+          sameValue(h.value, stateBefore[i]),
+      )
+    ) {
+      instance.node.children = childrenBefore;
+      for (const h of instance.hooks) if (h.kind === "effect") h.due = false;
+      this.emit(
+        {
+          type: "render-bailout",
+          line: this.line(record.node),
+          instanceId: instance.node.id,
+          name: record.tag,
+        },
+        record.node,
+      );
+      return { kind: "component", instance };
+    }
     const shown = answer.value;
     const children =
       typeof shown === "string" ||
@@ -1209,7 +1235,7 @@ export class Interpreter {
       instance.rendered,
       record.tag,
     );
-    return { kind: "component", instance, children: instance.rendered };
+    return { kind: "component", instance };
   }
   /** Last render's props against this element's, as React.memo compares. */
   private sameProps(
@@ -1218,7 +1244,9 @@ export class Interpreter {
   ): boolean {
     // Several children are a new array on every render, as in React.
     if (record.children.length > 1) return false;
-    const next: [string, Value][] = [...record.props];
+    const next: [string, Value][] = record.children.length
+      ? record.props.filter(([name]) => name !== "children")
+      : [...record.props];
     if (record.children.length === 1)
       next.push(["children", record.children[0]]);
     return (
@@ -1231,6 +1259,11 @@ export class Interpreter {
   /** memo(Row): a function standing for Row that renders only for new props. */
   private *memo(call: t.CallExpression): Run<Evaluated> {
     const line = this.line(call);
+    if (call.arguments.length > 1)
+      unsupported(
+        call.arguments[1],
+        "memo's second argument, a comparison of its own; memo compares each prop with Object.is",
+      );
     const [given] = yield* this.evaluateArguments(call.arguments);
     const inner = given?.value;
     if (!isFunctionValue(inner) || this.isNative(inner.id))
@@ -1253,7 +1286,10 @@ export class Interpreter {
   }
   /** What a component receives: its attributes, and its children as one. */
   private propsOf(record: ElementRecord): [string, Value][] {
-    const props = [...record.props];
+    // Children written inside the tags win over a children attribute.
+    const props = record.children.length
+      ? record.props.filter(([name]) => name !== "children")
+      : [...record.props];
     if (record.children.length === 1)
       props.push(["children", record.children[0]]);
     else if (record.children.length > 1)
@@ -1300,7 +1336,8 @@ export class Interpreter {
     return {
       hook,
       index,
-      line: this.line(node),
+      // A timer calls a setter from no line of its own.
+      line: call ? this.line(call) : (this.steps.at(-1)?.event.line ?? 1),
       name,
       call:
         written.length <= 40 && !written.includes("\n")
@@ -1484,13 +1521,22 @@ export class Interpreter {
   }
   /** Every component whose state was set renders again, once, then the page. */
   private *flushRenders(): Run<void> {
+    let batch = new Set<Instance>();
     for (let round = 0; this.instances.some((i) => i.dirty); round++) {
       if (round >= 25)
         throw new ToolLimitError(
           "Too many re-renders. A render keeps asking for another one.",
         );
-      this.reactRound++;
-      const instance = this.instances.find((i) => i.dirty)!;
+      for (const dirty of this.instances.filter((i) => i.dirty))
+        yield* this.eagerState(dirty);
+      const instance = this.instances.find((i) => i.dirty);
+      if (!instance) break;
+      // What was asked for together renders in one commit, as React batches
+      // it: a new round only when this one is not part of the last batch.
+      if (!batch.has(instance)) {
+        this.reactRound++;
+        batch = new Set(this.instances.filter((i) => i.dirty));
+      }
       const where = this.locate(instance.rendered);
       const parent =
         this.parentOf(instance.node, this.reactTree) ?? this.reactTree;
@@ -1502,6 +1548,49 @@ export class Interpreter {
       this.patch(instance.rendered, where.container, where.index);
       yield* this.runEffects();
     }
+  }
+  /**
+   * React's early bail-out: an update to a hook with nothing else queued is
+   * worked out at once. When every update of a component gives back the
+   * state it already has, the component is not rendered at all.
+   */
+  private *eagerState(instance: Instance): Run<void> {
+    let same = true;
+    for (const slot of instance.hooks) {
+      if (!slot.pending.length) continue;
+      const [next] = slot.pending;
+      if (
+        slot.kind !== "state" ||
+        slot.pending.length > 1 ||
+        !isFunctionValue(next)
+      ) {
+        same = false;
+        continue;
+      }
+      const line = this.line(instance.record.node);
+      const worked = (yield* this.callFunction(
+        instance.record.node as unknown as Call,
+        next,
+        [{ value: slot.value, source: { kind: "code", line } }],
+      )).value;
+      // Worked out once: the render uses the value, not the updater again.
+      slot.pending = [worked];
+      if (!sameValue(worked, slot.value)) same = false;
+    }
+    if (!same) return;
+    for (const slot of instance.hooks) slot.pending = [];
+    instance.dirty = false;
+    instance.asked = [];
+    this.emit(
+      {
+        type: "render-bailout",
+        line: this.line(instance.record.node),
+        instanceId: instance.node.id,
+        name: instance.node.name,
+        early: true,
+      },
+      instance.record.node,
+    );
   }
   private parentOf(node: TreeNode, tree: TreeNode[]): TreeNode[] | undefined {
     for (const n of tree) {
@@ -1517,7 +1606,7 @@ export class Interpreter {
   } {
     const first = (list: Rendered[]): DomNode | undefined => {
       for (const r of list) {
-        const dom = r.kind === "component" ? first(r.children) : r.dom;
+        const dom = r.kind === "component" ? first(r.instance.rendered) : r.dom;
         if (dom) return dom;
       }
     };
@@ -1544,7 +1633,7 @@ export class Interpreter {
       for (const [index, hook] of item.instance.hooks.entries())
         if (hook.cleanup) yield* this.cleanUp(item.instance, index);
       this.instances = this.instances.filter((i) => i !== item.instance);
-      for (const child of item.children) yield* this.drop(child);
+      for (const child of item.instance.rendered) yield* this.drop(child);
       return;
     }
     const dom = item.dom;
@@ -1865,7 +1954,7 @@ export class Interpreter {
     let index = at;
     for (const item of rendered) {
       if (item.kind === "component") {
-        index = this.patch(item.children, container, index);
+        index = this.patch(item.instance.rendered, container, index);
         continue;
       }
       const line = item.kind === "host" ? this.line(item.record.node) : 1;

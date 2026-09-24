@@ -636,7 +636,14 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         const who =
           cause.asked.length === 1
             ? `${one.call} asked for it (line ${one.line})`
-            : `${names([...new Set(cause.asked.map((a) => a.name))])} asked for it`;
+            : `${names(
+                [...new Set(cause.asked.map((a) => a.name))].map((name) => {
+                  const calls = cause.asked.filter(
+                    (a) => a.name === name,
+                  ).length;
+                  return calls > 1 ? `${calls} calls to ${name}` : name;
+                }),
+              )} asked for it`;
         title = `Render ${name} again: ${who}${cause.parent ? `, and ${parentSaid(cause.parent)}` : ""}.`;
         detail =
           "Setting state asked React for this render. The function runs again from the top, and each hook hands back what React kept, with what was asked for applied.";
@@ -665,6 +672,24 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         route: ["React", name],
       };
     }
+    case "render-bailout":
+      return event.early
+        ? {
+            title: `${event.name} does not render: the update gives back the same state.`,
+            detail:
+              "React worked the update out right away and compared the result with the current state, with Object.is. Nothing changed, so there is nothing to render.",
+            label: "Skip render",
+            tone: "green",
+            route: ["React", event.name],
+          }
+        : {
+            title: `${event.name} keeps its last output: its state is the same as before.`,
+            detail:
+              "The updates asked for ended where they started. React ran the component, saw every state unchanged, and stops here: no child renders, and the page stays as it is.",
+            label: "Skip children",
+            tone: "green",
+            route: ["React", event.name],
+          };
     case "render-skip":
       return {
         title: `${event.name} does not render: memo found the same props.`,

@@ -314,3 +314,58 @@ describe("the example", () => {
     ]);
   });
 });
+
+describe("what the review found", () => {
+  it("flashes everything one batch rendered, as one commit", () => {
+    const code = `function A() {
+  const [a, setA] = useState(0);
+  useEffect(() => setA(1), []);
+  return <p>{a}</p>;
+}
+function B() {
+  const [b, setB] = useState(0);
+  useEffect(() => setB(1), []);
+  return <p>{b}</p>;
+}
+render(<div><A /><B /></div>);`;
+    const state = react(code).steps.at(-1)!.state.react!;
+    expect(state.tree.map((n) => n.round)).toEqual([state.round, state.round]);
+  });
+  it("refuses memo's comparison function instead of ignoring it", () => {
+    expect(
+      react(
+        "const Row = memo(function Row() {\n  return <p />;\n}, () => true);",
+      ).error?.message,
+    ).toMatch(/memo's second argument/);
+  });
+  it("says why a component did not render, or rendered no child", () => {
+    const code = `function Child() {
+  return <p>c</p>;
+}
+function P() {
+  const [n, setN] = useState(0);
+  return <div>
+    <button onClick={() => setN((v) => v)}>same</button>
+    <button onClick={() => { setN(1); setN(0); }}>back</button>
+    <Child />
+  </div>;
+}
+render(<P />);`;
+    const steps = (trace: ReturnType<typeof react>) => {
+      const from = trace.steps.findLastIndex(
+        (s) => s.event.type === "interaction",
+      );
+      return trace.steps
+        .slice(from)
+        .filter((s) => /render/.test(s.event.type))
+        .map((s) => describeEvent(s.event).title);
+    };
+    expect(steps(clicking(code, [0]))).toEqual([
+      "P does not render: the update gives back the same state.",
+    ]);
+    expect(steps(clicking(code, [1]))).toEqual([
+      "Render P again: 2 calls to setN asked for it.",
+      "P keeps its last output: its state is the same as before.",
+    ]);
+  });
+});

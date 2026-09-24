@@ -365,4 +365,60 @@ render(<App />);`);
     await page.interact("pick");
     await page.interact("more");
   });
+
+  it("keeps the page in order when a memo skip holds a child that rendered alone", async () => {
+    const page = await compareWithReact(`function D() {
+  const [items, setItems] = useState([1]);
+  return <>{items.map((i) => <span key={i}>{i}</span>)}<button id="add" type="button" onClick={() => setItems([...items, items.length + 1])}>add</button></>;
+}
+const M = React.memo(function M() {
+  return <div><D /><p>after</p></div>;
+});
+function P() {
+  const [n, setN] = useState(0);
+  return <section><button id="p" type="button" onClick={() => setN(n + 1)}>{n}</button><M /></section>;
+}
+render(<P />);`);
+    await page.interact("add");
+    await page.interact("p");
+    await page.interact("add");
+    await page.interact("p");
+  });
+
+  it("removes every node of a subtree whose child rendered alone", async () => {
+    const page = await compareWithReact(`function D() {
+  const [items, setItems] = useState([1]);
+  return <>{items.map((i) => <span key={i}>{i}</span>)}<button id="add" type="button" onClick={() => setItems([...items, items.length + 1])}>add</button></>;
+}
+function M() {
+  return <><D /></>;
+}
+function P() {
+  const [show, setShow] = useState(true);
+  return <section><button id="t" type="button" onClick={() => setShow(!show)}>t</button>{show && <M />}</section>;
+}
+render(<P />);`);
+    await page.interact("add");
+    await page.interact("t");
+    await page.interact("t");
+  });
+
+  it("renders nothing for an updater that keeps the state, and no children for a state set back", async () => {
+    const page = await compareWithReact(`function Child() {
+  console.log("Child");
+  return <p>c</p>;
+}
+function P() {
+  const [n, setN] = useState(0);
+  console.log("P", n);
+  return <div>
+    <button id="same" type="button" onClick={() => setN((v) => v)}>same</button>
+    <button id="back" type="button" onClick={() => { setN(1); setN(0); }}>back</button>
+    <Child />
+  </div>;
+}
+render(<P />);`);
+    await page.interact("same");
+    await page.interact("back");
+  });
 });
