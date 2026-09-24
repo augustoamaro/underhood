@@ -38,8 +38,26 @@ mesmo dia está resumida na última seção, para o relatório ficar completo.
 | C16 | Corrigido | Breakpoint marcado é uma etiqueta rosa atrás do número; o número tem hover |
 | — | Corrigido | Predict com 34 px entre controles de 32 |
 
-Em aberto: C2 (comprimento dos exemplos / passo por linha), C8 (idioma) e a
-reescrita dos tokens.
+C7 mudou depois: esconder o crédito do React Flow é permitido pela licença,
+mas os autores pedem que só assinantes do Pro façam isso. Ele voltou, abaixo
+dos cards. C8 foi decidido como inglês: os exemplos foram traduzidos.
+
+## Sistema visual (segunda leva)
+
+| Antes | Depois |
+| --- | --- |
+| 360 cores literais, 97 cinzas de texto, duas famílias de matiz | 13 neutros e 5 tons em tokens, com variantes -soft e -muted; 39 literais restantes são a própria definição dos tokens, sombras, a marca e a página simulada |
+| Três cores de ação (violeta, azul, ciano) | Violeta |
+| 16 tamanhos de texto, 10 raios, controles de 27 a 36 px | 6 tamanhos, 5 raios, 2 alturas (32 e 28) |
+| 81 declarações sempre sobrescritas, regras de elementos que não existem mais | Removidas, verificado pixel a pixel em 22 estados |
+
+Método de verificação: 22 estados capturados com movimento reduzido num
+Chromium headless (a janela do Chrome minimizada parava a renderização e
+fazia as capturas mentirem), comparados pixel a pixel antes e depois de
+cada etapa.
+
+Em aberto: C2 (comprimento dos exemplos / passo por linha), C12 (caminho de
+Tab até os cards) e o editor com destaque de sintaxe enquanto se digita.
 
 ## Resultado em uma linha
 
