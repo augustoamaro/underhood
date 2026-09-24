@@ -242,6 +242,22 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <JourneyContext.Provider value={journey}>
         <div className="app-shell">
+          {/* Twenty-odd controls stand between the top of the page and the
+            cards; a keyboard user can go straight to them. */}
+          <a
+            className="skip-link"
+            href="#cards"
+            onClick={(e) => {
+              e.preventDefault();
+              document
+                .querySelector<HTMLElement>(
+                  '[data-execution-canvas] .react-flow__node:has([data-card="code"])',
+                )
+                ?.focus();
+            }}
+          >
+            Skip to the cards
+          </a>
           <header className="app-header">
             <Link className="brand" href="/" aria-label="Underhood home">
               <span className="brand-symbol">

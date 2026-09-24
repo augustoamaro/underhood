@@ -317,3 +317,22 @@ main.workspace {
     height: 30px;
   }
 }
+
+/* Out of sight until the keyboard reaches it: then it is the first thing. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--violet);
+  color: var(--on-accent);
+  font-size: var(--size-ui);
+  font-weight: 600;
+  transform: translateY(calc(-100% - 16px));
+}
+.skip-link:focus-visible {
+  transform: none;
+  outline-offset: 2px;
+}
