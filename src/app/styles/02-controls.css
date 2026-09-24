@@ -200,7 +200,8 @@
   height: 32px;
 }
 .hud-top .play-button,
-.hud-top .step-button {
+.hud-top .step-button,
+.hud-top .predict-toggle {
   min-height: 32px;
   padding-block: 0;
 }
@@ -308,7 +309,7 @@
 /* Examples: wider, with what each one is about under its name. */
 .example-menu .menu-button {
   min-width: 214px;
-  height: 36px;
+  height: 32px;
   padding-inline: 12px;
   font-size: 13px;
   color: var(--text);

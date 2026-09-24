@@ -12,7 +12,6 @@ import {
   Link as LinkIcon,
   MoreHorizontal,
 } from "lucide-react";
-import { version } from "../package.json";
 import { describeChanges } from "./trace/changes";
 import { describeEvent } from "./trace/describeEvent";
 import { traceTable } from "./trace/traceTable";
@@ -249,12 +248,7 @@ export default function App() {
               <span>
                 underhood<span className="brand-period">.</span>
               </span>
-              <span className="brand-badge">
-                {mode === "react" ? "JSX" : "JS"}
-              </span>
             </Link>
-            <div className="header-divider" />
-            <span className="header-caption">JavaScript, made visible.</span>
             <div className="mode-switch" role="group" aria-label="Mode">
               {(
                 [
@@ -275,6 +269,7 @@ export default function App() {
             <Menu
               className="example-menu"
               label="Explore an example"
+              showLabel={false}
               value={exampleId}
               icon={<Code2 size={16} />}
               options={[
@@ -290,9 +285,6 @@ export default function App() {
               onChange={chooseExample}
             />
             <nav className="header-nav" aria-label="Application">
-              <span className="active-nav">
-                <Code2 size={15} /> Playground
-              </span>
               <button
                 className="nav-button"
                 onClick={shareProgram}
@@ -307,9 +299,6 @@ export default function App() {
               <button className="nav-button" onClick={openShortcuts}>
                 <Keyboard size={15} /> Shortcuts
               </button>
-              <span className="version-tag">
-                MVP <span>{version.split(".").slice(0, 2).join(".")}</span>
-              </span>
             </nav>
             <details
               className="mobile-actions"
@@ -364,6 +353,9 @@ export default function App() {
             }
             data-journey-tone={journey.transfers[journey.active]?.tone}
           >
+            <h1 className="visually-hidden">
+              Underhood: JavaScript, made visible
+            </h1>
             <div className="hud hud-top">
               <div className="transport-controls">
                 <div className="playground-toolbar">

@@ -1,4 +1,5 @@
 "use client";
+import { version } from "../../package.json";
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 
@@ -159,6 +160,7 @@ export function HelpDialog({
             not here yet.
           </p>
         </section>
+        <p className="help-version">Underhood {version}</p>
       </div>
     </dialog>
   );

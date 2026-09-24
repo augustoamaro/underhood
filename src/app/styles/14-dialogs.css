@@ -282,3 +282,8 @@
 .predict-dialog h2:focus {
   outline: none;
 }
+.help-version {
+  margin: 20px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+}
