@@ -58,6 +58,10 @@ describe("phase 1: observable values and replayable state", () => {
     const error = interpret("let x = 1;\nx = = 2;").error!;
     expect(error.line).toBe(2);
     expect(error.message).toBe("Unexpected token, at column 5.");
+    // Some parser messages already end in a full stop.
+    expect(interpret("let a = 1\nlet b = 2 3").error!.message).toBe(
+      "Missing semicolon, at column 10.",
+    );
   });
 });
 

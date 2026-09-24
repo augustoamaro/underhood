@@ -148,7 +148,7 @@ export function parseCode(code: string, mode: "js" | "react" = "js"): t.File {
     // The banner already names the line; Babel's "(2:4)" counts columns
     // from zero, which reads as a typo to a person.
     const message = e.loc
-      ? `${e.message.replace(/\s*\(\d+:\d+\)$/, "")}, at column ${e.loc.column + 1}.`
+      ? `${e.message.replace(/\.?\s*\(\d+:\d+\)$/, "")}, at column ${e.loc.column + 1}.`
       : e.message;
     throw new InterpreterError(message, e.loc?.line);
   }
