@@ -3,6 +3,10 @@
 What the visualizer teaches today, and the steps that would raise the ceiling.
 Decided together on 2026-09-19. Every step below is done.
 
+> Pending work lives in the mise since 2026-09-26 (project `apps/underhood`, prefix UH): the
+> "next" and "left for later" items below became cards UH-1 to UH-10. Update the cards, not
+> this file, which stays as the record of what was built and why.
+
 ## Today
 
 The imperative core, functions as values, and the heap (arrays and objects,

@@ -1,5 +1,7 @@
 @~/Developer/browser-harness/SKILL.md
 
+Estado e backlog vivem no mise; use o MCP `mise` e siga `~/Projects/apps/mise/AGENTS.md`.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know
