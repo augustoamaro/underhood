@@ -25,6 +25,7 @@ import {
   type ConsoleLevel,
   consoleText,
   formatValue,
+  entryLabel,
   hookNames,
   isClassValue,
   isCollection,
@@ -3381,6 +3382,20 @@ export class Interpreter {
    * here, where they are consumed at once: the visualizer has no iterators.
    */
   private *walkable(node: t.Node): Run<Walk> {
+    const { subject, view } = yield* this.walkSubject(node);
+    const walk = this.walkOf(subject, view);
+    if (!walk)
+      throw new InterpreterError(
+        `${formatValue(subject.value, this.heapSnapshot())} is not iterable: the visualizer walks arrays, text, maps and sets.`,
+        this.line(node),
+        "TypeError",
+      );
+    return walk;
+  }
+  /** What a walk goes through, with `m.keys()` and the like read in place. */
+  private *walkSubject(
+    node: t.Node,
+  ): Run<{ subject: Evaluated; view?: "keys" | "values" | "entries" }> {
     let view: "keys" | "values" | "entries" | undefined;
     let subject: Evaluated;
     const callee = t.isCallExpression(node) ? node.callee : undefined;
@@ -3401,6 +3416,13 @@ export class Interpreter {
         subject = receiver;
       } else subject = yield* this.callMethod(node, callee, receiver);
     } else subject = yield* this.evaluate(node);
+    return { subject, view };
+  }
+  /** The walk through text, an array, a map or a set; none for anything else. */
+  private walkOf(
+    subject: Evaluated,
+    view?: "keys" | "values" | "entries",
+  ): Walk | undefined {
     const value = subject.value;
     if (typeof value === "string") {
       // Text is walked character by character; there is no box to read
@@ -3473,11 +3495,6 @@ export class Interpreter {
         },
       };
     }
-    throw new InterpreterError(
-      `${formatValue(value, this.heapSnapshot())} is not iterable: the visualizer walks arrays, text, maps and sets.`,
-      this.line(node),
-      "TypeError",
-    );
   }
   /** A [key, value] pair the program holds: a real array in the heap. */
   private pairBox(pair: NonNullable<WalkItem["pair"]>, node: t.Node) {
@@ -3653,8 +3670,51 @@ export class Interpreter {
           this.removeEntry(box, key, call);
         return nothing;
       default:
-        return unsupported(call, "forEach on a Map or a Set");
+        return yield* this.collectionForEach(call, box, args, target);
     }
+  }
+  /** forEach on a map: (value, key, map); on a set: (value, value, set). */
+  private *collectionForEach(
+    call: Call,
+    box: HeapBox,
+    args: Operand[],
+    target: Evaluated,
+  ): Run<Evaluated> {
+    const fn = args[0]?.value;
+    if (!isFunctionValue(fn))
+      throw new InterpreterError(
+        `${formatValue(fn, this.heapSnapshot())} is not a function.`,
+        this.line(call),
+        "TypeError",
+      );
+    const collection = box.type as Collection;
+    // Live, as a for…of is: the interpreter's own Map iterator.
+    const rows = box.entries.keys();
+    for (let step = rows.next(); !step.done; step = rows.next()) {
+      const key = step.value;
+      const value: Evaluated = {
+        value: box.entries.get(key),
+        source: { kind: "heap", id: box.id, key, collection },
+      };
+      const keyOf: Evaluated =
+        collection === "map"
+          ? {
+              value: box.keys!.get(key),
+              source: {
+                kind: "heap",
+                id: box.id,
+                key,
+                collection,
+                part: "key",
+              },
+            }
+          : value;
+      yield* this.callFunction(call, fn, [value, keyOf, target]);
+    }
+    return {
+      value: undefined,
+      source: { kind: "code", line: this.line(call) },
+    };
   }
   /** `xs.length = 1`: an array can be cut short, never stretched into holes. */
   private setLength(object: HeapBox, result: Evaluated, node: t.Node) {
@@ -3809,6 +3869,63 @@ export class Interpreter {
         return { value: promise, source: { kind: "heap", id: promise.id } };
       }
       return unsupported(call, `Promise.${name}() is not available yet`);
+    }
+    const plainArgs = !call.arguments.some((a) => t.isSpreadElement(a));
+    if (namespace === "Array" && name === "from" && plainArgs) {
+      // A map or a set is walked; anything else is read as before.
+      const { subject, view } = call.arguments[0]
+        ? yield* this.walkSubject(call.arguments[0])
+        : {
+            subject: {
+              value: undefined,
+              source: { kind: "code", line } as Source,
+            },
+          };
+      const box = isReference(subject.value)
+        ? this.heap.get(subject.value.id)
+        : undefined;
+      let items: Evaluated[] | undefined;
+      if ((box && isCollection(box.type)) || view) {
+        const walk = this.walkOf(subject, view)!;
+        items = [];
+        for (let item = walk.next(); item; item = walk.next())
+          items.push(item.pair ? this.pairBox(item.pair, call) : item);
+      }
+      const rest: Evaluated[] = [];
+      for (const node of call.arguments.slice(1))
+        rest.push(yield* this.evaluate(node));
+      return yield* this.arrayFrom(call, [subject, ...rest], items);
+    }
+    if (namespace === "Object" && name === "fromEntries" && plainArgs) {
+      const given = call.arguments[0];
+      const { subject, view } = given
+        ? yield* this.walkSubject(given)
+        : {
+            subject: {
+              value: undefined,
+              source: { kind: "code", line } as Source,
+            },
+          };
+      const walk = this.walkOf(subject, view);
+      if (!walk || typeof subject.value === "string")
+        throw new InterpreterError(
+          "Object.fromEntries() needs [key, value] pairs: an array of them, or a Map.",
+          line,
+          "TypeError",
+        );
+      const entries: [string, Value][] = [];
+      for (let item = walk.next(); item; item = walk.next()) {
+        const [key, value] = item.pair
+          ? [item.pair.key, item.pair.value]
+          : this.entryOf(item, call);
+        entries.push([this.toText(key.value), value.value]);
+      }
+      return this.showBuilt(
+        call,
+        this.allocate("object", entries, call),
+        [{ ...subject, label: given ? this.text(given) : "" }],
+        `Object.fromEntries(${formatValue(subject.value, this.heapSnapshot())})`,
+      );
     }
     if (namespace === "Object" || namespace === "Array") {
       const args = yield* this.evaluateArguments(call.arguments);
@@ -4868,14 +4985,20 @@ export class Interpreter {
     return !!prototype && key in prototype;
   }
   /** Array.from(text | array | { length }, map?): a new array, entry by entry. */
-  private *arrayFrom(call: Call, args: Evaluated[]): Run<Evaluated> {
+  private *arrayFrom(
+    call: Call,
+    args: Evaluated[],
+    // What a walk already took out: a map's pairs, a set's values.
+    walked?: Evaluated[],
+  ): Run<Evaluated> {
     const line = this.line(call);
     const [subject, mapper] = args;
     const object = isReference(subject?.value)
       ? this.heap.get(subject.value.id)
       : undefined;
     let items: Evaluated[];
-    if (typeof subject?.value === "string")
+    if (walked) items = walked;
+    else if (typeof subject?.value === "string")
       items = [...subject.value].map((c) => ({
         value: c,
         source: subject.source,
@@ -5096,6 +5219,17 @@ export class Interpreter {
     node: t.SpreadElement,
     into: "array" | "object",
   ): Run<{ key: string; value: Value; source: Source }[]> {
+    if (into === "array") {
+      // Into an array or a call: whatever can be walked, entry by entry; a
+      // map spreads into [key, value] pairs the program then holds.
+      const walk = yield* this.walkable(node.argument);
+      const out: { key: string; value: Value; source: Source }[] = [];
+      for (let item = walk.next(), i = 0; item; item = walk.next(), i++) {
+        const value = item.pair ? this.pairBox(item.pair, node) : item;
+        out.push({ key: String(i), value: value.value, source: value.source });
+      }
+      return out;
+    }
     const from = yield* this.evaluate(node.argument);
     // Text spreads into its characters, as in JavaScript.
     if (typeof from.value === "string")
@@ -5109,9 +5243,9 @@ export class Interpreter {
       : undefined;
     // A Map's entries are not properties: `{...m}` copies nothing.
     if (object && into === "object" && isCollection(object.type)) return [];
-    if (!object || (into === "array" && object.type !== "array"))
+    if (!object)
       throw new InterpreterError(
-        `Only ${into === "array" ? "arrays" : "arrays and objects"} can be spread here; ${this.text(node.argument)} is ${formatValue(from.value, this.heapSnapshot())}.`,
+        `Only arrays and objects can be spread here; ${this.text(node.argument)} is ${formatValue(from.value, this.heapSnapshot())}.`,
         this.line(node),
         "TypeError",
       );
@@ -5132,7 +5266,15 @@ export class Interpreter {
           args.push({
             value: e.value,
             source: e.source,
-            label: `${this.text(node.argument)}[${e.key}]`,
+            // A set has no positions: `...s` hands over `s value 4`.
+            label:
+              e.source.kind === "heap" && e.source.collection
+                ? entryLabel(
+                    this.text(node.argument),
+                    e.source.key!,
+                    e.source.collection,
+                  )
+                : `${this.text(node.argument)}[${e.key}]`,
           });
         continue;
       }
@@ -5185,6 +5327,11 @@ export class Interpreter {
     const rest = (type: HeapObject["type"], entries: [string, Value][]) =>
       this.allocate(type, entries, pattern);
     if (t.isArrayPattern(pattern)) {
+      if (isCollection(object.type))
+        return unsupported(
+          pattern,
+          `destructuring a ${object.className} directly; spread it into an array first, as in [...${given.source.kind === "memory" ? this.nameOf(given.source.id) : "it"}]`,
+        );
       if (object.type !== "array")
         return unsupported(pattern, "array destructuring of an object");
       for (const [i, element] of pattern.elements.entries()) {
@@ -5396,6 +5543,10 @@ export class Interpreter {
         this.reachableFrom(binding.value, seen, objects);
     }
     return seen;
+  }
+  /** The name a variable was declared with, from its id. */
+  private nameOf(variableId: string) {
+    return this.liveBindings().find((b) => b.id === variableId)?.name ?? "it";
   }
   private liveBindings() {
     return this.environments.flatMap((e) => [...e.bindings.values()]);
@@ -6657,8 +6808,7 @@ export class Interpreter {
     kind: LoopKind,
     // What is being walked: held for as long as the loop runs.
     walked: Value,
-    next: () =>
-      (Evaluated & { read?: { objectId: string; key: string } }) | undefined,
+    next: () => WalkItem | undefined,
   ): Run<void> {
     const line = this.line(node);
     const declaration = node.left as t.VariableDeclaration;
@@ -6711,9 +6861,43 @@ export class Interpreter {
               at,
             );
           };
-          if (t.isIdentifier(target.id)) declare(target.id.name, item, target);
+          // A map entry: JavaScript hands the loop a new [key, value] pair.
+          // Nothing keeps it, so `[k, v]` takes the row's own key and value
+          // and no box is drawn; any other pattern gets a real pair box.
+          const pattern = target.id;
+          const fromRow =
+            !!item.pair &&
+            t.isArrayPattern(pattern) &&
+            pattern.elements.length <= 2 &&
+            pattern.elements.every((e) => e === null || t.isIdentifier(e));
+          const given: Evaluated =
+            item.pair && !fromRow ? this.pairBox(item.pair, node.right) : item;
+          if (fromRow) {
+            const pair = item.pair!;
+            for (const [n, element] of (
+              pattern as t.ArrayPattern
+            ).elements.entries()) {
+              if (!element) continue;
+              const part = n === 0 ? pair.key : pair.value;
+              const source = part.source as Extract<Source, { kind: "heap" }>;
+              this.emit(
+                {
+                  type: "property-read",
+                  line,
+                  objectId: pair.objectId,
+                  key: source.key!,
+                  value: part.value,
+                  collection: source.collection,
+                  pair: true,
+                },
+                node.right,
+              );
+              declare((element as t.Identifier).name, part, element);
+            }
+          } else if (t.isIdentifier(target.id))
+            declare(target.id.name, given, target);
           else
-            yield* this.bindPattern(target.id, item, function* (id, value) {
+            yield* this.bindPattern(target.id, given, function* (id, value) {
               declare((id as t.Identifier).name, value, id);
             });
           this.emit({
@@ -6844,34 +7028,8 @@ export class Interpreter {
       throw breaking ? new BreakSignal() : new ContinueSignal();
     }
     if (t.isForOfStatement(node)) {
-      const iterable = yield* this.evaluate(node.right);
-      const object = isReference(iterable.value)
-        ? this.heap.get(iterable.value.id)
-        : undefined;
-      // Text is walked character by character; there is no box to read from,
-      // so each one arrives as a value of its own.
-      const characters =
-        typeof iterable.value === "string" ? [...iterable.value] : undefined;
-      if (!characters && (!object || object.type !== "array"))
-        throw new InterpreterError(
-          "for…of can only go through arrays and text in the visualizer, so far.",
-          line,
-          "TypeError",
-        );
-      let i = 0;
-      // The length is looked at again every time: entries added on the way
-      // are visited too, as in JavaScript.
-      return yield* this.iterate(node, "for-of", iterable.value, () => {
-        if (i >= (characters?.length ?? object!.entries.size)) return;
-        const key = String(i++);
-        return characters
-          ? { value: characters[Number(key)], source: iterable.source }
-          : {
-              value: object!.entries.get(key),
-              source: { kind: "heap", id: object!.id, key },
-              read: { objectId: object!.id, key },
-            };
-      });
+      const walk = yield* this.walkable(node.right);
+      return yield* this.iterate(node, "for-of", walk.walked.value, walk.next);
     }
     if (t.isForInStatement(node)) {
       const subject = yield* this.evaluate(node.right);

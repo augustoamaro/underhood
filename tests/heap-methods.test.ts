@@ -108,9 +108,9 @@ describe("for…of", () => {
         .error?.message,
     ).toMatch(/more than/);
   });
-  it("only walks arrays, for now", () => {
+  it("refuses what cannot be walked, as JavaScript does", () => {
     expect(interpret("for (const x of 5) {}").error?.message).toMatch(
-      /can only go through arrays/,
+      /5 is not iterable/,
     );
   });
 });
