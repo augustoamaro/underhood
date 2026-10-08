@@ -87,18 +87,18 @@ yield * this.flushRenders();
 **Files:** `src/trace/traceTable.ts`, `tests/trace-table.test.ts`, `docs/evals/2026-10-08/` (evidências e comparação).
 **Interfaces:** Mantém `TraceTable`, `TraceRow.live` e leitura por cursor; usa snapshots imutáveis de `TraceStep.state` para os valores históricos.
 
-- [ ] Medir o fixture de 180 objetos com aquecimento e amostras alternadas, separando interpretação e tabela; registrar baseline.
-- [ ] Cobrir snapshots de linhas anteriores a mutação/coleta e o trabalho de formatação por versão do heap. Substituir a comparação entre algoritmos por um orçamento absoluto de responsividade e registrar também passos, linhas e células.
+- [x] Medir o fixture de 180 objetos com aquecimento e amostras alternadas, separando interpretação e tabela; registrar baseline.
+- [x] Cobrir snapshots de linhas anteriores a mutação/coleta e o trabalho de formatação por versão do heap. Substituir a comparação entre algoritmos por um orçamento absoluto de responsividade e registrar também passos, linhas e células.
 
 ```ts
-expect(rows.find((r) => r.line === 2)!.live["#1"]).toBe("{ value: 1 }");
+expect(rows.find((r) => r.line === 2)!.live["#1"]).toBe("{value: 1}");
 // Medianas aquecidas do fixture limitado, com orçamento de 100 ms.
 expect(median(samples)).toBeLessThan(100);
 ```
 
-- [ ] Evitar reconstruir `row.live` nos passos intermediários: ao concluir a passagem de eventos, preencher cada linha a partir de `steps[row.last].state`. Reutilizar o texto de cada versão imutável de objeto ao preencher writes e estado final.
-- [ ] Executar `npx vitest run tests/trace-table.test.ts` e `npm test`; esperado: todos passam, histórico preservado e orçamento atendido.
-- [ ] Repetir a medição, registrar as medianas e commit: `perf: build complete trace-table state once per row`.
+- [x] Evitar reconstruir `row.live` nos passos intermediários: ao concluir a passagem de eventos, preencher cada linha a partir de `steps[row.last].state`. Reutilizar o texto de cada versão imutável de objeto ao preencher writes e estado final.
+- [x] Executar `npx vitest run tests/trace-table.test.ts` e `npm test`; esperado: todos passam, histórico preservado e orçamento atendido.
+- [x] Repetir a medição, registrar as medianas e commit: `perf: build complete trace-table state once per row`.
 
 ## Task 4: README e verificação final — UH-19
 

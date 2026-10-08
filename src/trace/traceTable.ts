@@ -82,6 +82,15 @@ export function traceTable(steps: TraceStep[]): TraceTable {
   const boxes: TraceColumn[] = [];
   // Each box's text as last written, and the snapshot object it came from.
   const shown = new Map<string, { object: HeapObject; text: string }>();
+  const formatted = new WeakMap<HeapObject, string>();
+  const textOf = (object: HeapObject, heap: HeapObject[]) => {
+    let text = formatted.get(object);
+    if (text === undefined) {
+      text = formatValue({ kind: "ref", id: object.id }, heap);
+      formatted.set(object, text);
+    }
+    return text;
+  };
   const owner = new Map<string, TraceColumn>();
   const rows: TraceRow[] = [];
   let row: TraceRow | undefined;
@@ -177,24 +186,25 @@ export function traceTable(steps: TraceStep[]): TraceTable {
     // A box shows its contents one level deep: a change inside a nested box
     // is that box's, not its holder's. A box that did not change is the same
     // snapshot object as a step before, so it is not formatted again.
-    for (const object of state.heap) {
-      const known = shown.get(object.id);
-      if (known?.object === object) continue;
-      const text = formatValue({ kind: "ref", id: object.id }, state.heap);
-      shown.set(object.id, { object, text });
-      if (known?.text === text) continue;
-      let column = boxes.find((c) => c.key === object.id);
-      if (!column) {
-        column = {
-          key: object.id,
-          label: object.id,
-          group: "heap",
-          kind: "box",
-        };
-        boxes.push(column);
+    if (state.heap !== before.heap)
+      for (const object of state.heap) {
+        const known = shown.get(object.id);
+        if (known?.object === object) continue;
+        const text = textOf(object, state.heap);
+        shown.set(object.id, { object, text });
+        if (known?.text === text) continue;
+        let column = boxes.find((c) => c.key === object.id);
+        if (!column) {
+          column = {
+            key: object.id,
+            label: object.id,
+            group: "heap",
+            kind: "box",
+          };
+          boxes.push(column);
+        }
+        write(column, text);
       }
-      write(column, text);
-    }
     // As the Console card prints it: strings bare, objects as they were.
     const printed = new Set(before.console.map((entry) => entry.id));
     for (const entry of state.console)
@@ -220,22 +230,20 @@ export function traceTable(steps: TraceStep[]): TraceTable {
       });
     if (event.type === "return" && !silent)
       into().check.push({ text: `← ${formatValue(event.value)}`, step });
-    // The state as this row's latest step leaves it. Contexts run outer to
-    // inner, so an inner call's variable overwrites an outer one's.
-    if (row?.last === step) {
-      const live: Record<string, string> = {};
-      for (const context of state.contexts)
-        for (const variable of context.variables) {
-          const column = owner.get(variable.id);
-          if (column) live[column.key] = formatValue(variable.value);
-        }
-      for (const object of state.heap) {
-        const text = shown.get(object.id)?.text;
-        if (text !== undefined) live[object.id] = text;
-      }
-      row.live = live;
-    }
     before = state;
   });
+  // Only the final state of a row is displayed. Building it at every
+  // intermediate step repeated the same full snapshot and allocations.
+  // Contexts run outer to inner: the innermost recursive call wins.
+  for (const row of rows) {
+    const state = steps[row.last].state;
+    for (const context of state.contexts)
+      for (const variable of context.variables) {
+        const column = owner.get(variable.id);
+        if (column) row.live[column.key] = formatValue(variable.value);
+      }
+    for (const object of state.heap)
+      row.live[object.id] = textOf(object, state.heap);
+  }
   return { columns: [...[...groups.values()].flat(), ...boxes], rows };
 }

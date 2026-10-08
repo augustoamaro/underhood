@@ -204,32 +204,109 @@ describe("trace table rows", () => {
     expect(awaiting).toEqual([]);
   });
 
-  it("costs less than running the program, however many boxes the heap holds", () => {
-    // A linked list: every step carries up to 180 boxes that did not change.
+  it("keeps a bounded heap run responsive while retaining complete rows", () => {
     const code =
       "let head = null;\nfor (let i = 0; i < 180; i++) {\n  head = { value: i, next: head };\n}";
     const steps = interpret(code).steps;
-    // Turns alternate, so a busy machine slows both sides alike: timing one
-    // side and then the other let the other test files, running alongside,
-    // land on one side only.
-    const time = (work: () => void) => {
-      const start = performance.now();
-      work();
-      return performance.now() - start;
-    };
-    let table = Infinity;
-    let run = Infinity;
+    for (let i = 0; i < 3; i++) traceTable(steps);
+    const times: number[] = [];
     for (let i = 0; i < 5; i++) {
-      table = Math.min(
-        table,
-        time(() => traceTable(steps)),
-      );
-      run = Math.min(
-        run,
-        time(() => interpret(code)),
-      );
+      const start = performance.now();
+      traceTable(steps);
+      times.push(performance.now() - start);
     }
-    expect(table).toBeLessThan(run);
+    const result = traceTable(steps);
+    // A bounded interactive fixture should finish within 100 ms. Comparing
+    // two different algorithms made the gate depend on interpreter speed.
+    expect(times.sort((a, b) => a - b)[2]).toBeLessThan(100);
+    expect(result.rows).toHaveLength(543);
+    expect(result.rows.at(-1)!.live["global:head"]).toBe("→ #180");
+    expect(result.rows.at(-1)!.live["#180"]).toBe("{value: 179, next: → #179}");
+  });
+
+  it("builds complete variable state once per row, not at every intermediate step", () => {
+    const steps = interpret(
+      "const n = 3;\nconsole.log(n + 1 + n + 2 + n + 3);",
+    ).steps;
+    // Count actual reads of an immutable binding in the public snapshots.
+    // Differencing needs at most two per step; final state needs one per row.
+    let reads = 0;
+    const variables = new Set(
+      steps.flatMap((s) => s.state.contexts.flatMap((c) => c.variables)),
+    );
+    for (const variable of variables) {
+      const value = variable.value;
+      Object.defineProperty(variable, "value", {
+        get: () => {
+          reads++;
+          return value;
+        },
+      });
+    }
+    const result = traceTable(steps);
+    expect(result.rows.at(-1)!.live["global:n"]).toBe("3");
+    expect(reads).toBeLessThanOrEqual(2 * steps.length + result.rows.length);
+  });
+
+  it("keeps each row's historical heap version across later mutation and collection", () => {
+    const result = table(
+      "let box = { value: 1 };\nconsole.log(box.value);\nbox.value = 2;\nconsole.log(box.value);\nbox = null;\nconsole.log(0);",
+    );
+    expect(result.rows.find((r) => r.line === 2)!.live["#1"]).toBe(
+      "{value: 1}",
+    );
+    expect(result.rows.find((r) => r.line === 4)!.live["#1"]).toBe(
+      "{value: 2}",
+    );
+    expect(result.rows.find((r) => r.line === 6)!.live["#1"]).toBeUndefined();
+    expect(result.rows.find((r) => r.line === 6)!.live["global:box"]).toBe(
+      "null",
+    );
+  });
+
+  it("formats an unchanged heap version once while completing later rows", () => {
+    const steps = interpret(
+      "const box = { value: 1 };\nconsole.log(1);\nconsole.log(2);\nconsole.log(3);",
+    ).steps;
+    const versions = new Set(steps.flatMap((s) => s.state.heap));
+    let reads = 0;
+    for (const object of versions) {
+      const entries = object.entries;
+      Object.defineProperty(object, "entries", {
+        get: () => {
+          reads++;
+          return entries;
+        },
+      });
+    }
+    const result = traceTable(steps);
+    expect(result.rows.at(-1)!.live["#1"]).toBe("{value: 1}");
+    expect(reads).toBe(versions.size);
+  });
+
+  it("visits heap snapshots for changes and final rows, not unchanged intermediate steps", () => {
+    const steps = interpret(
+      "const box = { value: 1 };\nconsole.log(1 + 2 + 3 + 4);\nconsole.log(5 + 6 + 7 + 8);",
+    ).steps;
+    const heaps = new Set(steps.map((s) => s.state.heap));
+    let visited = 0;
+    for (const heap of heaps) {
+      const iterate = heap[Symbol.iterator].bind(heap);
+      heap[Symbol.iterator] = function* () {
+        for (const object of iterate()) {
+          visited++;
+          yield object;
+        }
+      };
+    }
+    const result = traceTable(steps);
+    const changedWork = [...heaps].reduce((n, heap) => n + heap.length, 0);
+    const rowWork = result.rows.reduce(
+      (n, row) => n + steps[row.last].state.heap.length,
+      0,
+    );
+    expect(visited).toBeLessThanOrEqual(changedWork + rowWork);
+    expect(result.rows.at(-1)!.live["#1"]).toBe("{value: 1}");
   });
 
   it("builds a long run's table in one pass", () => {

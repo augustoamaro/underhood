@@ -86,7 +86,7 @@ afterAll(() => {
       ]),
     );
   writeFileSync(
-    resolve(folder, "results.json"),
+    resolve(folder, process.env.UNDERHOOD_EVAL_OUTPUT ?? "results.json"),
     JSON.stringify(
       {
         base: execFileSync("git", ["rev-parse", "HEAD"], {
@@ -419,9 +419,16 @@ it("checks every bundled example and measures the table cost without a timing ga
     }
   const median = (xs: number[]) =>
     [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+  const measured = traceTable(steps);
   results.performance = {
     fixture: code,
     steps: steps.length,
+    rows: measured.rows.length,
+    columns: measured.columns.length,
+    liveCells: measured.rows.reduce(
+      (n, row) => n + Object.keys(row.live).length,
+      0,
+    ),
     samples,
     medianMs: Object.fromEntries(
       Object.entries(samples).map(([name, xs]) => [name, median(xs)]),
