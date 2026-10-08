@@ -73,6 +73,34 @@ describe("text answers questions about itself", () => {
       '["a", "b", "c"]',
     ]);
   });
+  it.each([
+    ['"a,b,c".split(",", 2)', '["a", "b"]'],
+    ['"a,b,c".split(",", 1)', '["a"]'],
+    ['"abc".split("", 0)', "[]"],
+    ['"abc".split(undefined, 0)', "[]"],
+    ['"abc".split(undefined, 1)', '["abc"]'],
+    ['"a,b,c".split(",", undefined)', '["a", "b", "c"]'],
+    ['"a,b,c".split(",", null)', "[]"],
+    ['"a,b,c".split(",", false)', "[]"],
+    ['"a,b,c".split(",", true)', '["a"]'],
+    ['"a,b,c".split(",", "2")', '["a", "b"]'],
+    ['"a,b,c".split(",", 0/0)', "[]"],
+    ['"a,b,c".split(",", 1/0)', "[]"],
+    ['"a,b,c".split(",", -1)', '["a", "b", "c"]'],
+    ['"a,b,c".split(",", 2.9)', '["a", "b"]'],
+    ['"a,b,c".split(",", 4294967296)', "[]"],
+    ['"a,b,c".split(",", 4294967297)', '["a"]'],
+    ['"a,b,c".split(",", -4294967295)', '["a"]'],
+    ['"abc".split("", 2)', '["a", "b"]'],
+    ['"a,,b,".split(",", 2)', '["a", ""]'],
+    ['"".split(undefined, 0)', "[]"],
+    ['"".split(undefined, 1)', '[""]'],
+    ['"".split("", 2)', "[]"],
+    ['"anullb".split(null, 1)', '["a"]'],
+    ['"a,".repeat(301).split(",", 1)', '["a"]'],
+  ])("honors split's limit and conversion: %s", (expression, want) => {
+    expect(output(`console.log(${expression});`)).toEqual([want]);
+  });
   it("walks through a string with for…of, one character at a time", () => {
     expect(
       output(

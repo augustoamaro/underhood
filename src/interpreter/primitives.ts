@@ -37,7 +37,8 @@ export const stringMethods: Record<
     s.padStart(Number(size), fill === undefined ? " " : text(fill)),
   padEnd: (s, [size, fill]) =>
     s.padEnd(Number(size), fill === undefined ? " " : text(fill)),
-  split: (s, [by]) => (by === undefined ? [s] : s.split(text(by))),
+  split: (s, [by, limit]) =>
+    s.split(by === undefined ? undefined : text(by), optional(limit)),
 };
 
 export const numberMethods: Record<
