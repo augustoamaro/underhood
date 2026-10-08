@@ -1,0 +1,95 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p1-priority
+
+ ❯ tests/execution-timeline.test.tsx (5 tests | 4 failed) 60ms
+   ❯ execution timeline tooltip (5)
+     × clears a focus tooltip when the next trace has fewer steps 30ms
+     × clears a pointerover tooltip when the next trace has fewer steps 5ms
+     × clears the tooltip when execution becomes empty 9ms
+     × does not reuse a tooltip from another trace of the same length 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/execution-timeline.test.tsx > execution timeline tooltip > clears a focus tooltip when the next trace has fewer steps
+ FAIL  tests/execution-timeline.test.tsx > execution timeline tooltip > clears a pointerover tooltip when the next trace has fewer steps
+AssertionError: promise rejected "TypeError: Cannot read properties of unde…" instead of resolving
+ ❯ tests/execution-timeline.test.tsx:53:57
+     51|       await render(interpret("let a=1;let b=2;console.log(a+b);"));
+     52|       await pointAtLastStep(kind);
+     53|       await expect(render(interpret("console.log(1);"))).resolves.toBe…
+       |                                                         ^
+     54|       expect(host.querySelector("[role=tooltip]")).toBeNull();
+     55|       expect(host.querySelectorAll(".timeline-tick").length).toBeGreat…
+
+Caused by: TypeError: Cannot read properties of undefined (reading 'event')
+ ❯ ExecutionTimeline src/components/ExecutionTimeline.tsx:104:55
+ ❯ Object.react_stack_bottom_frame ../../node_modules/react-dom/cjs/react-dom-client.development.js:28571:20
+ ❯ renderWithHooks ../../node_modules/react-dom/cjs/react-dom-client.development.js:8030:22
+ ❯ updateFunctionComponent ../../node_modules/react-dom/cjs/react-dom-client.development.js:10569:19
+ ❯ beginWork ../../node_modules/react-dom/cjs/react-dom-client.development.js:12205:18
+ ❯ runWithFiberInDEV ../../node_modules/react-dom/cjs/react-dom-client.development.js:1048:13
+ ❯ performUnitOfWork ../../node_modules/react-dom/cjs/react-dom-client.development.js:19176:22
+ ❯ workLoopSync ../../node_modules/react-dom/cjs/react-dom-client.development.js:19004:41
+ ❯ renderRootSync ../../node_modules/react-dom/cjs/react-dom-client.development.js:18985:11
+ ❯ performWorkOnRoot ../../node_modules/react-dom/cjs/react-dom-client.development.js:18094:35
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/execution-timeline.test.tsx > execution timeline tooltip > clears the tooltip when execution becomes empty
+AssertionError: promise rejected "TypeError: Cannot read properties of unde…" instead of resolving
+ ❯ tests/execution-timeline.test.tsx:62:40
+     60|     await render(interpret("console.log(1);"));
+     61|     await pointAtLastStep("focus");
+     62|     await expect(render(interpret(""))).resolves.toBeUndefined();
+       |                                        ^
+     63|     expect(host.querySelector("[role=tooltip]")).toBeNull();
+     64|     expect(host.querySelectorAll(".timeline-tick")).toHaveLength(0);
+
+Caused by: TypeError: Cannot read properties of undefined (reading 'event')
+ ❯ ExecutionTimeline src/components/ExecutionTimeline.tsx:104:55
+ ❯ Object.react_stack_bottom_frame ../../node_modules/react-dom/cjs/react-dom-client.development.js:28571:20
+ ❯ renderWithHooks ../../node_modules/react-dom/cjs/react-dom-client.development.js:8030:22
+ ❯ updateFunctionComponent ../../node_modules/react-dom/cjs/react-dom-client.development.js:10569:19
+ ❯ beginWork ../../node_modules/react-dom/cjs/react-dom-client.development.js:12205:18
+ ❯ runWithFiberInDEV ../../node_modules/react-dom/cjs/react-dom-client.development.js:1048:13
+ ❯ performUnitOfWork ../../node_modules/react-dom/cjs/react-dom-client.development.js:19176:22
+ ❯ workLoopSync ../../node_modules/react-dom/cjs/react-dom-client.development.js:19004:41
+ ❯ renderRootSync ../../node_modules/react-dom/cjs/react-dom-client.development.js:18985:11
+ ❯ performWorkOnRoot ../../node_modules/react-dom/cjs/react-dom-client.development.js:18094:35
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/execution-timeline.test.tsx > execution timeline tooltip > does not reuse a tooltip from another trace of the same length
+AssertionError: expected <div class="timeline-tip" …(2)>…(1)</div> to be null
+
+- Expected:
+null
+
++ Received:
+<div
+  class="timeline-tip"
+  role="tooltip"
+  style="--at: 75%;"
+>
+  <b>
+    2
+  </b>
+  That’s the whole story.
+</div>
+
+ ❯ tests/execution-timeline.test.tsx:74:50
+     72|     await pointAtLastStep("focus");
+     73|     await render(replacement);
+     74|     expect(host.querySelector("[role=tooltip]")).toBeNull();
+       |                                                  ^
+     75|     await render(original);
+     76|     expect(host.querySelector("[role=tooltip]")).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)
+   Start at  09:47:59
+   Duration  519ms (environment 53%, transform 21%, import 13%, tests 13%)
+

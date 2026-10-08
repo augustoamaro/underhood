@@ -1,0 +1,50 @@
+{
+  "build": "b32526639b48e4b71f0b3902b8839817f1e9430c",
+  "checks": {
+    "timeline-shorter-trace": {
+      "before": {
+        "ticks": 7,
+        "tooltip": "7That’s the whole story."
+      },
+      "after": {
+        "ticks": 3,
+        "tooltip": null,
+        "errors": [],
+        "failed": false
+      }
+    },
+    "finally-resolve": {
+      "values": [
+        "2"
+      ],
+      "position": "step 42 of 42",
+      "errors": [],
+      "failed": false
+    },
+    "finally-reject": {
+      "values": [
+        "bad"
+      ],
+      "position": "step 42 of 42",
+      "errors": [],
+      "failed": false
+    },
+    "queued-capture": {
+      "values": [
+        "cleanup",
+        "2"
+      ],
+      "position": "step 52 of 52",
+      "errors": [],
+      "failed": false
+    },
+    "map-append": {
+      "values": [
+        "[1, 2]"
+      ],
+      "position": "step 28 of 28",
+      "errors": [],
+      "failed": false
+    }
+  }
+}

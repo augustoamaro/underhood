@@ -1,0 +1,548 @@
+{
+  "js": [
+    ["arithmetic", "console.log(2 + 3 * 4, -7 % 3, 2 ** 3);"],
+    [
+      "coercion",
+      "console.log('2' + 3, '2' * 3, null + 1, Number(''), Number('x'));"
+    ],
+    [
+      "negative-zero",
+      "console.log(1 / Math.round(-0.5), 1 / -0, NaN === NaN);"
+    ],
+    [
+      "short-circuit",
+      "let n = 0; console.log(false && ++n, true || ++n, null ?? 7, n);"
+    ],
+    [
+      "logical-assignment",
+      "let a = 0; let b = null; a ||= 3; b ??= 4; console.log(a, b);"
+    ],
+    [
+      "sequence",
+      "let s=0; for(let i=0,j=3;i<3;i++,j--) s+=i+j; console.log(s);"
+    ],
+    [
+      "if-switch",
+      "let s=''; switch(2){case 1:s+='a';break;case 2:s+='b';default:s+='c';} console.log(s);"
+    ],
+    [
+      "break-continue",
+      "let s=0;for(let i=0;i<6;i++){if(i===1)continue;if(i===4)break;s+=i;}console.log(s);"
+    ],
+    ["do-while", "let i=0; do{i++;}while(i<3);console.log(i);"],
+    ["block-scope", "let x=1;{let x=2;console.log(x);}console.log(x);"],
+    ["hoisting", "console.log(f(),x); var x=2;function f(){return 7;}"],
+    ["tdz-catch", "try{console.log(x);let x=1;}catch(e){console.log(e.name);}"],
+    [
+      "const-catch",
+      "const x=1;try{x=2;}catch(e){console.log(e.name);}console.log(x);"
+    ],
+    [
+      "lexical-closure",
+      "let x=1;function f(){return x;}function g(){let x=9;return f();}console.log(g());"
+    ],
+    [
+      "iteration-closure-let",
+      "const fs=[];for(let i=0;i<3;i++)fs.push(()=>i);console.log(fs[0](),fs[1](),fs[2]());"
+    ],
+    [
+      "iteration-closure-var",
+      "const fs=[];for(var i=0;i<3;i++)fs.push(()=>i);console.log(fs[0](),fs[1](),fs[2]());"
+    ],
+    ["recursion", "function f(n){return n<2?1:n*f(n-1);}console.log(f(5));"],
+    [
+      "default-rest",
+      "function f(a=2,...xs){return a+xs.reduce((s,x)=>s+x,0);}console.log(f(),f(1,2,3));"
+    ],
+    [
+      "reference-identity",
+      "const a={n:1};const b=a;b.n=3;console.log(a===b,a.n,a==={n:3});"
+    ],
+    [
+      "destructuring",
+      "const {a=3,...rest}={b:4};const [x,...ys]=[1,2,3];console.log(a,JSON.stringify(rest),x,JSON.stringify(ys));"
+    ],
+    [
+      "object-spread",
+      "const a={x:1};const b={...a,x:2,y:3};console.log(JSON.stringify(b),a.x);"
+    ],
+    [
+      "object-keys-order",
+      "const o={b:1,2:2,1:3,a:4};console.log(JSON.stringify(Object.keys(o)));"
+    ],
+    [
+      "object-entries",
+      "let s='';for(const [k,v] of Object.entries({a:1,b:2}))s+=k+v;console.log(s);"
+    ],
+    [
+      "object-from-entries",
+      "console.log(JSON.stringify(Object.fromEntries([['a',1],['b',2]])));"
+    ],
+    [
+      "object-assign",
+      "const x={a:1};console.log(JSON.stringify(Object.assign(x,{b:2},{a:3})),x.a);"
+    ],
+    [
+      "delete-in",
+      "const o={a:1,b:2};delete o.a;console.log('a' in o,'b' in o,Object.hasOwn(o,'b'),o.hasOwnProperty('a'));"
+    ],
+    ["optional-chain", "const o=null;let n=0;console.log(o?.[n++],o?.a.b,n);"],
+    ["optional-call", "let f=null;let n=0;console.log(f?.(++n),n);"],
+    [
+      "object-this",
+      "const o={n:2,f(x){return this.n+x;}};console.log(o.f(3));"
+    ],
+    [
+      "arrow-this",
+      "const o={n:2,f(){const g=()=>this.n;return g();}};console.log(o.f());"
+    ],
+    [
+      "array-methods",
+      "const xs=[1,2];xs.push(3);xs.unshift(0);console.log(xs.pop(),xs.shift(),JSON.stringify(xs));"
+    ],
+    [
+      "splice-negative",
+      "const xs=[1,2,3,4];console.log(JSON.stringify(xs.splice(-2,1,8,9)),JSON.stringify(xs));"
+    ],
+    [
+      "array-length",
+      "const xs=[1,2,3];xs.length=1;console.log(xs.length,JSON.stringify(xs));"
+    ],
+    [
+      "slice-concat-flat",
+      "console.log(JSON.stringify([1,2,3].slice(-2).concat([4])),JSON.stringify([1,[2,[3]]].flat(2)));"
+    ],
+    [
+      "array-search",
+      "console.log([1,2,1].lastIndexOf(1),[1,2].at(-1),[NaN].includes(NaN),[NaN].indexOf(NaN));"
+    ],
+    [
+      "map-filter-reduce",
+      "console.log(JSON.stringify([1,2,3,4].map(x=>x*2).filter(x=>x>4)),[1,2,3].reduce((s,x)=>s+x,0));"
+    ],
+    [
+      "find-some-every",
+      "console.log([1,2,3].find(x=>x>1),[1,2,3].findIndex(x=>x>1),[1,2].some(x=>x===2),[1,2].every(x=>x>0));"
+    ],
+    ["flatmap", "console.log(JSON.stringify([1,2].flatMap(x=>[x,x*2])));"],
+    ["sort-default", "console.log(JSON.stringify([9,10,2].sort()));"],
+    [
+      "sort-stability",
+      "console.log(JSON.stringify([{n:'a',v:1},{n:'b',v:1},{n:'c',v:0}].sort((a,b)=>a.v-b.v).map(x=>x.n)));"
+    ],
+    [
+      "array-from",
+      "console.log(JSON.stringify(Array.from({length:3},(_,i)=>i*2)),JSON.stringify(Array.from('ab')));"
+    ],
+    ["array-new-fill", "console.log(JSON.stringify(new Array(3).fill(7)));"],
+    [
+      "array-entries",
+      "let s='';for(const [i,x] of ['a','b'].entries())s+=i+x;console.log(s);"
+    ],
+    [
+      "map-mutate-next",
+      "const xs=[1,2];console.log(JSON.stringify(xs.map((x,i)=>{if(i===0)xs[1]=5;return x;})));"
+    ],
+    [
+      "map-append",
+      "const xs=[1,2];console.log(JSON.stringify(xs.map((x,i)=>{if(i===0)xs.push(3);return x;})));"
+    ],
+    [
+      "forEach-append",
+      "const xs=[1,2];let s=0;xs.forEach((x,i)=>{if(i===0)xs.push(3);s+=x;});console.log(s);"
+    ],
+    [
+      "filter-append",
+      "const xs=[1,2];console.log(JSON.stringify(xs.filter((x,i)=>{if(i===0)xs.push(3);return true;})));"
+    ],
+    [
+      "reduce-append",
+      "const xs=[1,2];console.log(xs.reduce((s,x,i)=>{if(i===0)xs.push(3);return s+x;},0));"
+    ],
+    [
+      "some-append",
+      "const xs=[1,2];console.log(xs.some((x,i)=>{if(i===0)xs.push(3);return x===3;}));"
+    ],
+    [
+      "every-append",
+      "const xs=[1,2];console.log(xs.every((x,i)=>{if(i===0)xs.push(3);return x<3;}));"
+    ],
+    [
+      "for-of-append",
+      "const xs=[1,2];let s=0;for(const x of xs){if(x===1)xs.push(3);s+=x;}console.log(s);"
+    ],
+    [
+      "text-basics",
+      "console.log(' abc '.trim().toUpperCase(),'abc'.slice(-2),'abc'.at(-1),'abc'.charCodeAt(0),String.fromCharCode(65));"
+    ],
+    [
+      "text-replace",
+      "console.log('ababa'.replace('a','x'),'ababa'.replaceAll('a','x'),'7'.padStart(3,'0'),'x'.repeat(3));"
+    ],
+    [
+      "text-split",
+      "console.log(JSON.stringify('a,b,c'.split(',',2)),JSON.stringify('ab'.split('')));"
+    ],
+    [
+      "template-tostring",
+      "class P{constructor(n){this.n=n;}toString(){return 'P'+this.n;}}const p=new P(2);console.log(`${p}`,String(p),''+p);"
+    ],
+    [
+      "numeric-conversion",
+      "console.log(parseInt('12x'),parseFloat('2.5x'),isFinite('3'),Number.isFinite('3'),(1.25).toFixed(1));"
+    ],
+    [
+      "class-inheritance",
+      "class A{constructor(n){this.n=n;}f(){return this.n;}}class B extends A{constructor(n){super(n+1);}f(){return super.f()*2;}}const b=new B(3);console.log(b.f(),b instanceof A,b instanceof B);"
+    ],
+    [
+      "error-class",
+      "try{throw new TypeError('bad');}catch(e){console.log(e.name,e.message,e instanceof Error,e instanceof TypeError);}"
+    ],
+    [
+      "json-error",
+      "try{JSON.parse('x');}catch(e){console.log(e.name,e instanceof SyntaxError);}"
+    ],
+    [
+      "finally-return",
+      "function f(){try{return 1;}finally{return 2;}}console.log(f());"
+    ],
+    [
+      "json-roundtrip",
+      "console.log(JSON.stringify(JSON.parse('{\"a\":[1,2],\"b\":null}')));"
+    ],
+    [
+      "promise-order",
+      "console.log('s');setTimeout(()=>console.log('t'),0);Promise.resolve().then(()=>console.log('p'));console.log('e');"
+    ],
+    [
+      "promise-all",
+      "Promise.all([Promise.resolve(1),2]).then(xs=>console.log(JSON.stringify(xs)));"
+    ],
+    [
+      "promise-catch-finally",
+      "Promise.reject('bad').catch(x=>{console.log(x);return 2;}).finally(()=>console.log('f')).then(x=>console.log(x));"
+    ],
+    [
+      "await-order",
+      "async function f(){console.log('a');const x=await 3;console.log(x);}f();console.log('b');"
+    ],
+    [
+      "timer-cancel",
+      "const id=setTimeout(()=>console.log('bad'),0);clearTimeout(id);console.log('ok');"
+    ],
+    [
+      "interval-cancel",
+      "let n=0;const id=setInterval(()=>{n++;console.log(n);if(n===2)clearInterval(id);},1);"
+    ],
+    [
+      "console-levels",
+      "console.info(1);console.warn(2);console.error(3);Promise.resolve(4).then(console.log);"
+    ],
+    ["typescript", "let n: number=3;const x=(n as number)+2;console.log(x);"],
+    ["gap-map", "const m=new Map([['a',1]]);console.log(m.get('a'));"],
+    ["gap-set", "console.log(new Set([1,1,2]).size);"],
+    ["gap-class-static", "class A{static x=3;}console.log(A.x);"],
+    ["gap-getter", "class A{get x(){return 3;}}console.log(new A().x);"],
+    [
+      "gap-private",
+      "class A{#x=3;get(){return this.#x;}}console.log(new A().get());"
+    ],
+    ["gap-regex", "console.log(/a/.test('cat'));"],
+    ["gap-bind", "function f(){return this.n;}console.log(f.bind({n:3})());"],
+    [
+      "gap-arguments",
+      "function f(){return arguments.length;}console.log(f(1,2));"
+    ],
+    [
+      "gap-allSettled",
+      "Promise.allSettled([Promise.resolve(1)]).then(xs=>console.log(xs[0].status));"
+    ],
+    ["gap-freeze", "const o=Object.freeze({x:1});console.log(o.x);"],
+    ["gap-date", "console.log(new Date(0).getUTCFullYear());"],
+    ["gap-symbol", "console.log(typeof Symbol('x'));"],
+    ["gap-bigint", "console.log(String(2n+3n));"],
+    ["gap-bitwise", "console.log(3 & 1);"],
+    [
+      "gap-structuredClone",
+      "console.log(JSON.stringify(structuredClone({x:1})));"
+    ],
+    ["gap-iterator", "function* f(){yield 1;}console.log(f().next().value);"],
+    [
+      "gap-ts-interface",
+      "interface P{n:number}const p:P={n:3};console.log(p.n);"
+    ],
+    ["gap-ts-type", "type P={n:number};const p:P={n:3};console.log(p.n);"],
+    ["gap-ts-array", "const xs:number[]=[1,2];console.log(xs.length);"],
+    ["gap-ts-generics", "function f<T>(x:T):T{return x;}console.log(f(3));"],
+    [
+      "finally-resolve",
+      "Promise.resolve(2).finally(()=>77).then(x=>console.log(x));"
+    ],
+    [
+      "finally-reject",
+      "Promise.reject('bad').finally(()=>77).then(x=>console.log('ok',x),e=>console.log('error',e));"
+    ],
+    [
+      "finally-no-args",
+      "Promise.resolve(2).finally(x=>console.log(x)).then(x=>console.log(x));"
+    ],
+    [
+      "split-zero",
+      "console.log(JSON.stringify('abc'.split(undefined,0)),JSON.stringify('abc'.split('',0)));"
+    ]
+  ],
+  "react": [
+    {
+      "id": "first",
+      "code": "function App(){return <p>Hello</p>;}render(<App />);"
+    },
+    {
+      "id": "conditional",
+      "code": "function App(){return <div>{false && <p>No</p>}{true?<span>Yes</span>:null}</div>;}render(<App />);"
+    },
+    {
+      "id": "children",
+      "code": "function Box({children}){return <section>{children}</section>;}render(<Box><p>Hi</p></Box>);"
+    },
+    {
+      "id": "fragments",
+      "code": "function App(){return <><p>A</p><p>B</p></>;}render(<App />);"
+    },
+    {
+      "id": "null",
+      "code": "function App(){return null;}render(<App />);"
+    },
+    {
+      "id": "counter",
+      "code": "function App(){const[n,setN]=useState(0);return <button id='go' onClick={()=>setN(n+1)}>{n}</button>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "go"
+        },
+        {
+          "kind": "click",
+          "id": "go"
+        }
+      ]
+    },
+    {
+      "id": "functional-batch",
+      "code": "function App(){const[n,setN]=useState(0);return <button id='go' onClick={()=>{setN(v=>v+1);setN(v=>v+1);}}>{n}</button>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "go"
+        }
+      ]
+    },
+    {
+      "id": "same-state",
+      "code": "function App(){const[n,setN]=useState(0);console.log('render');return <button id='go' onClick={()=>setN(0)}>{n}</button>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "go"
+        }
+      ]
+    },
+    {
+      "id": "lazy-state",
+      "code": "function App(){const[n]=useState(()=>4);return <p>{n}</p>;}render(<App />);"
+    },
+    {
+      "id": "effect-cleanup",
+      "code": "function App(){const[n,setN]=useState(0);useEffect(()=>{console.log('effect',n);return ()=>console.log('cleanup',n);},[n]);return <button id='go' onClick={()=>setN(n+1)}>{n}</button>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "go"
+        }
+      ]
+    },
+    {
+      "id": "effect-timer",
+      "code": "function App(){const[n,setN]=useState(0);useEffect(()=>{setTimeout(()=>setN(3),0);},[]);return <p>{n}</p>;}render(<App />);"
+    },
+    {
+      "id": "effect-await",
+      "code": "function App(){const[n,setN]=useState(0);useEffect(()=>{async function load(){const x=await Promise.resolve(4);setN(x);}load();},[]);return <p>{n}</p>;}render(<App />);"
+    },
+    {
+      "id": "custom-hook",
+      "code": "function useN(){return useState(2);}function App(){const[n]=useN();return <p>{n}</p>;}render(<App />);"
+    },
+    {
+      "id": "object-state",
+      "code": "function App(){const[o,setO]=useState({n:1});return <button id='go' onClick={()=>setO({...o,n:2})}>{o.n}</button>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "go"
+        }
+      ]
+    },
+    {
+      "id": "keyed-state",
+      "code": "function Row({name}){const[n,setN]=useState(0);return <button id={name} onClick={()=>setN(n+1)}>{name}{n}</button>;}function App(){const[xs,setXs]=useState(['a','b']);return <div><button id='go' onClick={()=>setXs([xs[1],xs[0]])}>Swap</button>{xs.map(x=><Row key={x} name={x} />)}</div>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "a"
+        },
+        {
+          "kind": "click",
+          "id": "go"
+        }
+      ]
+    },
+    {
+      "id": "memo",
+      "code": "const Row=memo(function Row({n}){console.log('row');return <p>{n}</p>;});function App(){const[n,setN]=useState(0);return <div><button id='go' onClick={()=>setN(n+1)}>{n}</button><Row n={3} /></div>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "go"
+        }
+      ]
+    },
+    {
+      "id": "memo-callback",
+      "code": "const Row=memo(function Row({f}){console.log('row');return <button id='row' onClick={f}>Row</button>;});function App(){const[n,setN]=useState(0);const f=useCallback(()=>setN(v=>v+1),[]);return <div><p>{n}</p><Row f={f} /></div>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "row"
+        }
+      ]
+    },
+    {
+      "id": "useMemo",
+      "code": "function App(){const[n,setN]=useState(0);const x=useMemo(()=>{console.log('calc');return 4;},[]);return <button id='go' onClick={()=>setN(n+1)}>{n}{x}</button>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "go"
+        }
+      ]
+    },
+    {
+      "id": "ref-value",
+      "code": "function App(){const r=useRef(0);const[n,setN]=useState(0);return <button id='go' onClick={()=>{r.current++;setN(r.current);}}>{n}</button>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "go"
+        }
+      ]
+    },
+    {
+      "id": "reducer",
+      "code": "function App(){const[n,dispatch]=useReducer((s,a)=>s+a,1);return <button id='go' onClick={()=>dispatch(2)}>{n}</button>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "go"
+        }
+      ]
+    },
+    {
+      "id": "input",
+      "code": "function App(){const[s,setS]=useState('');return <div><input id='field' value={s} onChange={e=>setS(e.target.value)} /><p>{s}</p></div>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "input",
+          "id": "field",
+          "value": "abc"
+        }
+      ]
+    },
+    {
+      "id": "checkbox",
+      "code": "function App(){const[x,setX]=useState(false);return <div><input id='field' type='checkbox' checked={x} onChange={e=>setX(e.target.checked)} /><p>{x?'yes':'no'}</p></div>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "field"
+        }
+      ]
+    },
+    {
+      "id": "select",
+      "code": "function App(){const[s,setS]=useState('a');return <div><select id='field' value={s} onChange={e=>setS(e.target.value)}><option value='a'>A</option><option value='b'>B</option></select><p>{s}</p></div>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "input",
+          "id": "field",
+          "value": "b"
+        }
+      ]
+    },
+    {
+      "id": "textarea",
+      "code": "function App(){const[s,setS]=useState('');return <div><textarea id='field' value={s} onChange={e=>setS(e.target.value)} /><p>{s}</p></div>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "input",
+          "id": "field",
+          "value": "abc"
+        }
+      ]
+    },
+    {
+      "id": "form-submit",
+      "code": "function App(){const[n,setN]=useState(0);return <form id='form' onSubmit={e=>{e.preventDefault();setN(n+1);}}><p>{n}</p><button id='send'>Send</button></form>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "send"
+        }
+      ]
+    },
+    {
+      "id": "style-spread",
+      "code": "function App(){const p={className:'hello',style:{color:'red',fontSize:20}};return <p {...p}>Hi</p>;}render(<App />);"
+    },
+    {
+      "id": "react-namespace",
+      "code": "function App(){const[n]=React.useState(4);return <p>{n}</p>;}render(<App />);"
+    },
+    {
+      "id": "click-bubbling",
+      "code": "function App(){const[n,setN]=useState(0);return <div onClick={()=>setN(v=>v+1)}><button id='go' onClick={()=>setN(v=>v+2)}>{n}</button></div>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "go"
+        }
+      ]
+    },
+    {
+      "id": "event-currentTarget",
+      "code": "function App(){const[s,setS]=useState('');return <button id='go' onClick={e=>setS(e.currentTarget.id)}>{s||'Go'}</button>;}render(<App />);",
+      "actions": [
+        {
+          "kind": "click",
+          "id": "go"
+        }
+      ]
+    },
+    {
+      "id": "gap-context",
+      "code": "const C=React.createContext('a');function App(){return <p>{React.useContext(C)}</p>;}render(<App />);"
+    },
+    {
+      "id": "gap-mouse-enter",
+      "code": "function App(){return <div onMouseEnter={()=>console.log('enter')}>Hi</div>;}render(<App />);"
+    },
+    {
+      "id": "gap-key-down",
+      "code": "function App(){return <input onKeyDown={()=>console.log('key')} />;}render(<App />);"
+    },
+    {
+      "id": "gap-blur",
+      "code": "function App(){return <input onBlur={()=>console.log('blur')} />;}render(<App />);"
+    }
+  ]
+}

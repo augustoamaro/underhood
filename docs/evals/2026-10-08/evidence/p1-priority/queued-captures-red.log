@@ -1,0 +1,46 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p1-priority
+
+ ❯ tests/async.test.ts (42 tests | 4 failed) 48ms
+   ❯ finally preserves the promise outcome after cleanup (25)
+     × keeps captures alive in queued resolve/then handlers 4ms
+     × keeps captures alive in queued reject/catch handlers 1ms
+     × keeps captures alive in queued resolve/finally handlers 1ms
+     × keeps captures alive in queued reject/finally handlers 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > keeps captures alive in queued resolve/then handlers
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > keeps captures alive in queued reject/catch handlers
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > keeps captures alive in queued resolve/finally handlers
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > keeps captures alive in queued reject/finally handlers
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 4,
+  "message": "Cannot read properties of undefined (reading 'entries')",
+}
+
+ ❯ run tests/async.test.ts:7:23
+      5| const run = (code: string) => {
+      6|   const trace = interpret(code);
+      7|   expect(trace.error).toBeUndefined();
+       |                       ^
+      8|   return trace;
+      9| };
+ ❯ output tests/async.test.ts:11:3
+ ❯ tests/async.test.ts:240:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 38 passed (42)
+   Start at  10:06:50
+   Duration  248ms (transform 48%, import 26%, tests 26%, worker 1%)
+

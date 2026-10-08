@@ -1,0 +1,251 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p1-priority
+
+ ❯ tests/heap-callbacks.test.ts (30 tests | 13 failed) 43ms
+   ❯ callbacks use the initial array length and live entries (22)
+     × map ignores entries appended by its callback 4ms
+     × flatMap ignores entries appended by its callback 1ms
+     × filter ignores entries appended by its callback 1ms
+     × forEach ignores entries appended by its callback 2ms
+     × some ignores entries appended by its callback 1ms
+     × every ignores entries appended by its callback 2ms
+     × find ignores entries appended by its callback 1ms
+     × findIndex ignores entries appended by its callback 1ms
+     × reduce ignores appended entries with initial arguments (, 0) 1ms
+     × reduce ignores appended entries with initial arguments () 1ms
+     × find visits removed entries as undefined 1ms
+     × findIndex visits removed entries as undefined 1ms
+     × explains when truncating during map would produce unsupported holes 1ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 13 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > map ignores entries appended by its callback
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > filter ignores entries appended by its callback
+AssertionError: expected [ '[1, 2, 3] [1, 2, 3] [1, 2, 3]' ] to deeply equal [ '[1, 2] [1, 2] [1, 2, 3]' ]
+
+- Expected
++ Received
+
+  [
+-   "[1, 2] [1, 2] [1, 2, 3]",
++   "[1, 2, 3] [1, 2, 3] [1, 2, 3]",
+  ]
+
+ ❯ tests/heap-callbacks.test.ts:107:7
+    105|         });
+    106|         console.log(answer, seen, xs);`),
+    107|     ).toEqual([`${expected} [1, 2] [1, 2, 3]`]);
+       |       ^
+    108|   });
+    109|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/13]⎯
+
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > flatMap ignores entries appended by its callback
+AssertionError: expected [ Array(1) ] to deeply equal [ '[1, 10, 2, 20] [1, 2] [1, 2, 3]' ]
+
+- Expected
++ Received
+
+  [
+-   "[1, 10, 2, 20] [1, 2] [1, 2, 3]",
++   "[1, 10, 2, 20, 3, 30] [1, 2, 3] [1, 2, 3]",
+  ]
+
+ ❯ tests/heap-callbacks.test.ts:107:7
+    105|         });
+    106|         console.log(answer, seen, xs);`),
+    107|     ).toEqual([`${expected} [1, 2] [1, 2, 3]`]);
+       |       ^
+    108|   });
+    109|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/13]⎯
+
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > forEach ignores entries appended by its callback
+AssertionError: expected [ 'undefined [1, 2, 3] [1, 2, 3]' ] to deeply equal [ 'undefined [1, 2] [1, 2, 3]' ]
+
+- Expected
++ Received
+
+  [
+-   "undefined [1, 2] [1, 2, 3]",
++   "undefined [1, 2, 3] [1, 2, 3]",
+  ]
+
+ ❯ tests/heap-callbacks.test.ts:107:7
+    105|         });
+    106|         console.log(answer, seen, xs);`),
+    107|     ).toEqual([`${expected} [1, 2] [1, 2, 3]`]);
+       |       ^
+    108|   });
+    109|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/13]⎯
+
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > some ignores entries appended by its callback
+AssertionError: expected [ 'true [1, 2, 3] [1, 2, 3]' ] to deeply equal [ 'false [1, 2] [1, 2, 3]' ]
+
+- Expected
++ Received
+
+  [
+-   "false [1, 2] [1, 2, 3]",
++   "true [1, 2, 3] [1, 2, 3]",
+  ]
+
+ ❯ tests/heap-callbacks.test.ts:107:7
+    105|         });
+    106|         console.log(answer, seen, xs);`),
+    107|     ).toEqual([`${expected} [1, 2] [1, 2, 3]`]);
+       |       ^
+    108|   });
+    109|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/13]⎯
+
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > every ignores entries appended by its callback
+AssertionError: expected [ 'false [1, 2, 3] [1, 2, 3]' ] to deeply equal [ 'true [1, 2] [1, 2, 3]' ]
+
+- Expected
++ Received
+
+  [
+-   "true [1, 2] [1, 2, 3]",
++   "false [1, 2, 3] [1, 2, 3]",
+  ]
+
+ ❯ tests/heap-callbacks.test.ts:107:7
+    105|         });
+    106|         console.log(answer, seen, xs);`),
+    107|     ).toEqual([`${expected} [1, 2] [1, 2, 3]`]);
+       |       ^
+    108|   });
+    109|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/13]⎯
+
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > find ignores entries appended by its callback
+AssertionError: expected [ '3 [1, 2, 3] [1, 2, 3]' ] to deeply equal [ 'undefined [1, 2] [1, 2, 3]' ]
+
+- Expected
++ Received
+
+  [
+-   "undefined [1, 2] [1, 2, 3]",
++   "3 [1, 2, 3] [1, 2, 3]",
+  ]
+
+ ❯ tests/heap-callbacks.test.ts:107:7
+    105|         });
+    106|         console.log(answer, seen, xs);`),
+    107|     ).toEqual([`${expected} [1, 2] [1, 2, 3]`]);
+       |       ^
+    108|   });
+    109|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/13]⎯
+
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > findIndex ignores entries appended by its callback
+AssertionError: expected [ '2 [1, 2, 3] [1, 2, 3]' ] to deeply equal [ '-1 [1, 2] [1, 2, 3]' ]
+
+- Expected
++ Received
+
+  [
+-   "-1 [1, 2] [1, 2, 3]",
++   "2 [1, 2, 3] [1, 2, 3]",
+  ]
+
+ ❯ tests/heap-callbacks.test.ts:107:7
+    105|         });
+    106|         console.log(answer, seen, xs);`),
+    107|     ).toEqual([`${expected} [1, 2] [1, 2, 3]`]);
+       |       ^
+    108|   });
+    109|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/13]⎯
+
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > reduce ignores appended entries with initial arguments (, 0)
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > reduce ignores appended entries with initial arguments ()
+AssertionError: expected [ '6' ] to deeply equal [ '3' ]
+
+- Expected
++ Received
+
+  [
+-   "3",
++   "6",
+  ]
+
+ ❯ tests/heap-callbacks.test.ts:117:9
+    115|           const total = xs.reduce((sum, n) => { if (n === 2) xs.push(3…
+    116|           console.log(total);`),
+    117|       ).toEqual(["3"]);
+       |         ^
+    118|     },
+    119|   );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/13]⎯
+
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > find visits removed entries as undefined
+AssertionError: expected [ 'undefined [1]' ] to deeply equal [ 'undefined [1, undefined]' ]
+
+- Expected
++ Received
+
+  [
+-   "undefined [1, undefined]",
++   "undefined [1]",
+  ]
+
+ ❯ tests/heap-callbacks.test.ts:164:7
+    162|         });
+    163|         console.log(answer, seen);`),
+    164|     ).toEqual([`${expected} [1, undefined]`]);
+       |       ^
+    165|   });
+    166|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/13]⎯
+
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > findIndex visits removed entries as undefined
+AssertionError: expected [ '-1 [1]' ] to deeply equal [ '1 [1, undefined]' ]
+
+- Expected
++ Received
+
+  [
+-   "1 [1, undefined]",
++   "-1 [1]",
+  ]
+
+ ❯ tests/heap-callbacks.test.ts:164:7
+    162|         });
+    163|         console.log(answer, seen);`),
+    164|     ).toEqual([`${expected} [1, undefined]`]);
+       |       ^
+    165|   });
+    166|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/13]⎯
+
+ FAIL  tests/heap-callbacks.test.ts > callbacks use the initial array length and live entries > explains when truncating during map would produce unsupported holes
+TypeError: .toMatch() expects to receive a string, but got undefined
+ ❯ tests/heap-callbacks.test.ts:181:7
+    179|       interpret(`const xs = [1, 2, 3];
+    180|         xs.map((n, i) => { if (i === 0) xs.length = 1; return n; });`)…
+    181|     ).toMatch(/map.*holes/);
+       |       ^
+    182|   });
+    183|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/13]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  13 failed | 17 passed (30)
+   Start at  09:55:47
+   Duration  279ms (transform 50%, import 26%, tests 23%, worker 1%)
+

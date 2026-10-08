@@ -1,6 +1,6 @@
 # Correções P1 do eval do Underhood
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Corrigir `UH-12`, `UH-13` e `UH-14`, preservando os eventos didáticos e o modelo explícito do interpretador.
 
@@ -118,7 +118,9 @@ for (let i = start; i < length; i++) {
 ```
 
 - [x] Executar arquivos de arrays/heap, suíte completa, `npm run typecheck`, `npm run lint` e `npm run build`; esperado: regressões passam, build/tipos passam, aviso de lint preexistente e somente falha de desempenho conhecida.
-- [ ] Executar o corpus diferencial e confirmar que E1–E3 desaparecem; preservar a avaliação original e registrar a comparação em artefato separado.
-- [ ] Validar os três sintomas no Chrome via browser-harness; encerrar somente a aba e o servidor criados pela tarefa.
-- [ ] Commit: `fix: bound array callbacks to their initial length`.
-- [ ] Revisão independente final, integração local e atualização do mise com os três cards concluídos e `UH-15` como próximo passo.
+- [x] Executar o corpus diferencial e confirmar que E1–E3 desaparecem; preservar a avaliação original e registrar a comparação em artefato separado.
+- [x] Validar os três sintomas no Chrome via browser-harness; encerrar somente a aba e o servidor criados pela tarefa.
+- [x] Commit: `fix: bound array callbacks to their initial length`.
+- [x] Revisão independente final e integração local.
+
+Ao fechar esta unidade, atualizar o mise com os três cards concluídos e `UH-15` como próximo passo.

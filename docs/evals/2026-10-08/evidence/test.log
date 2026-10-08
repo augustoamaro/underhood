@@ -1,0 +1,35 @@
+
+> underhood@0.4.0 test
+> vitest run
+
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood
+
+ ❯ tests/trace-table.test.ts (24 tests | 1 failed) 357ms
+   ❯ trace table rows (18)
+     × costs less than running the program, however many boxes the heap holds 241ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/trace-table.test.ts > trace table rows > costs less than running the program, however many boxes the heap holds
+AssertionError: expected 15.684984999999983 to be less than 13.064815000000067
+ ❯ tests/trace-table.test.ts:232:19
+    230|       );
+    231|     }
+    232|     expect(table).toBeLessThan(run);
+       |                   ^
+    233|   });
+    234|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 49 passed (50)
+      Tests  1 failed | 614 passed (615)
+   Start at  09:07:40
+   Duration  1.39s (transform 30%, import 26%, environment 23%, tests 21%, worker 1%)
+
+  Transform  transforming modules took 5.36s · 30% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+

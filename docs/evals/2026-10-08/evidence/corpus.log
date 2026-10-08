@@ -1,0 +1,55 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood
+
+stdout | docs/evals/2026-10-08/corpus.eval.ts
+{"js":{"match":61,"mismatch":12,"unsupported":18,"runtime-error":2,"harness-error":0},"react":{"match":27,"mismatch":1,"unsupported":3,"runtime-error":2,"harness-error":0}}
+{"id":"map-append","steps":39,"status":"mismatch","actual":[["[1,2,3]"]],"expected":[["[1,2]"]]}
+{"id":"forEach-append","steps":45,"status":"mismatch","actual":[[6]],"expected":[[3]]}
+{"id":"filter-append","steps":36,"status":"mismatch","actual":[["[1,2,3]"]],"expected":[["[1,2]"]]}
+{"id":"reduce-append","steps":40,"status":"mismatch","actual":[[6]],"expected":[[3]]}
+{"id":"some-append","steps":38,"status":"mismatch","actual":[[true]],"expected":[[false]]}
+{"id":"every-append","steps":38,"status":"mismatch","actual":[[false]],"expected":[[true]]}
+{"id":"text-split","steps":8,"status":"mismatch","actual":[["[\"a\",\"b\",\"c\"]","[\"a\",\"b\"]"]],"expected":[["[\"a\",\"b\"]","[\"a\",\"b\"]"]]}
+{"id":"promise-catch-finally","steps":36,"status":"mismatch","actual":[["bad"],["f"],["<undefined>"]],"expected":[["bad"],["f"],[2]]}
+{"id":"gap-bind","steps":3,"status":"runtime-error","error":{"message":"Only arrays, text and numbers have methods in the visualizer, so far; f is ƒ f().","line":1,"kind":"runtime"}}
+{"id":"gap-arguments","steps":4,"status":"runtime-error","error":{"message":"'arguments' is not defined. Declare it before using it.","line":1,"kind":"runtime"}}
+{"id":"finally-resolve","steps":24,"status":"mismatch","actual":[[77]],"expected":[[2]]}
+{"id":"finally-reject","steps":24,"status":"mismatch","actual":[["ok",77]],"expected":[["error","bad"]]}
+{"id":"finally-no-args","steps":26,"status":"mismatch","actual":[[2],["<undefined>"]],"expected":[["<undefined>"],[2]]}
+{"id":"split-zero","steps":8,"status":"mismatch","actual":[["[\"abc\"]","[\"a\",\"b\",\"c\"]"]],"expected":[["[]","[]"]]}
+{"id":"click-bubbling","steps":53,"status":"mismatch","actual":{"page":[{"tag":"div","attributes":{},"children":[{"tag":"button","attributes":{},"children":["2"]}]}],"logs":[]},"expected":{"page":[{"tag":"div","attributes":{},"children":[{"tag":"button","attributes":{},"children":["3"]}]}],"logs":[]},"phase":"action-1"}
+{"id":"event-currentTarget","steps":28,"status":"runtime-error","error":{"message":"Cannot read properties of undefined (reading 'id').","line":1,"kind":"runtime"},"phase":"action-1"}
+{"id":"gap-context","steps":2,"status":"runtime-error","error":{"message":"'React' is not defined. Declare it before using it.","line":1,"kind":"runtime"}}
+
+ ❯ docs/evals/2026-10-08/corpus.eval.ts (4 tests | 1 failed) 2051ms
+   × records whether a hovered timeline survives a shorter trace 12ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  docs/evals/2026-10-08/corpus.eval.ts > records whether a hovered timeline survives a shorter trace
+AssertionError: a shorter trace must not crash the timeline: expected [ Array(1) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "TypeError: Cannot read properties of undefined (reading 'event')",
++ ]
+
+ ❯ docs/evals/2026-10-08/corpus.eval.ts:475:67
+    473|     };
+    474|     expect(hadTooltip).toBe(true);
+    475|     expect(caught, "a shorter trace must not crash the timeline").toEq…
+       |                                                                   ^
+    476|   } finally {
+    477|     await React.act(async () => timelineRoot.unmount());
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  09:26:19
+   Duration  2.74s (tests 76%, environment 10%, import 8%, transform 6%)
+

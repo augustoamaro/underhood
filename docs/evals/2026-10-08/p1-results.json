@@ -1,0 +1,2082 @@
+{
+  "base": "b32526639b48e4b71f0b3902b8839817f1e9430c",
+  "node": "v24.15.0",
+  "summary": {
+    "js": {
+      "match": 71,
+      "mismatch": 2,
+      "unsupported": 18,
+      "runtime-error": 2,
+      "harness-error": 0
+    },
+    "react": {
+      "match": 27,
+      "mismatch": 1,
+      "unsupported": 3,
+      "runtime-error": 2,
+      "harness-error": 0
+    }
+  },
+  "js": [
+    {
+      "id": "arithmetic",
+      "steps": 7,
+      "status": "match",
+      "actual": [
+        [
+          14,
+          -1,
+          8
+        ]
+      ],
+      "expected": [
+        [
+          14,
+          -1,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "coercion",
+      "steps": 7,
+      "status": "match",
+      "actual": [
+        [
+          "23",
+          6,
+          1,
+          0,
+          "<NaN>"
+        ]
+      ],
+      "expected": [
+        [
+          "23",
+          6,
+          1,
+          0,
+          "<NaN>"
+        ]
+      ]
+    },
+    {
+      "id": "negative-zero",
+      "steps": 8,
+      "status": "match",
+      "actual": [
+        [
+          "<-Infinity>",
+          "<-Infinity>",
+          false
+        ]
+      ],
+      "expected": [
+        [
+          "<-Infinity>",
+          "<-Infinity>",
+          false
+        ]
+      ]
+    },
+    {
+      "id": "short-circuit",
+      "steps": 7,
+      "status": "match",
+      "actual": [
+        [
+          false,
+          true,
+          7,
+          0
+        ]
+      ],
+      "expected": [
+        [
+          false,
+          true,
+          7,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "logical-assignment",
+      "steps": 10,
+      "status": "match",
+      "actual": [
+        [
+          3,
+          4
+        ]
+      ],
+      "expected": [
+        [
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "id": "sequence",
+      "steps": 55,
+      "status": "match",
+      "actual": [
+        [
+          9
+        ]
+      ],
+      "expected": [
+        [
+          9
+        ]
+      ]
+    },
+    {
+      "id": "if-switch",
+      "steps": 12,
+      "status": "match",
+      "actual": [
+        [
+          "bc"
+        ]
+      ],
+      "expected": [
+        [
+          "bc"
+        ]
+      ]
+    },
+    {
+      "id": "break-continue",
+      "steps": 79,
+      "status": "match",
+      "actual": [
+        [
+          5
+        ]
+      ],
+      "expected": [
+        [
+          5
+        ]
+      ]
+    },
+    {
+      "id": "do-while",
+      "steps": 22,
+      "status": "match",
+      "actual": [
+        [
+          3
+        ]
+      ],
+      "expected": [
+        [
+          3
+        ]
+      ]
+    },
+    {
+      "id": "block-scope",
+      "steps": 8,
+      "status": "match",
+      "actual": [
+        [
+          2
+        ],
+        [
+          1
+        ]
+      ],
+      "expected": [
+        [
+          2
+        ],
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "id": "hoisting",
+      "steps": 10,
+      "status": "match",
+      "actual": [
+        [
+          7,
+          "<undefined>"
+        ]
+      ],
+      "expected": [
+        [
+          7,
+          "<undefined>"
+        ]
+      ]
+    },
+    {
+      "id": "tdz-catch",
+      "steps": 7,
+      "status": "match",
+      "actual": [
+        [
+          "ReferenceError"
+        ]
+      ],
+      "expected": [
+        [
+          "ReferenceError"
+        ]
+      ]
+    },
+    {
+      "id": "const-catch",
+      "steps": 10,
+      "status": "match",
+      "actual": [
+        [
+          "TypeError"
+        ],
+        [
+          1
+        ]
+      ],
+      "expected": [
+        [
+          "TypeError"
+        ],
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "id": "lexical-closure",
+      "steps": 15,
+      "status": "match",
+      "actual": [
+        [
+          1
+        ]
+      ],
+      "expected": [
+        [
+          1
+        ]
+      ]
+    },
+    {
+      "id": "iteration-closure-let",
+      "steps": 54,
+      "status": "match",
+      "actual": [
+        [
+          0,
+          1,
+          2
+        ]
+      ],
+      "expected": [
+        [
+          0,
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "iteration-closure-var",
+      "steps": 55,
+      "status": "match",
+      "actual": [
+        [
+          3,
+          3,
+          3
+        ]
+      ],
+      "expected": [
+        [
+          3,
+          3,
+          3
+        ]
+      ]
+    },
+    {
+      "id": "recursion",
+      "steps": 49,
+      "status": "match",
+      "actual": [
+        [
+          120
+        ]
+      ],
+      "expected": [
+        [
+          120
+        ]
+      ]
+    },
+    {
+      "id": "default-rest",
+      "steps": 35,
+      "status": "match",
+      "actual": [
+        [
+          2,
+          6
+        ]
+      ],
+      "expected": [
+        [
+          2,
+          6
+        ]
+      ]
+    },
+    {
+      "id": "reference-identity",
+      "steps": 16,
+      "status": "match",
+      "actual": [
+        [
+          true,
+          3,
+          false
+        ]
+      ],
+      "expected": [
+        [
+          true,
+          3,
+          false
+        ]
+      ]
+    },
+    {
+      "id": "destructuring",
+      "steps": 18,
+      "status": "match",
+      "actual": [
+        [
+          3,
+          "{\"b\":4}",
+          1,
+          "[2,3]"
+        ]
+      ],
+      "expected": [
+        [
+          3,
+          "{\"b\":4}",
+          1,
+          "[2,3]"
+        ]
+      ]
+    },
+    {
+      "id": "object-spread",
+      "steps": 11,
+      "status": "match",
+      "actual": [
+        [
+          "{\"x\":2,\"y\":3}",
+          1
+        ]
+      ],
+      "expected": [
+        [
+          "{\"x\":2,\"y\":3}",
+          1
+        ]
+      ]
+    },
+    {
+      "id": "object-keys-order",
+      "steps": 8,
+      "status": "match",
+      "actual": [
+        [
+          "[\"1\",\"2\",\"b\",\"a\"]"
+        ]
+      ],
+      "expected": [
+        [
+          "[\"1\",\"2\",\"b\",\"a\"]"
+        ]
+      ]
+    },
+    {
+      "id": "object-entries",
+      "steps": 36,
+      "status": "match",
+      "actual": [
+        [
+          "a1b2"
+        ]
+      ],
+      "expected": [
+        [
+          "a1b2"
+        ]
+      ]
+    },
+    {
+      "id": "object-from-entries",
+      "steps": 8,
+      "status": "match",
+      "actual": [
+        [
+          "{\"a\":1,\"b\":2}"
+        ]
+      ],
+      "expected": [
+        [
+          "{\"a\":1,\"b\":2}"
+        ]
+      ]
+    },
+    {
+      "id": "object-assign",
+      "steps": 12,
+      "status": "match",
+      "actual": [
+        [
+          "{\"a\":3,\"b\":2}",
+          3
+        ]
+      ],
+      "expected": [
+        [
+          "{\"a\":3,\"b\":2}",
+          3
+        ]
+      ]
+    },
+    {
+      "id": "delete-in",
+      "steps": 14,
+      "status": "match",
+      "actual": [
+        [
+          false,
+          true,
+          true,
+          false
+        ]
+      ],
+      "expected": [
+        [
+          false,
+          true,
+          true,
+          false
+        ]
+      ]
+    },
+    {
+      "id": "optional-chain",
+      "steps": 9,
+      "status": "match",
+      "actual": [
+        [
+          "<undefined>",
+          "<undefined>",
+          0
+        ]
+      ],
+      "expected": [
+        [
+          "<undefined>",
+          "<undefined>",
+          0
+        ]
+      ]
+    },
+    {
+      "id": "optional-call",
+      "steps": 7,
+      "status": "match",
+      "actual": [
+        [
+          "<undefined>",
+          0
+        ]
+      ],
+      "expected": [
+        [
+          "<undefined>",
+          0
+        ]
+      ]
+    },
+    {
+      "id": "object-this",
+      "steps": 12,
+      "status": "match",
+      "actual": [
+        [
+          5
+        ]
+      ],
+      "expected": [
+        [
+          5
+        ]
+      ]
+    },
+    {
+      "id": "arrow-this",
+      "steps": 16,
+      "status": "match",
+      "actual": [
+        [
+          2
+        ]
+      ],
+      "expected": [
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "id": "array-methods",
+      "steps": 21,
+      "status": "match",
+      "actual": [
+        [
+          3,
+          0,
+          "[1,2]"
+        ]
+      ],
+      "expected": [
+        [
+          3,
+          0,
+          "[1,2]"
+        ]
+      ]
+    },
+    {
+      "id": "splice-negative",
+      "steps": 13,
+      "status": "match",
+      "actual": [
+        [
+          "[3]",
+          "[1,2,8,9,4]"
+        ]
+      ],
+      "expected": [
+        [
+          "[3]",
+          "[1,2,8,9,4]"
+        ]
+      ]
+    },
+    {
+      "id": "array-length",
+      "steps": 11,
+      "status": "match",
+      "actual": [
+        [
+          1,
+          "[1]"
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          "[1]"
+        ]
+      ]
+    },
+    {
+      "id": "slice-concat-flat",
+      "steps": 16,
+      "status": "match",
+      "actual": [
+        [
+          "[2,3,4]",
+          "[1,2,3]"
+        ]
+      ],
+      "expected": [
+        [
+          "[2,3,4]",
+          "[1,2,3]"
+        ]
+      ]
+    },
+    {
+      "id": "array-search",
+      "steps": 11,
+      "status": "match",
+      "actual": [
+        [
+          2,
+          2,
+          true,
+          -1
+        ]
+      ],
+      "expected": [
+        [
+          2,
+          2,
+          true,
+          -1
+        ]
+      ]
+    },
+    {
+      "id": "map-filter-reduce",
+      "steps": 93,
+      "status": "match",
+      "actual": [
+        [
+          "[6,8]",
+          6
+        ]
+      ],
+      "expected": [
+        [
+          "[6,8]",
+          6
+        ]
+      ]
+    },
+    {
+      "id": "find-some-every",
+      "steps": 65,
+      "status": "match",
+      "actual": [
+        [
+          2,
+          1,
+          true,
+          true
+        ]
+      ],
+      "expected": [
+        [
+          2,
+          1,
+          true,
+          true
+        ]
+      ]
+    },
+    {
+      "id": "flatmap",
+      "steps": 27,
+      "status": "match",
+      "actual": [
+        [
+          "[1,2,2,4]"
+        ]
+      ],
+      "expected": [
+        [
+          "[1,2,2,4]"
+        ]
+      ]
+    },
+    {
+      "id": "sort-default",
+      "steps": 10,
+      "status": "match",
+      "actual": [
+        [
+          "[10,2,9]"
+        ]
+      ],
+      "expected": [
+        [
+          "[10,2,9]"
+        ]
+      ]
+    },
+    {
+      "id": "sort-stability",
+      "steps": 65,
+      "status": "match",
+      "actual": [
+        [
+          "[\"c\",\"a\",\"b\"]"
+        ]
+      ],
+      "expected": [
+        [
+          "[\"c\",\"a\",\"b\"]"
+        ]
+      ]
+    },
+    {
+      "id": "array-from",
+      "steps": 28,
+      "status": "match",
+      "actual": [
+        [
+          "[0,2,4]",
+          "[\"a\",\"b\"]"
+        ]
+      ],
+      "expected": [
+        [
+          "[0,2,4]",
+          "[\"a\",\"b\"]"
+        ]
+      ]
+    },
+    {
+      "id": "array-new-fill",
+      "steps": 5,
+      "status": "match",
+      "actual": [
+        [
+          "[7,7,7]"
+        ]
+      ],
+      "expected": [
+        [
+          "[7,7,7]"
+        ]
+      ]
+    },
+    {
+      "id": "array-entries",
+      "steps": 36,
+      "status": "match",
+      "actual": [
+        [
+          "0a1b"
+        ]
+      ],
+      "expected": [
+        [
+          "0a1b"
+        ]
+      ]
+    },
+    {
+      "id": "map-mutate-next",
+      "steps": 29,
+      "status": "match",
+      "actual": [
+        [
+          "[1,5]"
+        ]
+      ],
+      "expected": [
+        [
+          "[1,5]"
+        ]
+      ]
+    },
+    {
+      "id": "map-append",
+      "steps": 29,
+      "status": "match",
+      "actual": [
+        [
+          "[1,2]"
+        ]
+      ],
+      "expected": [
+        [
+          "[1,2]"
+        ]
+      ]
+    },
+    {
+      "id": "forEach-append",
+      "steps": 33,
+      "status": "match",
+      "actual": [
+        [
+          3
+        ]
+      ],
+      "expected": [
+        [
+          3
+        ]
+      ]
+    },
+    {
+      "id": "filter-append",
+      "steps": 27,
+      "status": "match",
+      "actual": [
+        [
+          "[1,2]"
+        ]
+      ],
+      "expected": [
+        [
+          "[1,2]"
+        ]
+      ]
+    },
+    {
+      "id": "reduce-append",
+      "steps": 29,
+      "status": "match",
+      "actual": [
+        [
+          3
+        ]
+      ],
+      "expected": [
+        [
+          3
+        ]
+      ]
+    },
+    {
+      "id": "some-append",
+      "steps": 28,
+      "status": "match",
+      "actual": [
+        [
+          false
+        ]
+      ],
+      "expected": [
+        [
+          false
+        ]
+      ]
+    },
+    {
+      "id": "every-append",
+      "steps": 28,
+      "status": "match",
+      "actual": [
+        [
+          true
+        ]
+      ],
+      "expected": [
+        [
+          true
+        ]
+      ]
+    },
+    {
+      "id": "for-of-append",
+      "steps": 43,
+      "status": "match",
+      "actual": [
+        [
+          6
+        ]
+      ],
+      "expected": [
+        [
+          6
+        ]
+      ]
+    },
+    {
+      "id": "text-basics",
+      "steps": 10,
+      "status": "match",
+      "actual": [
+        [
+          "ABC",
+          "bc",
+          "c",
+          97,
+          "A"
+        ]
+      ],
+      "expected": [
+        [
+          "ABC",
+          "bc",
+          "c",
+          97,
+          "A"
+        ]
+      ]
+    },
+    {
+      "id": "text-replace",
+      "steps": 6,
+      "status": "match",
+      "actual": [
+        [
+          "xbaba",
+          "xbxbx",
+          "007",
+          "xxx"
+        ]
+      ],
+      "expected": [
+        [
+          "xbaba",
+          "xbxbx",
+          "007",
+          "xxx"
+        ]
+      ]
+    },
+    {
+      "id": "text-split",
+      "steps": 8,
+      "status": "mismatch",
+      "actual": [
+        [
+          "[\"a\",\"b\",\"c\"]",
+          "[\"a\",\"b\"]"
+        ]
+      ],
+      "expected": [
+        [
+          "[\"a\",\"b\"]",
+          "[\"a\",\"b\"]"
+        ]
+      ]
+    },
+    {
+      "id": "template-tostring",
+      "steps": 36,
+      "status": "match",
+      "actual": [
+        [
+          "P2",
+          "P2",
+          "P2"
+        ]
+      ],
+      "expected": [
+        [
+          "P2",
+          "P2",
+          "P2"
+        ]
+      ]
+    },
+    {
+      "id": "numeric-conversion",
+      "steps": 7,
+      "status": "match",
+      "actual": [
+        [
+          12,
+          2.5,
+          true,
+          false,
+          "1.3"
+        ]
+      ],
+      "expected": [
+        [
+          12,
+          2.5,
+          true,
+          false,
+          "1.3"
+        ]
+      ]
+    },
+    {
+      "id": "class-inheritance",
+      "steps": 37,
+      "status": "match",
+      "actual": [
+        [
+          8,
+          true,
+          true
+        ]
+      ],
+      "expected": [
+        [
+          8,
+          true,
+          true
+        ]
+      ]
+    },
+    {
+      "id": "error-class",
+      "steps": 14,
+      "status": "match",
+      "actual": [
+        [
+          "TypeError",
+          "bad",
+          true,
+          true
+        ]
+      ],
+      "expected": [
+        [
+          "TypeError",
+          "bad",
+          true,
+          true
+        ]
+      ]
+    },
+    {
+      "id": "json-error",
+      "steps": 9,
+      "status": "match",
+      "actual": [
+        [
+          "SyntaxError",
+          true
+        ]
+      ],
+      "expected": [
+        [
+          "SyntaxError",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "finally-return",
+      "steps": 9,
+      "status": "match",
+      "actual": [
+        [
+          2
+        ]
+      ],
+      "expected": [
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "id": "json-roundtrip",
+      "steps": 5,
+      "status": "match",
+      "actual": [
+        [
+          "{\"a\":[1,2],\"b\":null}"
+        ]
+      ],
+      "expected": [
+        [
+          "{\"a\":[1,2],\"b\":null}"
+        ]
+      ]
+    },
+    {
+      "id": "promise-order",
+      "steps": 23,
+      "status": "match",
+      "actual": [
+        [
+          "s"
+        ],
+        [
+          "e"
+        ],
+        [
+          "p"
+        ],
+        [
+          "t"
+        ]
+      ],
+      "expected": [
+        [
+          "s"
+        ],
+        [
+          "e"
+        ],
+        [
+          "p"
+        ],
+        [
+          "t"
+        ]
+      ]
+    },
+    {
+      "id": "promise-all",
+      "steps": 27,
+      "status": "match",
+      "actual": [
+        [
+          "[1,2]"
+        ]
+      ],
+      "expected": [
+        [
+          "[1,2]"
+        ]
+      ]
+    },
+    {
+      "id": "promise-catch-finally",
+      "steps": 54,
+      "status": "match",
+      "actual": [
+        [
+          "bad"
+        ],
+        [
+          "f"
+        ],
+        [
+          2
+        ]
+      ],
+      "expected": [
+        [
+          "bad"
+        ],
+        [
+          "f"
+        ],
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "id": "await-order",
+      "steps": 17,
+      "status": "match",
+      "actual": [
+        [
+          "a"
+        ],
+        [
+          "b"
+        ],
+        [
+          3
+        ]
+      ],
+      "expected": [
+        [
+          "a"
+        ],
+        [
+          "b"
+        ],
+        [
+          3
+        ]
+      ]
+    },
+    {
+      "id": "timer-cancel",
+      "steps": 5,
+      "status": "match",
+      "actual": [
+        [
+          "ok"
+        ]
+      ],
+      "expected": [
+        [
+          "ok"
+        ]
+      ]
+    },
+    {
+      "id": "interval-cancel",
+      "steps": 30,
+      "status": "match",
+      "actual": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "expected": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "id": "console-levels",
+      "steps": 14,
+      "status": "match",
+      "actual": [
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ]
+      ],
+      "expected": [
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ]
+      ]
+    },
+    {
+      "id": "typescript",
+      "steps": 7,
+      "status": "match",
+      "actual": [
+        [
+          5
+        ]
+      ],
+      "expected": [
+        [
+          5
+        ]
+      ]
+    },
+    {
+      "id": "gap-map",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "Map is not available in the visualizer yet.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-set",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "Set is not available in the visualizer yet.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-class-static",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: static members.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-getter",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: getters and setters.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-private",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: private names, like #total.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-regex",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: RegExpLiteral.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-bind",
+      "steps": 3,
+      "status": "runtime-error",
+      "error": {
+        "message": "Only arrays, text and numbers have methods in the visualizer, so far; f is ƒ f().",
+        "line": 1,
+        "kind": "runtime"
+      }
+    },
+    {
+      "id": "gap-arguments",
+      "steps": 4,
+      "status": "runtime-error",
+      "error": {
+        "message": "'arguments' is not defined. Declare it before using it.",
+        "line": 1,
+        "kind": "runtime"
+      }
+    },
+    {
+      "id": "gap-allSettled",
+      "steps": 4,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: Promise.allSettled() is not available yet.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-freeze",
+      "steps": 1,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: Object.freeze() is not available yet.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-date",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "Date is not available in the visualizer yet.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-symbol",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: call to Symbol: nothing with that name is defined in this program.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-bigint",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: BigIntLiteral.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-bitwise",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: &.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-structuredClone",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: call to structuredClone: nothing with that name is defined in this program.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-iterator",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: generators.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-ts-interface",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: TSInterfaceDeclaration.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-ts-type",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: TSTypeAliasDeclaration.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-ts-array",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: TSArrayType.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-ts-generics",
+      "steps": 0,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: TSTypeParameterDeclaration.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "finally-resolve",
+      "steps": 42,
+      "status": "match",
+      "actual": [
+        [
+          2
+        ]
+      ],
+      "expected": [
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "id": "finally-reject",
+      "steps": 42,
+      "status": "match",
+      "actual": [
+        [
+          "error",
+          "bad"
+        ]
+      ],
+      "expected": [
+        [
+          "error",
+          "bad"
+        ]
+      ]
+    },
+    {
+      "id": "finally-no-args",
+      "steps": 44,
+      "status": "match",
+      "actual": [
+        [
+          "<undefined>"
+        ],
+        [
+          2
+        ]
+      ],
+      "expected": [
+        [
+          "<undefined>"
+        ],
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "id": "split-zero",
+      "steps": 8,
+      "status": "mismatch",
+      "actual": [
+        [
+          "[\"abc\"]",
+          "[\"a\",\"b\",\"c\"]"
+        ]
+      ],
+      "expected": [
+        [
+          "[]",
+          "[]"
+        ]
+      ]
+    }
+  ],
+  "react": [
+    {
+      "id": "first",
+      "steps": 12,
+      "status": "match"
+    },
+    {
+      "id": "conditional",
+      "steps": 16,
+      "status": "match"
+    },
+    {
+      "id": "children",
+      "steps": 16,
+      "status": "match"
+    },
+    {
+      "id": "fragments",
+      "steps": 14,
+      "status": "match"
+    },
+    {
+      "id": "null",
+      "steps": 10,
+      "status": "match"
+    },
+    {
+      "id": "counter",
+      "steps": 73,
+      "status": "match"
+    },
+    {
+      "id": "functional-batch",
+      "steps": 59,
+      "status": "match"
+    },
+    {
+      "id": "same-state",
+      "steps": 30,
+      "status": "match"
+    },
+    {
+      "id": "lazy-state",
+      "steps": 21,
+      "status": "match"
+    },
+    {
+      "id": "effect-cleanup",
+      "steps": 71,
+      "status": "match"
+    },
+    {
+      "id": "effect-timer",
+      "steps": 50,
+      "status": "match"
+    },
+    {
+      "id": "effect-await",
+      "steps": 64,
+      "status": "match"
+    },
+    {
+      "id": "custom-hook",
+      "steps": 22,
+      "status": "match"
+    },
+    {
+      "id": "object-state",
+      "steps": 50,
+      "status": "match"
+    },
+    {
+      "id": "keyed-state",
+      "steps": 197,
+      "status": "match"
+    },
+    {
+      "id": "memo",
+      "steps": 66,
+      "status": "match"
+    },
+    {
+      "id": "memo-callback",
+      "steps": 78,
+      "status": "match"
+    },
+    {
+      "id": "useMemo",
+      "steps": 59,
+      "status": "match"
+    },
+    {
+      "id": "ref-value",
+      "steps": 55,
+      "status": "match"
+    },
+    {
+      "id": "reducer",
+      "steps": 51,
+      "status": "match"
+    },
+    {
+      "id": "input",
+      "steps": 56,
+      "status": "match"
+    },
+    {
+      "id": "checkbox",
+      "steps": 58,
+      "status": "match"
+    },
+    {
+      "id": "select",
+      "steps": 62,
+      "status": "match"
+    },
+    {
+      "id": "textarea",
+      "steps": 56,
+      "status": "match"
+    },
+    {
+      "id": "form-submit",
+      "steps": 54,
+      "status": "match"
+    },
+    {
+      "id": "style-spread",
+      "steps": 16,
+      "status": "match"
+    },
+    {
+      "id": "react-namespace",
+      "steps": 17,
+      "status": "match"
+    },
+    {
+      "id": "click-bubbling",
+      "steps": 53,
+      "status": "mismatch",
+      "actual": {
+        "page": [
+          {
+            "tag": "div",
+            "attributes": {},
+            "children": [
+              {
+                "tag": "button",
+                "attributes": {},
+                "children": [
+                  "2"
+                ]
+              }
+            ]
+          }
+        ],
+        "logs": []
+      },
+      "expected": {
+        "page": [
+          {
+            "tag": "div",
+            "attributes": {},
+            "children": [
+              {
+                "tag": "button",
+                "attributes": {},
+                "children": [
+                  "3"
+                ]
+              }
+            ]
+          }
+        ],
+        "logs": []
+      },
+      "phase": "action-1"
+    },
+    {
+      "id": "event-currentTarget",
+      "steps": 28,
+      "status": "runtime-error",
+      "error": {
+        "message": "Cannot read properties of undefined (reading 'id').",
+        "line": 1,
+        "kind": "runtime"
+      },
+      "phase": "action-1"
+    },
+    {
+      "id": "gap-context",
+      "steps": 2,
+      "status": "runtime-error",
+      "error": {
+        "message": "'React' is not defined. Declare it before using it.",
+        "line": 1,
+        "kind": "runtime"
+      }
+    },
+    {
+      "id": "gap-mouse-enter",
+      "steps": 10,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: the onMouseEnter attribute.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-key-down",
+      "steps": 10,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: the onKeyDown attribute.",
+        "line": 1,
+        "kind": "limit"
+      }
+    },
+    {
+      "id": "gap-blur",
+      "steps": 10,
+      "status": "unsupported",
+      "error": {
+        "message": "This syntax is not supported by the visualizer yet: the onBlur attribute.",
+        "line": 1,
+        "kind": "limit"
+      }
+    }
+  ],
+  "examples": [
+    {
+      "id": "variable",
+      "mode": "js",
+      "steps": 3,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "if",
+      "mode": "js",
+      "steps": 6,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "while",
+      "mode": "js",
+      "steps": 29,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "for",
+      "mode": "js",
+      "steps": 33,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "break-continue",
+      "mode": "js",
+      "steps": 91,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "reference",
+      "mode": "js",
+      "steps": 19,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "array",
+      "mode": "js",
+      "steps": 50,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "swap",
+      "mode": "js",
+      "steps": 16,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "map-filter",
+      "mode": "js",
+      "steps": 70,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "object",
+      "mode": "js",
+      "steps": 29,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "function",
+      "mode": "js",
+      "steps": 14,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "try-catch",
+      "mode": "js",
+      "steps": 34,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "closure",
+      "mode": "js",
+      "steps": 26,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "class",
+      "mode": "js",
+      "steps": 42,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "event-loop",
+      "mode": "js",
+      "steps": 23,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "await",
+      "mode": "js",
+      "steps": 56,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "input",
+      "mode": "js",
+      "steps": 52,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "template",
+      "mode": "js",
+      "steps": 81,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "react-first",
+      "mode": "react",
+      "steps": 31,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    },
+    {
+      "id": "react-counter",
+      "mode": "react",
+      "steps": 25,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": true
+    },
+    {
+      "id": "react-effect",
+      "mode": "react",
+      "steps": 28,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": true
+    },
+    {
+      "id": "react-keys",
+      "mode": "react",
+      "steps": 113,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": true
+    },
+    {
+      "id": "react-form",
+      "mode": "react",
+      "steps": 25,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": true
+    },
+    {
+      "id": "react-checkbox",
+      "mode": "react",
+      "steps": 40,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": true
+    },
+    {
+      "id": "react-ref",
+      "mode": "react",
+      "steps": 25,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": true
+    },
+    {
+      "id": "react-reducer",
+      "mode": "react",
+      "steps": 42,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": true
+    },
+    {
+      "id": "react-form-submit",
+      "mode": "react",
+      "steps": 55,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": true
+    },
+    {
+      "id": "react-renders",
+      "mode": "react",
+      "steps": 72,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": true
+    },
+    {
+      "id": "react-list",
+      "mode": "react",
+      "steps": 75,
+      "error": null,
+      "pendingInput": false,
+      "pendingInteraction": false
+    }
+  ],
+  "performance": {
+    "fixture": "let head=null;for(let i=0;i<180;i++){head={value:i,next:head};}",
+    "steps": 1987,
+    "samples": {
+      "interpreter": [
+        6.775111999999808,
+        7.550365000000056,
+        7.525345000000016,
+        7.870296999999937,
+        5.97777700000006,
+        6.36794000000009,
+        6.357599000000391,
+        6.698351999999886,
+        6.170038999999633,
+        6.197199000000182,
+        6.221298999999817,
+        6.288540000000012,
+        7.3682340000000295,
+        8.195028000000093,
+        6.431039999999939,
+        6.628911000000244,
+        6.001697999999578,
+        6.648560999999972,
+        5.923428000000058,
+        5.760355999999774
+      ],
+      "table": [
+        8.394358999999895,
+        6.297559000000092,
+        6.61951100000033,
+        6.1548790000001645,
+        7.025073000000248,
+        7.586874999999964,
+        7.234244000000217,
+        7.350943999999799,
+        7.08309300000019,
+        6.168329000000085,
+        6.470530000000053,
+        6.558230000000094,
+        6.365610000000288,
+        7.331825000000208,
+        7.463205000000016,
+        7.9854880000002595,
+        7.9894970000000285,
+        10.58015000000023,
+        7.39995399999998,
+        6.695582000000286
+      ],
+      "tableBeforeFullRows": [
+        2.9420540000000983,
+        2.4970220000000154,
+        2.6317220000000816,
+        2.5353319999999258,
+        2.596031999999923,
+        2.7903940000001057,
+        2.9080730000000585,
+        2.6024320000001353,
+        3.278085000000374,
+        3.852707999999893,
+        3.493655999999646,
+        2.698703000000023,
+        2.5726620000000366,
+        3.2537750000001324,
+        2.9698229999999057,
+        2.8175430000001143,
+        2.8399429999999484,
+        2.909563000000162,
+        2.58094200000005,
+        4.037908000000243
+      ]
+    },
+    "medianMs": {
+      "interpreter": 6.431039999999939,
+      "table": 7.234244000000217,
+      "tableBeforeFullRows": 2.8399429999999484
+    }
+  },
+  "ui": {
+    "id": "timeline-shorter-trace",
+    "hadTooltip": true,
+    "status": "match",
+    "actual": [],
+    "expected": "No error when the trace shrinks",
+    "file": "src/components/ExecutionTimeline.tsx:104"
+  }
+}

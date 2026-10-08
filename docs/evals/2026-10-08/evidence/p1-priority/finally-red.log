@@ -1,0 +1,295 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p1-priority
+
+ ❯ tests/async.test.ts (38 tests | 14 failed) 44ms
+   ❯ finally preserves the promise outcome after cleanup (21)
+     × keeps resolve after cleanup () => 77 3ms
+     × keeps resolve after cleanup () => {} 1ms
+     × keeps reject after cleanup () => 77 1ms
+     × keeps reject after cleanup () => {} 1ms
+     × keeps resolve after cleanup () => Promise.resolve(77) 1ms
+     × keeps reject after cleanup () => Promise.resolve(77) 1ms
+     × calls cleanup without the original resolve argument 1ms
+     × calls cleanup without the original reject argument 1ms
+     × waits for delayed cleanup before forwarding resolve 1ms
+     × waits for delayed cleanup before forwarding reject 1ms
+     × forwards a cleanup-free rejection as unhandled on the resulting promise 1ms
+     × keeps captured and original objects alive while both promises wait 2ms
+     × keeps the rejected object alive until delayed cleanup completes 1ms
+     × runs the continuation after the cleanup's promise reaction 1ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 14 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > keeps resolve after cleanup () => 77
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > keeps resolve after cleanup () => Promise.resolve(77)
+AssertionError: expected [ '"ok" 77' ] to deeply equal [ '"ok" "original"' ]
+
+- Expected
++ Received
+
+  [
+-   "\"ok\" \"original\"",
++   "\"ok\" 77",
+  ]
+
+ ❯ tests/async.test.ts:152:7
+    150|         reason => console.log("error", reason)
+    151|       );`),
+    152|     ).toEqual([expected]);
+       |       ^
+    153|   });
+    154|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/14]⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > keeps resolve after cleanup () => {}
+AssertionError: expected [ '"ok" undefined' ] to deeply equal [ '"ok" "original"' ]
+
+- Expected
++ Received
+
+  [
+-   "\"ok\" \"original\"",
++   "\"ok\" undefined",
+  ]
+
+ ❯ tests/async.test.ts:152:7
+    150|         reason => console.log("error", reason)
+    151|       );`),
+    152|     ).toEqual([expected]);
+       |       ^
+    153|   });
+    154|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/14]⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > keeps reject after cleanup () => 77
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > keeps reject after cleanup () => Promise.resolve(77)
+AssertionError: expected [ '"ok" 77' ] to deeply equal [ '"error" "original"' ]
+
+- Expected
++ Received
+
+  [
+-   "\"error\" \"original\"",
++   "\"ok\" 77",
+  ]
+
+ ❯ tests/async.test.ts:152:7
+    150|         reason => console.log("error", reason)
+    151|       );`),
+    152|     ).toEqual([expected]);
+       |       ^
+    153|   });
+    154|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/14]⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > keeps reject after cleanup () => {}
+AssertionError: expected [ '"ok" undefined' ] to deeply equal [ '"error" "original"' ]
+
+- Expected
++ Received
+
+  [
+-   "\"error\" \"original\"",
++   "\"ok\" undefined",
+  ]
+
+ ❯ tests/async.test.ts:152:7
+    150|         reason => console.log("error", reason)
+    151|       );`),
+    152|     ).toEqual([expected]);
+       |       ^
+    153|   });
+    154|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/14]⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > calls cleanup without the original resolve argument
+AssertionError: expected [ '2', '"ok" undefined' ] to deeply equal [ 'undefined', '"ok" 2' ]
+
+- Expected
++ Received
+
+  [
+-   "undefined",
+-   "\"ok\" 2",
++   "2",
++   "\"ok\" undefined",
+  ]
+
+ ❯ tests/async.test.ts:161:9
+    159|         output(`Promise.${method}(2).finally(value => console.log(valu…
+    160|           .then(value => console.log("ok", value), reason => console.l…
+    161|       ).toEqual(["undefined", method === "resolve" ? '"ok" 2' : '"erro…
+       |         ^
+    162|     },
+    163|   );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/14]⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > calls cleanup without the original reject argument
+AssertionError: expected [ '2', '"ok" undefined' ] to deeply equal [ 'undefined', '"error" 2' ]
+
+- Expected
++ Received
+
+  [
+-   "undefined",
+-   "\"error\" 2",
++   "2",
++   "\"ok\" undefined",
+  ]
+
+ ❯ tests/async.test.ts:161:9
+    159|         output(`Promise.${method}(2).finally(value => console.log(valu…
+    160|           .then(value => console.log("ok", value), reason => console.l…
+    161|       ).toEqual(["undefined", method === "resolve" ? '"ok" 2' : '"erro…
+       |         ^
+    162|     },
+    163|   );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/14]⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > waits for delayed cleanup before forwarding resolve
+AssertionError: expected [ [ 'cleanup' ], [ 'ok', 77 ] ] to deeply equal [ [ 'cleanup' ], [ 'ok', 2 ] ]
+
+- Expected
++ Received
+
+@@ -2,8 +2,8 @@
+    [
+      "cleanup",
+    ],
+    [
+      "ok",
+-     2,
++     77,
+    ],
+  ]
+
+ ❯ tests/async.test.ts:171:70
+    169|         setTimeout(() => { console.log("cleanup"); resolve(77); }, 10);
+    170|       })).then(value => console.log("ok", value), reason => console.lo…
+    171|       expect(trace.steps.at(-1)!.state.console.map((e) => e.values)).t…
+       |                                                                      ^
+    172|         ["cleanup"],
+    173|         [method === "resolve" ? "ok" : "error", 2],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/14]⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > waits for delayed cleanup before forwarding reject
+AssertionError: expected [ [ 'cleanup' ], [ 'ok', 77 ] ] to deeply equal [ [ 'cleanup' ], [ 'error', 2 ] ]
+
+- Expected
++ Received
+
+  [
+    [
+      "cleanup",
+    ],
+    [
+-     "error",
+-     2,
++     "ok",
++     77,
+    ],
+  ]
+
+ ❯ tests/async.test.ts:171:70
+    169|         setTimeout(() => { console.log("cleanup"); resolve(77); }, 10);
+    170|       })).then(value => console.log("ok", value), reason => console.lo…
+    171|       expect(trace.steps.at(-1)!.state.console.map((e) => e.values)).t…
+       |                                                                      ^
+    172|         ["cleanup"],
+    173|         [method === "resolve" ? "ok" : "error", 2],
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/14]⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > forwards a cleanup-free rejection as unhandled on the resulting promise
+TypeError: .toMatch() expects to receive a string, but got undefined
+ ❯ tests/async.test.ts:205:70
+    203|
+    204|   it("forwards a cleanup-free rejection as unhandled on the resulting …
+    205|     expect(failure("Promise.reject('original').finally(() => 77);")).t…
+       |                                                                      ^
+    206|       /Uncaught \(in promise\).*original/,
+    207|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/14]⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > keeps captured and original objects alive while both promises wait
+AssertionError: expected [ '"cleanup"', '77' ] to deeply equal [ '"cleanup"', '2' ]
+
+- Expected
++ Received
+
+  [
+    "\"cleanup\"",
+-   "2",
++   "77",
+  ]
+
+ ❯ tests/async.test.ts:221:7
+    219|       }
+    220|       work().then(value => console.log(value.id));`),
+    221|     ).toEqual(['"cleanup"', "2"]);
+       |       ^
+    222|   });
+    223|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/14]⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > keeps the rejected object alive until delayed cleanup completes
+AssertionError: expected [] to deeply equal [ '"original"' ]
+
+- Expected
++ Received
+
+- [
+-   "\"original\"",
+- ]
++ []
+
+ ❯ tests/async.test.ts:229:7
+    227|         .finally(() => new Promise(resolve => setTimeout(resolve, 5)))
+    228|         .catch(reason => console.log(reason.message));`),
+    229|     ).toEqual(['"original"']);
+       |       ^
+    230|   });
+    231|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/14]⎯
+
+ FAIL  tests/async.test.ts > finally preserves the promise outcome after cleanup > runs the continuation after the cleanup's promise reaction
+AssertionError: expected [ '"cleanup"', '"a"', …(3) ] to deeply equal [ '"cleanup"', '"a"', '"b"', …(2) ]
+
+- Expected
++ Received
+
+  [
+    "\"cleanup\"",
+    "\"a\"",
++   "\"after\" 77",
+    "\"b\"",
+    "\"c\"",
+-   "\"after\" 2",
+  ]
+
+ ❯ tests/async.test.ts:239:7
+    237|       Promise.resolve().then(() => console.log("a"))
+    238|         .then(() => console.log("b")).then(() => console.log("c"));`),
+    239|     ).toEqual(['"cleanup"', '"a"', '"b"', '"c"', '"after" 2']);
+       |       ^
+    240|   });
+    241| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/14]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  14 failed | 24 passed (38)
+   Start at  09:52:32
+   Duration  261ms (transform 50%, import 26%, tests 24%, worker 1%)
+

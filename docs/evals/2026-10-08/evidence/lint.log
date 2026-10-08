@@ -1,0 +1,10 @@
+
+> underhood@0.4.0 lint
+> eslint .
+
+
+/var/home/leonidas/Projects/apps/underhood/tests/react-r9.test.ts
+  21:7  warning  'logs' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+✖ 1 problem (0 errors, 1 warning)
+

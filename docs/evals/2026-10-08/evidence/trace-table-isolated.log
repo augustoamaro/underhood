@@ -1,0 +1,27 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood
+
+ ❯ tests/trace-table.test.ts (24 tests | 1 failed) 143ms
+   ❯ trace table rows (18)
+     × costs less than running the program, however many boxes the heap holds 100ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/trace-table.test.ts > trace table rows > costs less than running the program, however many boxes the heap holds
+AssertionError: expected 6.615138000000002 to be less than 6.471816999999987
+ ❯ tests/trace-table.test.ts:232:19
+    230|       );
+    231|     }
+    232|     expect(table).toBeLessThan(run);
+       |                   ^
+    233|   });
+    234|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 23 passed (24)
+   Start at  09:09:00
+   Duration  320ms (tests 53%, transform 31%, import 16%, worker 1%)
+
