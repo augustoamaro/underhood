@@ -3712,6 +3712,9 @@ export class Interpreter {
       case "every":
       case "reduce": {
         const callback = args[0]?.value;
+        // The range is fixed before the first callback; entries themselves
+        // are still read when visited, after any earlier callback mutations.
+        const length = size();
         if (!isFunctionValue(callback))
           throw new InterpreterError(
             `${formatValue(callback, this.heapSnapshot())} is not a function. ${name}() calls the function you give it once per entry.`,
@@ -3728,7 +3731,7 @@ export class Interpreter {
           let start = 0;
           let total: Evaluated | undefined = args[1];
           if (!total) {
-            if (!size())
+            if (!length)
               throw new InterpreterError(
                 "Reduce of empty array with no initial value.",
                 line,
@@ -3737,8 +3740,10 @@ export class Interpreter {
             total = read(0, false);
             start = 1;
           }
-          for (let i = start; i < size(); i++)
+          for (let i = start; i < length; i++) {
+            if (!object.entries.has(String(i))) continue;
             total = yield* invoke(i, [total]);
+          }
           return total;
         }
         // map, flatMap and filter build their result in a new box, entry by
@@ -3748,7 +3753,17 @@ export class Interpreter {
             ? this.allocate("array", [], call)
             : undefined;
         const result = built && this.heap.get((built.value as Reference).id)!;
-        for (let i = 0; i < size(); i++) {
+        for (let i = 0; i < length; i++) {
+          if (!object.entries.has(String(i))) {
+            if (name === "map")
+              return unsupported(
+                call,
+                "map() would leave holes in its result; arrays with missing entries are not supported yet",
+              );
+            // find/findIndex visit a removed entry as undefined; the other
+            // methods skip entries removed before their turn.
+            if (name !== "find" && name !== "findIndex") continue;
+          }
           const item = entry(i);
           const answer = yield* invoke(i);
           if (name === "map")

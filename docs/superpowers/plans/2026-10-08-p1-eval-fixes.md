@@ -97,7 +97,7 @@ const args = reaction.onFinally
 **Files:** Modificar `src/interpreter/interpreter.ts`; ampliar `tests/heap-callbacks.test.ts`.
 **Interfaces:** Mantém `invokeCallback`, leituras de heap, escritas e valores dos métodos. `for...of` permanece com sua regra própria.
 
-- [ ] Cobrir push no primeiro callback dos nove métodos (`map`, `flatMap`, `filter`, `forEach`, `reduce`, `some`, `every`, `find`, `findIndex`), leitura de valor modificado antes da visita, truncamento, posições repostas e o controle de `for...of`.
+- [x] Cobrir push no primeiro callback dos nove métodos (`map`, `flatMap`, `filter`, `forEach`, `reduce`, `some`, `every`, `find`, `findIndex`), leitura de valor modificado antes da visita, truncamento, posições repostas e o controle de `for...of`.
 
 ```ts
 expect(
@@ -107,8 +107,8 @@ expect(
 ).toEqual(["[1, 2]"]);
 ```
 
-- [ ] Executar `npx vitest run tests/heap-callbacks.test.ts`; esperado: callbacks extras e resultados incorretos dos métodos que usam `size()` dinamicamente.
-- [ ] Capturar `const length = size()` uma vez. Limitar ambos os loops a esse comprimento, ler a entrada no momento da visita e pular posições que foram removidas, exceto em `find`/`findIndex`. Explicar a limitação caso o `map` produza buracos.
+- [x] Executar `npx vitest run tests/heap-callbacks.test.ts`; esperado: callbacks extras e resultados incorretos dos métodos que usam `size()` dinamicamente.
+- [x] Capturar `const length = size()` uma vez. Limitar ambos os loops a esse comprimento, ler a entrada no momento da visita e pular posições que foram removidas, exceto em `find`/`findIndex`. Explicar a limitação caso o `map` produza buracos.
 
 ```ts
 for (let i = start; i < length; i++) {
@@ -117,7 +117,7 @@ for (let i = start; i < length; i++) {
 }
 ```
 
-- [ ] Executar arquivos de arrays/heap, suíte completa, `npm run typecheck`, `npm run lint` e `npm run build`; esperado: regressões passam, build/tipos passam, aviso de lint preexistente e somente falha de desempenho conhecida.
+- [x] Executar arquivos de arrays/heap, suíte completa, `npm run typecheck`, `npm run lint` e `npm run build`; esperado: regressões passam, build/tipos passam, aviso de lint preexistente e somente falha de desempenho conhecida.
 - [ ] Executar o corpus diferencial e confirmar que E1–E3 desaparecem; preservar a avaliação original e registrar a comparação em artefato separado.
 - [ ] Validar os três sintomas no Chrome via browser-harness; encerrar somente a aba e o servidor criados pela tarefa.
 - [ ] Commit: `fix: bound array callbacks to their initial length`.

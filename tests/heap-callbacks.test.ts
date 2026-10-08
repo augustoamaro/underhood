@@ -86,3 +86,113 @@ describe("array methods that take a function", () => {
     ).toEqual(['"4+16"']);
   });
 });
+
+describe("callbacks use the initial array length and live entries", () => {
+  it.each([
+    ["map", "return n;", "[1, 2]"],
+    ["flatMap", "return [n, n * 10];", "[1, 10, 2, 20]"],
+    ["filter", "return true;", "[1, 2]"],
+    ["forEach", "return n;", "undefined"],
+    ["some", "return n === 3;", "false"],
+    ["every", "return n < 3;", "true"],
+    ["find", "return n === 3;", "undefined"],
+    ["findIndex", "return n === 3;", "-1"],
+  ])(
+    "%s ignores entries appended by its callback",
+    (method, returned, expected) => {
+      expect(
+        output(`const xs = [1, 2]; const seen = [];
+        const answer = xs.${method}((n, i) => {
+          seen.push(n); if (i === 0) xs.push(3); ${returned}
+        });
+        console.log(answer, seen, xs);`),
+      ).toEqual([`${expected} [1, 2] [1, 2, 3]`]);
+    },
+  );
+
+  it.each([", 0", ""])(
+    "reduce ignores appended entries with initial arguments (%s)",
+    (initial) => {
+      expect(
+        output(`const xs = [1, 2];
+          const total = xs.reduce((sum, n) => { if (n === 2) xs.push(3); return sum + n; }${initial});
+          console.log(total);`),
+      ).toEqual(["3"]);
+    },
+  );
+
+  it("reads an existing entry after an earlier callback changes it", () => {
+    expect(
+      output(`const xs = [1, 2];
+        console.log(xs.map((n, i) => { if (i === 0) xs[1] = 9; return n; }));`),
+    ).toEqual(["[1, 9]"]);
+  });
+
+  it.each([
+    ["forEach", "return n;", "undefined"],
+    ["filter", "return true;", "[1]"],
+    ["flatMap", "return [n];", "[1]"],
+    ["some", "return n === undefined;", "false"],
+    ["every", "return n !== undefined;", "true"],
+  ])(
+    "%s skips entries removed before their visit",
+    (method, returned, expected) => {
+      expect(
+        output(`const xs = [1, 2, 3]; const seen = [];
+        const answer = xs.${method}((n, i) => {
+          seen.push(n); if (i === 0) xs.length = 1; ${returned}
+        });
+        console.log(answer, seen);`),
+      ).toEqual([`${expected} [1]`]);
+    },
+  );
+
+  it("reduce skips entries removed before their visit", () => {
+    expect(
+      output(`const xs = [1, 2, 3]; const seen = [];
+        const answer = xs.reduce((sum, n, i) => {
+          seen.push(n); if (i === 0) xs.length = 1; return sum + n;
+        }, 0);
+        console.log(answer, seen);`),
+    ).toEqual(["1 [1]"]);
+  });
+
+  it.each([
+    ["find", "undefined"],
+    ["findIndex", "1"],
+  ])("%s visits removed entries as undefined", (method, expected) => {
+    expect(
+      output(`const xs = [1, 2, 3]; const seen = [];
+        const answer = xs.${method}((n, i) => {
+          seen.push(n); if (i === 0) xs.length = 1; return n === undefined;
+        });
+        console.log(answer, seen);`),
+    ).toEqual([`${expected} [1, undefined]`]);
+  });
+
+  it("visits entries put back within the initial length", () => {
+    expect(
+      output(`const xs = [1, 2, 3]; const seen = [];
+        xs.forEach((n, i) => {
+          seen.push(n); if (i === 0) { xs.length = 1; xs.push(9); }
+        });
+        console.log(seen);`),
+    ).toEqual(["[1, 9]"]);
+  });
+
+  it("explains when truncating during map would produce unsupported holes", () => {
+    expect(
+      interpret(`const xs = [1, 2, 3];
+        xs.map((n, i) => { if (i === 0) xs.length = 1; return n; });`).error
+        ?.message,
+    ).toEqual(expect.stringMatching(/map.*holes/));
+  });
+
+  it("keeps for-of visiting appended entries", () => {
+    expect(
+      output(`const xs = [1, 2]; const seen = [];
+        for (const n of xs) { seen.push(n); if (n === 1) xs.push(3); }
+        console.log(seen);`),
+    ).toEqual(["[1, 2, 3]"]);
+  });
+});
