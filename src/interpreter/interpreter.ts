@@ -352,6 +352,7 @@ export class Interpreter {
     id: string;
     label: string;
     run: () => void;
+    fn?: FunctionValue;
   }[] = [];
   private clockCopy?: RuntimeState["clock"];
   // React mode: what JSX described, the mounted components, and the page.
@@ -2169,8 +2170,13 @@ export class Interpreter {
       | ((args: Operand[], node: t.Node, receiver?: Value) => Evaluated)
       | undefined;
   }
-  private queueMicrotask(label: string, node: t.Node, run: () => void) {
-    this.microtasks.push({ id: `micro-${this.serial++}`, label, run });
+  private queueMicrotask(
+    label: string,
+    node: t.Node,
+    run: () => void,
+    fn?: FunctionValue,
+  ) {
+    this.microtasks.push({ id: `micro-${this.serial++}`, label, run, fn });
     this.touchedClock();
     this.emit(
       { type: "queued", queue: "microtask", label, line: this.line(node) },
@@ -2292,7 +2298,7 @@ export class Interpreter {
       : rejected
         ? "catch"
         : "then";
-    this.queueMicrotask(label, node, () => {
+    const run = () => {
       if (!handler) {
         // Nothing to run here: the answer passes straight through.
         this.settle(
@@ -2349,7 +2355,8 @@ export class Interpreter {
           this.settle(reaction.result, "rejected", signal.value, reaction.node);
         else throw signal;
       }
-    });
+    };
+    this.queueMicrotask(label, node, run, handler);
   }
   /** Nothing waits for real: when the stack empties, the clock moves on. */
   /** A rejection nobody was waiting for ends the program, as a browser says. */
@@ -4732,6 +4739,8 @@ export class Interpreter {
       for (const arg of timer.args)
         this.reachableFrom(arg.value, reachable, objects);
     }
+    for (const task of this.microtasks)
+      this.reachableFrom(task.fn, reachable, objects);
     for (const [id, record] of this.promises) {
       if (
         record.state === "pending" ||

@@ -230,6 +230,26 @@ describe("finally preserves the promise outcome after cleanup", () => {
     ).toEqual(['"cleanup"', "2"]);
   });
 
+  it.each([
+    ["resolve", "then", '"ok" 77'],
+    ["reject", "catch", '"ok" 77'],
+    ["resolve", "finally", '"ok" 2'],
+    ["reject", "finally", '"error" 2'],
+  ])(
+    "keeps captures alive in queued %s/%s handlers",
+    (settle, method, expected) => {
+      expect(
+        output(`function work() {
+        const captured = { message: "cleanup" };
+        return Promise.${settle}(2).${method}(() => {
+          console.log(captured.message); return 77;
+        });
+      }
+      work().then(value => console.log("ok", value), reason => console.log("error", reason));`),
+      ).toEqual(['"cleanup"', expected]);
+    },
+  );
+
   it("keeps the rejected object alive until delayed cleanup completes", () => {
     expect(
       output(`Promise.reject({ message: "original" })
