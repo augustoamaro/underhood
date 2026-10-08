@@ -1,4 +1,5 @@
 import {
+  formatValue,
   isFunctionValue,
   isReference,
   type ExecutionEvent,
@@ -37,8 +38,20 @@ export function predictionFor(event?: ExecutionEvent): Prediction | undefined {
             expression: event.expression,
             answer: event.value,
           };
-    case "property-read":
+    case "lookup":
       return isFunctionValue(event.value) || isReference(event.value)
+        ? undefined
+        : {
+            kind: typeof event.value === "boolean" ? "boolean" : "value",
+            expression: `${event.objectId}.${event.method}(${formatValue(event.entryKey)})`,
+            answer: event.value,
+          };
+    case "property-read":
+      // A search looking at one entry is on its way to the answer; the
+      // answer is what is worth a guess.
+      return isFunctionValue(event.value) ||
+        isReference(event.value) ||
+        event.compared
         ? undefined
         : {
             kind: typeof event.value === "boolean" ? "boolean" : "value",

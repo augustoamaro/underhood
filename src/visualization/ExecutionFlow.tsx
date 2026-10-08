@@ -13,6 +13,7 @@ import {
   Workflow,
 } from "lucide-react";
 import {
+  entryLabel,
   formatValue,
   type ExecutionEvent,
   type LoopKind,
@@ -212,18 +213,24 @@ export function ExecutionFlow({
                 )}
               </motion.div>
             </>
-          ) : event.type === "read" || event.type === "property-read" ? (
+          ) : event.type === "read" ||
+            event.type === "property-read" ||
+            event.type === "lookup" ? (
             <>
               <span className="expression-source">
                 {event.type === "read"
                   ? "Reading from memory"
-                  : "Reading from the heap"}
+                  : event.type === "lookup"
+                    ? "Looking up by key"
+                    : "Reading from the heap"}
               </span>
               <div className="read-expression">
                 <span className="read-name">
                   {event.type === "read"
                     ? event.name
-                    : `${event.objectId}[${event.key}]`}
+                    : event.type === "lookup"
+                      ? `${event.objectId}.${event.method}(${formatValue(event.entryKey)})`
+                      : entryLabel(event.objectId, event.key, event.collection)}
                 </span>
                 <ArrowRight size={23} />
                 <span

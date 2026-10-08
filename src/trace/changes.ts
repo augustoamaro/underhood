@@ -1,5 +1,7 @@
 import {
+  entryLabel,
   formatValue,
+  isCollection,
   isFunctionValue,
   isReference,
   type RuntimeState,
@@ -67,20 +69,27 @@ export function describeChanges(
     }
     if (old === object) continue; // shared copy: untouched
     const previous = new Map(old.entries.map((e) => [e.key, e.value]));
+    // A map entry or a set value has no position: `#3 entry "a"`.
+    const name = (key: string) =>
+      entryLabel(
+        object.id,
+        key,
+        isCollection(object.type) ? object.type : undefined,
+      );
     const kept = new Set(object.entries.map((e) => e.key));
     for (const key of previous.keys())
       if (!kept.has(key))
-        changes.push({ kind: "removed", text: `${object.id}[${key}] removed` });
+        changes.push({ kind: "removed", text: `${name(key)} removed` });
     for (const entry of object.entries)
       if (!previous.has(entry.key))
         changes.push({
           kind: "created",
-          text: `${object.id}[${entry.key}] = ${formatValue(entry.value)}`,
+          text: `${name(entry.key)} = ${formatValue(entry.value)}`,
         });
       else if (!same(previous.get(entry.key), entry.value))
         changes.push({
           kind: "changed",
-          text: `${object.id}[${entry.key}]: ${formatValue(previous.get(entry.key))} → ${formatValue(entry.value)}`,
+          text: `${name(entry.key)}: ${formatValue(previous.get(entry.key))} → ${formatValue(entry.value)}`,
         });
   }
   if (boxes.size)

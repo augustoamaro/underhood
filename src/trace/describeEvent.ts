@@ -1,4 +1,6 @@
 import {
+  entryLabel,
+  isCollection,
   isFunctionValue,
   isReference,
   formatValue as f,
@@ -241,44 +243,72 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
               ? "an array"
               : "an object"
         } in the heap: \`${event.objectId}\`.`,
-        detail: event.className
-          ? `A box of its own, shaped by \`${event.className}\`. The methods are not in it: they live with the class, and every box of that class shares them.`
-          : "Arrays and objects do not fit inside a variable. They live in the heap, and what gets passed around is a reference to them: the way to reach that box.",
+        detail:
+          event.objectType === "map"
+            ? "A Map keeps entries by key. Finding one by its key takes one step, however many there are."
+            : event.objectType === "set"
+              ? "A Set keeps each value once. Asking whether one is there takes one step."
+              : event.className
+                ? `A box of its own, shaped by \`${event.className}\`. The methods are not in it: they live with the class, and every box of that class shares them.`
+                : "Arrays and objects do not fit inside a variable. They live in the heap, and what gets passed around is a reference to them: the way to reach that box.",
         label: "Create object",
         tone: "violet",
         route: ["Code", "Heap"],
       };
-    case "property-read":
+    case "property-read": {
+      const name = entryLabel(event.objectId, event.key, event.collection);
       return {
-        title: `Read \`${event.objectId}[${event.key}]\`: \`${f(event.value)}\`.`,
-        detail:
-          event.value === undefined
-            ? "That entry does not exist, so the result is `undefined`. Nothing is created by reading."
-            : "Follow the reference to the box, then take a copy of that entry.",
+        title: `Read \`${name}\`: \`${f(event.value)}\`.`,
+        detail: event.pair
+          ? "JavaScript hands the loop a new [key, value] pair each turn; it is not drawn: the name takes it straight from the row."
+          : event.collection && event.key !== "size"
+            ? `Entries of a ${event.collection === "map" ? "Map" : "Set"} are not properties, so reading one this way gives \`undefined\`. Ask it instead: ${event.collection === "map" ? "`m.get(key)`" : "`s.has(value)`"}.`
+            : event.value === undefined
+              ? "That entry does not exist, so the result is `undefined`. Nothing is created by reading."
+              : "Follow the reference to the box, then take a copy of that entry.",
         label: "Read property",
         tone: "blue",
         route: ["Heap", "Expression"],
       };
+    }
     case "property-write":
       return {
-        title: `Set \`${event.objectId}[${event.key}]\` to \`${f(event.value)}\`.`,
+        title:
+          event.collection === "set"
+            ? `Add \`${f(event.value)}\` to \`${event.objectId}\`.`
+            : `Set \`${entryLabel(event.objectId, event.key, event.collection)}\` to \`${f(event.value)}\`.`,
         detail:
           "The box itself changes. Every variable that holds a reference to it sees the new value, because they all point at the same box.",
         label: "Write property",
         tone: "amber",
         route: ["Value", "Heap"],
       };
-    case "lookup":
+    case "lookup": {
+      const what = f(event.entryKey);
+      const box = c(event.objectId);
+      if (event.found)
+        return {
+          title:
+            event.method === "add"
+              ? `${what} is already in ${box}: nothing is added.`
+              : `Look up ${what} in ${box}: found, ${c(f(event.value))}.`,
+          detail:
+            "A Map or a Set goes straight to the entry with that key. It does not walk the others, however many there are.",
+          label: "Look up",
+          tone: "blue",
+          route: ["Heap", "Expression"],
+        };
       return {
-        title: `Look up in \`${event.objectId}\`.`,
-        detail: "",
+        title: `Look up ${what} in ${box}: no entry with the key ${what}.`,
+        detail: `Finding out that a key is missing also takes one step, without walking the entries. The answer is ${c(f(event.value))}.`,
         label: "Look up",
         tone: "blue",
         route: ["Heap", "Expression"],
       };
+    }
     case "property-delete":
       return {
-        title: `Remove \`${event.objectId}[${event.key}]\`.`,
+        title: `Remove \`${entryLabel(event.objectId, event.key, isCollection(event.objectType) ? event.objectType : undefined)}\`.`,
         detail:
           event.objectType === "array"
             ? "The entry is gone and the array is one shorter. Whoever holds a reference to this box sees it shrink."

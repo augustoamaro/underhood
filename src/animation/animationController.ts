@@ -1,4 +1,5 @@
 import {
+  entryLabel,
   formatValue,
   type ExecutionEvent,
   type Source,
@@ -73,10 +74,12 @@ function origin(
         from:
           source.key === undefined
             ? `heap-${source.id}`
-            : `heap-${source.id}:${source.key}`,
+            : `heap-${source.id}:${source.key}${source.part === "key" ? ":key" : ""}`,
         fromArea: "heap",
         fromLabel:
-          source.key === undefined ? source.id : `${source.id}[${source.key}]`,
+          source.key === undefined
+            ? source.id
+            : entryLabel(source.id, source.key, source.collection),
       };
     case "evaluation":
       return {
@@ -244,14 +247,41 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
           tone: "violet",
         },
       ];
+    case "lookup":
+      return [
+        {
+          // From the row that holds the key, or from the box when none does.
+          ...origin(
+            event.found
+              ? {
+                  kind: "heap",
+                  id: event.objectId,
+                  key: event.key,
+                  collection: event.collection,
+                }
+              : { kind: "heap", id: event.objectId },
+          ),
+          to: "evaluation-read",
+          toArea: "evaluation",
+          toLabel: "Look up",
+          label: entryLabel(event.objectId, event.key, event.collection),
+          value: event.value,
+          tone: "blue",
+        },
+      ];
     case "property-read":
       return [
         {
-          ...origin({ kind: "heap", id: event.objectId, key: event.key }),
+          ...origin({
+            kind: "heap",
+            id: event.objectId,
+            key: event.key,
+            collection: event.collection,
+          }),
           to: "evaluation-read",
           toArea: "evaluation",
           toLabel: "Read value",
-          label: `${event.objectId}[${event.key}]`,
+          label: entryLabel(event.objectId, event.key, event.collection),
           value: event.value,
           tone: "blue",
         },
@@ -262,7 +292,7 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
           ...origin(event.source),
           to: `heap-${event.objectId}:${event.key}`,
           toArea: "heap",
-          toLabel: `${event.objectId}[${event.key}]`,
+          toLabel: entryLabel(event.objectId, event.key, event.collection),
           label: event.key,
           value: event.value,
           tone: "amber",

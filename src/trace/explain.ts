@@ -79,7 +79,9 @@ export function explainValue(
         const read = findBack(
           before,
           (e) =>
-            e.type === "property-read" && e.objectId === id && e.key === key,
+            (e.type === "property-read" || e.type === "lookup") &&
+            e.objectId === id &&
+            e.key === key,
         );
         if (read >= 0) visit(read);
         // Who put it there: the last write to that entry, or the literal.
