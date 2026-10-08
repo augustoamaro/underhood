@@ -96,11 +96,14 @@ type HeapObject = {
 };
 ```
 
-For a `map` or a `set`, `entries[].key` is an opaque slot id (`k1`, `k2`, …)
-that counts up within the box and is never reused. A map entry also carries
-its real key in `entryKey`; a set entry's value is its key. The slot id is
-what anchors use (`heap-#3:k1` for the value, `heap-#3:k1:key` for the key),
-so an arrow does not move when an entry before it is deleted.
+For a `map` or a `set`, `entries[].key` is the text the key is filed under:
+`"ana"` for the text ana, `1` for the number, `#4` for a box, `NaN`, `true`,
+`undefined`. Two keys get the same text exactly when SameValueZero calls them
+equal, so the text is both the entry's identity and a readable name. A map
+entry also carries its real key in `entryKey`; a set entry's value is its
+key. Anchors use the text (`heap-#3:"ana"` for the value, `heap-#3:"ana":key`
+for the key), and they are matched by value, never as CSS selectors, so the
+quotes are safe.
 
 Order is the order of the list. Updating a key keeps its slot; deleting and
 adding the same key again gives a new slot at the end, as in JavaScript.
@@ -109,13 +112,11 @@ adding the same key again gives a new slot at the end, as in JavaScript.
 
 Keys are matched with SameValueZero: `NaN` matches `NaN`, `0` matches `-0`
 (and `-0` is stored as `0`), `1` does not match `"1"`, and two `{}` are two
-keys because they are two boxes. The interpreter keeps, beside each box, an
-index from a canonical text of the key to its slot (`ref:#4`, `fn:7`,
-`n:NaN`, `n:0`, `s:ana`, `b:true`, …). The index is the visualizer's own
-bookkeeping, which is how a lookup finds its row in one step. It is never
-drawn: the specification asks for lookups faster than a walk, not for
-buckets, and the learner is shown what the language promises, not how one
-engine keeps it.
+keys because they are two boxes. Filing entries under the key's text is the
+visualizer's own bookkeeping, which is how a lookup finds its row in one
+step. Nothing more is drawn: the specification asks for lookups faster than a
+walk, not for buckets, and the learner is shown what the language promises,
+not how one engine keeps it.
 
 ### Events
 
@@ -131,8 +132,9 @@ engine keeps it.
   still asks about the answer.
 
 Every place that prints an entry (step text, changes, Predict, explanations)
-goes through one helper, so a learner reads `#3: "ana" → 31`, never
-`#3[k1]`.
+goes through one helper, so a learner reads `#3 entry "ana"` and `#5 value
+2`, never `#3["ana"]` or `#5[2]`, which would look like a property and a
+position.
 
 ### Built-in classes
 
@@ -167,8 +169,10 @@ deleted before its turn is not.
 `for (const [k, v] of m)` and `m.forEach((v, k) => …)` bind the key and the
 value straight from the row. JavaScript hands the loop a new `[k, v]` array
 each turn; that array is a temporary nothing keeps, and drawing one box per
-turn would bury the map. A bare `for (const pair of m)` or `[...m]` does make
-real `[k, v]` boxes, because there the program holds them.
+turn would bury the map. The step says so in words, so nothing is hidden:
+"JavaScript hands the loop a new `[key, value]` pair each turn; it is not
+drawn." A bare `for (const pair of m)` or `[...m]` does make real `[k, v]`
+boxes, because there the program holds them.
 
 ### Properties are not entries
 
@@ -237,8 +241,8 @@ No new columns: a box's column shows `formatValue`, which learns to write
 - **Trace length.** A search costs one step per entry it compares. Removing
   duplicates with `includes` over 100 entries is about 5,000 comparisons, the
   whole budget; the budget message has to point at the `Set`.
-- **Slot ids leaking.** Any text that prints an entry without the helper
-  would show `#3[k1]`.
+- **Entries read as properties.** Any text that prints an entry without the
+  helper would show `#3["ana"]` or `#5[2]`.
 
 ## Left out
 
