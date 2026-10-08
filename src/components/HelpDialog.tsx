@@ -71,6 +71,40 @@ const groups: { title: string; rows: [string, string][] }[] = [
   },
 ];
 
+/** What each card is, seen as a data structure. */
+const structures: [string, string][] = [
+  [
+    "Stack",
+    "The call stack. A call goes on top and its caller waits below; the last one in is the first to finish.",
+  ],
+  [
+    "Queue",
+    "The microtasks. They leave in the order they came: first in, first out.",
+  ],
+  [
+    "Priority queue",
+    "The timers. The one due earliest goes first, whatever order they were set in.",
+  ],
+  [
+    "Graph",
+    "The heap. Variables and boxes point to boxes; a box nothing can reach any more is collected.",
+  ],
+  [
+    "Chain",
+    "The scopes in Memory. A name is looked up in its own scope, then in the one around it, out to Global.",
+  ],
+];
+const reactStructures: [string, string][] = [
+  [
+    "Tree",
+    "The Components card and the DOM. A component renders its children, and every node holds its own.",
+  ],
+  [
+    "List",
+    "A component's hooks. React tells them apart by call order alone, which is why a hook cannot sit inside an if.",
+  ],
+];
+
 export function HelpDialog({
   open,
   onClose,
@@ -110,7 +144,16 @@ export function HelpDialog({
           JavaScript does more than move from line to line. Underhood slows it
           down into actions you can see: a value is read, travels, and lands.
         </p>
-        {groups.map((group) => (
+        {[
+          ...groups,
+          {
+            title: "The structures underneath",
+            rows:
+              mode === "react"
+                ? [...structures, ...reactStructures]
+                : structures,
+          },
+        ].map((group) => (
           <section key={group.title}>
             <h3>{group.title}</h3>
             <dl className="help-rows">

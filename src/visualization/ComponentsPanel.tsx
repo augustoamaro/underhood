@@ -86,7 +86,10 @@ export function ComponentsPanel({
           branch(tree)
         )}
       </div>
-      <p className="panel-note">A component is a function React calls.</p>
+      <p className="panel-note">
+        A component is a function React calls. It keeps its hooks in a list, in
+        call order.
+      </p>
     </section>
   );
 }

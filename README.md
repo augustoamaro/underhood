@@ -155,6 +155,11 @@ that calls a hook the previous one did not, or returns before reaching one it
 called, stops with React's own error; another kind of hook in the same place
 logs React's warning and reads what the other one kept.
 
+The help names the data structure behind each card: the call stack is a
+stack, the microtasks a queue, the timers a priority queue, the heap a graph
+whose unreachable boxes are collected, the scopes a chain, and, in React mode,
+the components and the DOM trees and the hooks a list.
+
 The page supports clicks, controlled text inputs and checkboxes, `select`,
 `textarea` and forms with `onSubmit`. One recorded click propagates from its
 actual DOM target to ancestor handlers, and their state updates form one

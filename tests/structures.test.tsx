@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HelpDialog } from "../src/components/HelpDialog";
+import { ComponentsPanel } from "../src/visualization/ComponentsPanel";
+import { EventLoopPanel } from "../src/visualization/EventLoopPanel";
+import { initialState } from "../src/trace/events";
+
+// What runs a program is made of data structures: each card is one of them,
+// and the help says which.
+let root: Root;
+let host: HTMLDivElement;
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // jsdom has the element but not its modal methods.
+  HTMLDialogElement.prototype.showModal ??= () => {};
+  HTMLDialogElement.prototype.close ??= () => {};
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+});
+const render = (element: ReturnType<typeof createElement>) =>
+  act(async () => root.render(element));
+const structures = () => {
+  const section = [...host.querySelectorAll("section")].find(
+    (s) => s.querySelector("h3")?.textContent === "The structures underneath",
+  );
+  return [...(section?.querySelectorAll("dt") ?? [])].map(
+    (dt) => dt.textContent,
+  );
+};
+
+describe("the structures underneath", () => {
+  it("names the structure behind each JavaScript card", async () => {
+    await render(createElement(HelpDialog, { open: false, onClose: () => {} }));
+    expect(structures()).toEqual([
+      "Stack",
+      "Queue",
+      "Priority queue",
+      "Graph",
+      "Chain",
+    ]);
+  });
+  it("adds React's trees and its list of hooks in React mode", async () => {
+    await render(
+      createElement(HelpDialog, {
+        open: false,
+        onClose: () => {},
+        mode: "react",
+      }),
+    );
+    expect(structures()).toEqual([
+      "Stack",
+      "Queue",
+      "Priority queue",
+      "Graph",
+      "Chain",
+      "Tree",
+      "List",
+    ]);
+  });
+  it("says in the Components card that hooks are a list in call order", async () => {
+    await render(createElement(ComponentsPanel, { tree: [], round: 0 }));
+    expect(host.querySelector(".panel-note")!.textContent).toMatch(
+      /hooks in a list.*order/,
+    );
+  });
+  it("says in the Event loop card that microtasks leave in the order they came", async () => {
+    const clock = {
+      ...initialState.clock,
+      microtasks: [{ id: "m1", label: "then(f)" }],
+    };
+    await render(createElement(EventLoopPanel, { clock }));
+    expect(host.querySelector(".panel-note")!.textContent).toMatch(
+      /order they came/,
+    );
+  });
+});

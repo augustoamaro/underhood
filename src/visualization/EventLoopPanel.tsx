@@ -75,7 +75,7 @@ export function EventLoopPanel({ clock }: { clock: RuntimeState["clock"] }) {
       <p className="panel-note">
         {waiting === 0
           ? "Nothing is waiting. The clock stays where it is."
-          : "Every microtask runs before the first timer."}
+          : "Microtasks leave in the order they came, all before the first timer."}
       </p>
     </section>
   );
