@@ -93,7 +93,9 @@
 }
 /* A reference is an address, not a value. */
 .value-chip.value-array,
-.value-chip.value-object {
+.value-chip.value-object,
+.value-chip.value-map,
+.value-chip.value-set {
   color: var(--ref-text);
   border-color: var(--ref-line);
   background: var(--ref-surface);

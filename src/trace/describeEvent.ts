@@ -268,6 +268,14 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         tone: "amber",
         route: ["Value", "Heap"],
       };
+    case "lookup":
+      return {
+        title: `Look up in \`${event.objectId}\`.`,
+        detail: "",
+        label: "Look up",
+        tone: "blue",
+        route: ["Heap", "Expression"],
+      };
     case "property-delete":
       return {
         title: `Remove \`${event.objectId}[${event.key}]\`.`,

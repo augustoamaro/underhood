@@ -109,14 +109,19 @@ export type Primitive = string | number | boolean | null | undefined;
 export type Reference = { kind: "ref"; id: string };
 export type Value =
   Primitive | FunctionValue | ClassValue | ElementValue | Reference;
+export type Collection = "map" | "set";
 export type HeapObject = {
   id: string;
-  type: "array" | "object";
+  type: "array" | "object" | Collection;
   /** An instance knows what it is: the box shows `Conta`, not "object". */
   className?: string;
-  /** Arrays use "0", "1", … in order; `length` is derived, never stored. */
-  entries: { key: string; value: Value }[];
+  /** Arrays use "0", "1", … in order; `length` is derived, never stored. A
+      map or a set files each entry under the text of its key (`keyText`);
+      a map entry also carries the key itself. */
+  entries: { key: string; value: Value; entryKey?: Value }[];
 };
+export const isCollection = (type: HeapObject["type"]): type is Collection =>
+  type === "map" || type === "set";
 export function isReference(value: Value): value is Reference {
   return typeof value === "object" && value !== null && value.kind === "ref";
 }
@@ -139,7 +144,15 @@ export type Source =
   | { kind: "memory"; id: string }
   | { kind: "input"; id: string }
   /** A whole object (no key), or one of its entries. */
-  | { kind: "heap"; id: string; key?: string }
+  | {
+      kind: "heap";
+      id: string;
+      key?: string;
+      /** An entry of a map or a set, which has no positions. */
+      collection?: Collection;
+      /** A map's key rather than its value. */
+      part?: "key";
+    }
   | { kind: "evaluation" }
   | { kind: "return"; line: number };
 export type Evaluated = { value: Value; source: Source };
@@ -285,6 +298,12 @@ type EventPayload =
       value: Value;
       /** The code that reads it (`xs[1]`), when a program line does. */
       expression?: string;
+      collection?: Collection;
+      entryKey?: Value;
+      /** A search looks at this entry: is it the value it wants? */
+      compared?: { with: Value; equal: boolean };
+      /** A map entry a loop takes as `[k, v]`, with no pair box drawn. */
+      pair?: boolean;
     }
   | {
       type: "property-write";
@@ -293,6 +312,21 @@ type EventPayload =
       previousValue: Value;
       value: Value;
       source: Source;
+      collection?: Collection;
+      entryKey?: Value;
+    }
+  | {
+      /** A map or a set finds a key in one step, or finds it missing. */
+      type: "lookup";
+      objectId: string;
+      collection: Collection;
+      method: string;
+      /** The text the key is filed under, the row it would be in. */
+      key: string;
+      entryKey: Value;
+      found: boolean;
+      /** What the call answers: the value, or true / false. */
+      value: Value;
     }
   | {
       type: "property-delete";
@@ -531,12 +565,50 @@ export function valueLabel(value: Value, heap?: HeapObject[]): string {
   return box?.className ?? valueType(value, heap);
 }
 /** With the heap at hand an object prints its contents; without it, its address. */
+/**
+ * The text a map or a set files a key under. Two keys get the same text
+ * exactly when SameValueZero calls them equal: `1` and `"1"` differ, `NaN`
+ * meets `NaN`, `-0` is `0`, and two boxes are two keys.
+ */
+export function keyText(value: Value): string {
+  if (typeof value === "string") return JSON.stringify(value);
+  if (typeof value === "number")
+    return Object.is(value, -0) ? "0" : String(value);
+  if (isReference(value)) return value.id;
+  if (isFunctionValue(value))
+    return `ƒ ${value.name || "anonymous"} ${value.id}`;
+  if (isClassValue(value)) return `class ${value.name} ${value.id}`;
+  if (isElementValue(value)) return `<${value.tag}> ${value.id}`;
+  return String(value);
+}
+/** An entry in words: `#1[0]`, `#2[name]`, `#3 entry "ana"`, `#5 value 2`. */
+export function entryLabel(
+  objectId: string,
+  key: string,
+  collection?: Collection,
+): string {
+  return collection === "map"
+    ? `${objectId} entry ${key}`
+    : collection === "set"
+      ? `${objectId} value ${key}`
+      : `${objectId}[${key}]`;
+}
+/** `Map(2) {"a" => 1}` and `Set(2) {1, 2}`, as the console writes them. */
+function collectionText(object: HeapObject, inner: (v: Value) => string) {
+  const parts = object.entries.map((e) =>
+    object.type === "map"
+      ? `${inner(e.entryKey)} => ${inner(e.value)}`
+      : inner(e.value),
+  );
+  return `${object.className}(${object.entries.length}) {${parts.join(", ")}}`;
+}
 export function formatValue(value: Value, heap?: HeapObject[]): string {
   if (isReference(value)) {
     const object = heap?.find((h) => h.id === value.id);
     if (!object) return `→ ${value.id}`;
     // One level deep: what is inside an inner object is one arrow away.
     const inner = (v: Value) => formatValue(v);
+    if (isCollection(object.type)) return collectionText(object, inner);
     const entries = object.entries
       .map((e) => `${e.key}: ${inner(e.value)}`)
       .join(", ");
@@ -570,11 +642,17 @@ export function consoleText(
   if (!object) return formatValue(value);
   const name = object.className ? `${object.className} ` : "";
   if (path.has(object.id)) return "[Circular]";
-  if (depth > 5) return object.type === "array" ? "[…]" : `${name}{…}`;
+  if (depth > 5)
+    return object.type === "array"
+      ? "[…]"
+      : isCollection(object.type)
+        ? `${object.className}(${object.entries.length}) {…}`
+        : `${name}{…}`;
   path.add(object.id);
   const inner = (v: Value) => consoleText(v, heap, depth + 1, path);
-  const text =
-    object.type === "array"
+  const text = isCollection(object.type)
+    ? collectionText(object, inner)
+    : object.type === "array"
       ? `[${object.entries.map((e) => inner(e.value)).join(", ")}]`
       : `${name}{${object.entries.map((e) => `${e.key}: ${inner(e.value)}`).join(", ")}}`;
   path.delete(object.id);
