@@ -28,7 +28,13 @@ export function ExecutionTimeline({
     : 0;
   // The step under the pointer, named at once: the browser's own tooltip
   // takes a second to appear, too long while scrubbing.
-  const [hovered, setHovered] = useState<number>();
+  const [hovered, setHovered] = useState<{
+    steps: Trace["steps"];
+    index: number;
+  }>();
+  if (hovered && hovered.steps !== trace.steps) setHovered(undefined);
+  const hoveredStep =
+    hovered?.steps === trace.steps ? trace.steps[hovered.index] : undefined;
   const many = trace.steps.length > 90;
   return (
     <div className="timeline-panel">
@@ -83,25 +89,27 @@ export function ExecutionTimeline({
                 aria-current={i === index ? "step" : undefined}
                 disabled={disabled}
                 onClick={() => onSeek(i)}
-                onPointerEnter={() => setHovered(i)}
-                onFocus={() => setHovered(i)}
+                onPointerEnter={() =>
+                  setHovered({ steps: trace.steps, index: i })
+                }
+                onFocus={() => setHovered({ steps: trace.steps, index: i })}
                 onBlur={() => setHovered(undefined)}
               />
             );
           })
         )}
-        {hovered !== undefined && !many && (
+        {hovered && hoveredStep && !many && (
           <div
             className="timeline-tip"
             role="tooltip"
             style={
               {
-                "--at": `${((hovered + 0.5) / trace.steps.length) * 100}%`,
+                "--at": `${((hovered.index + 0.5) / trace.steps.length) * 100}%`,
               } as CSSProperties
             }
           >
-            <b>{hovered + 1}</b>
-            <Rich>{describeEvent(trace.steps[hovered].event).title}</Rich>
+            <b>{hovered.index + 1}</b>
+            <Rich>{describeEvent(hoveredStep.event).title}</Rich>
           </div>
         )}
       </div>
