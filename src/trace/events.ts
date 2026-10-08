@@ -22,6 +22,14 @@ export type Mode = "js" | "react";
     React keeps them. */
 export type HookKind =
   "state" | "effect" | "ref" | "reducer" | "memo" | "callback";
+export const hookNames: Record<HookKind, string> = {
+  state: "useState",
+  effect: "useEffect",
+  ref: "useRef",
+  reducer: "useReducer",
+  memo: "useMemo",
+  callback: "useCallback",
+};
 /** A setter or dispatch call that asked for a render, as the program wrote it. */
 export type RenderAsk = {
   hook: HookKind;

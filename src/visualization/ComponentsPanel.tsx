@@ -1,17 +1,9 @@
 "use client";
 import { Component } from "lucide-react";
 import { Arrowed } from "../components/Arrowed";
-import { formatValue, type TreeNode } from "../trace/events";
+import { formatValue, hookNames, type TreeNode } from "../trace/events";
 
 /** The mounted components: who rendered whom, and what each one received. */
-const hookNames = {
-  state: "useState",
-  effect: "useEffect",
-  ref: "useRef",
-  reducer: "useReducer",
-  memo: "useMemo",
-  callback: "useCallback",
-} as const;
 
 export function ComponentsPanel({
   tree,

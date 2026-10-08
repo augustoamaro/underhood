@@ -24,6 +24,7 @@ import {
   type ConsoleLevel,
   consoleText,
   formatValue,
+  hookNames,
   isClassValue,
   isElementValue,
   isFunctionValue,
@@ -253,6 +254,7 @@ const consoleLevels: Record<string, ConsoleLevel | undefined> = {
   warn: "warn",
   error: "error",
 };
+const hooks = (n: number) => `${n} hook${n === 1 ? "" : "s"}`;
 /** An interval nobody clears runs this many times before the run stops. */
 const MAX_INTERVAL_RUNS = 20;
 const MAX_TEXT = 4096;
@@ -1191,6 +1193,14 @@ export class Interpreter {
     } finally {
       this.rendering = outer;
     }
+    if (instance.cursor < instance.hooks.length) {
+      // The component's own return, the last one emitted, is where it left.
+      const left = this.steps.findLast((s) => s.event.type === "return");
+      throw new InterpreterError(
+        `Rendered fewer hooks than expected. This may be caused by an accidental early return statement. React keeps the hooks of ${instance.node.name} in a list, in the order they are called: the last render called ${hooks(instance.hooks.length)}, and this one stopped after ${instance.cursor}. Call hooks at the top of the component, before any return.`,
+        left?.event.line ?? this.line(record.node),
+      );
+    }
     instance.node.hooks = instance.hooks.map((h) => ({
       kind: h.kind,
       value:
@@ -1351,6 +1361,39 @@ export class Interpreter {
     };
   }
   /**
+   * The next slot in the component's list of hooks. React tells hooks apart
+   * by the order of the calls alone: the first render makes the list, and
+   * every later render must walk the same list, one call per slot.
+   */
+  private nextHook(instance: Instance, kind: HookKind, call: t.Node) {
+    const index = instance.cursor++;
+    const first = index >= instance.hooks.length;
+    const name = instance.node.name;
+    if (first && instance.node.renders > 1)
+      throw new InterpreterError(
+        `Rendered more hooks than during the previous render. React keeps the hooks of ${name} in a list, in the order they are called: the last render called ${hooks(instance.hooks.length)}, and this one calls hook number ${index + 1}. Call hooks at the top of the component, never inside an if, a loop or after an early return.`,
+        this.line(call),
+      );
+    const was = instance.hooks[index]?.kind;
+    if (!first && was !== kind && !this.warnedOrder.has(name)) {
+      // React only warns, once per component, and carries on: the slot
+      // keeps what the other hook left there.
+      this.warnedOrder.add(name);
+      this.log(
+        [
+          {
+            value: `React has detected a change in the order of Hooks called by ${name}. This will lead to bugs and errors if not fixed. Hook number ${index + 1} was ${hookNames[was]} in the previous render and is ${hookNames[kind]} in this one, so ${hookNames[kind]} reads what ${hookNames[was]} kept.`,
+            source: { kind: "code", line: this.line(call) },
+          },
+        ],
+        call,
+        "error",
+      );
+    }
+    return { index, first };
+  }
+  private warnedOrder = new Set<string>();
+  /**
    * useState: a slot per call, in order. The argument is worked out on every
    * render, as any JavaScript argument is, but counts only on the first; a
    * function there is the lazy form, called on the first render only.
@@ -1363,8 +1406,7 @@ export class Interpreter {
         "useState only works inside a component, while it renders.",
         line,
       );
-    const index = instance.cursor++;
-    const first = index >= instance.hooks.length;
+    const { index, first } = this.nextHook(instance, "state", call);
     const given = call.arguments[0]
       ? (yield* this.evaluate(call.arguments[0])).value
       : undefined;
@@ -1460,8 +1502,7 @@ export class Interpreter {
         line,
         "TypeError",
       );
-    const index = instance.cursor++;
-    const first = index >= instance.hooks.length;
+    const { index, first } = this.nextHook(instance, "reducer", call);
     if (first) {
       const initial = isFunctionValue(init?.value)
         ? (yield* this.callFunction(call, init.value, [initialArg])).value
@@ -1682,8 +1723,7 @@ export class Interpreter {
         "useRef only works inside a component, while it renders.",
         line,
       );
-    const index = instance.cursor++;
-    const first = index >= instance.hooks.length;
+    const { index, first } = this.nextHook(instance, "ref", call);
     const given = call.arguments[0]
       ? (yield* this.evaluate(call.arguments[0])).value
       : undefined;
@@ -1724,7 +1764,7 @@ export class Interpreter {
         line,
       );
     const deps = this.depsOf(args[1]?.value);
-    const index = instance.cursor++;
+    const { index } = this.nextHook(instance, "effect", call);
     const slot = instance.hooks[index];
     if (!slot)
       instance.hooks.push({
@@ -1786,8 +1826,7 @@ export class Interpreter {
         "TypeError",
       );
     const deps = this.depsOf(args[1]?.value);
-    const index = instance.cursor++;
-    const first = index >= instance.hooks.length;
+    const { index, first } = this.nextHook(instance, kind, call);
     if (first) instance.hooks.push({ kind, value: undefined, pending: [] });
     const slot = instance.hooks[index];
     const kept = !first && this.sameDeps(deps, slot.deps);

@@ -150,6 +150,10 @@ functional updates), batching, the same-value bailout via `Object.is`,
 `useRef`, `React.memo`, `useMemo` and `useCallback`. State updates from timers,
 promises and `await` also render. DOM refs support `focus()` and `blur()`;
 focus is drawn in the preview without taking the app's keyboard focus.
+A component's hooks are a list matched by call order, as in React: a render
+that calls a hook the previous one did not, or returns before reaching one it
+called, stops with React's own error; another kind of hook in the same place
+logs React's warning and reads what the other one kept.
 
 The page supports clicks, controlled text inputs and checkboxes, `select`,
 `textarea` and forms with `onSubmit`. One recorded click propagates from its
