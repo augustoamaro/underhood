@@ -1,0 +1,643 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+
+ ❯ tests/react-events.test.ts (21 tests | 21 failed) 49ms
+   ❯ one React event across the page (11)
+     × runs handlers from child to ancestors, skipping a node without one 13ms
+     × starts at a descendant without a listener 2ms
+     × batches state updates from every handler before rendering 6ms
+     × stopPropagation stops ancestors without canceling the default 2ms
+     × preventDefault cancels the default without stopping propagation 2ms
+     × finishes the captured path before committing removal of the target 2ms
+     × does not run a disabled button's own click handler 1ms
+     × submits a form after a click on its button without a click listener 2ms
+     × allows stopPropagation's default submit while keeping click ancestors stopped 1ms
+     × cancels the default submit with preventDefault while propagating click 1ms
+     × keeps replay deterministic across multiple propagated clicks 3ms
+   ❯ event targets are the page's DOM objects (10)
+     × keeps target fixed while currentTarget follows each handler 1ms
+     × uses the same object as a ref and refreshes its DOM attributes 4ms
+     × exposes typed value and checked through target, currentTarget and the ref 2ms
+     × exposes the new input value during change 1ms
+     × exposes the new select value during change 1ms
+     × exposes the new textarea value during change 1ms
+     × propagates submit with a form target and independent default cancellation 1ms
+     × clears currentTarget after dispatch, retaining target for queued work 1ms
+     × clears currentTarget before an async handler resumes 1ms
+     × names a DOM field outside the model as a limitation 1ms
+ ❯ tests/react-interaction-parity.test.ts (18 tests | 7 failed) 262ms
+   ❯ the page after interactions, side by side with live React (18)
+     × batches a bubbling click and gives each handler its own currentTarget 51ms
+     × records the actual descendant once when only an ancestor listens 11ms
+     × keeps stopPropagation distinct across click handlers 8ms
+     × keeps preventDefault distinct across click handlers 6ms
+     × keeps currentTarget, target and ref identity coherent during input 9ms
+     × applies a submit button's default after stopPropagation 7ms
+     × applies a submit button's default after preventDefault 4ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 28 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/react-events.test.ts > one React event across the page > runs handlers from child to ancestors, skipping a node without one
+AssertionError: expected [ [ 'child' ] ] to deeply equal [ [ 'child' ], [ 'parent' ], …(1) ]
+
+- Expected
++ Received
+
+  [
+    [
+      "child",
+    ],
+-   [
+-     "parent",
+-   ],
+-   [
+-     "grand",
+-   ],
+  ]
+
+ ❯ tests/react-events.test.ts:41:25
+     39|       </p></div>
+     40|     </section>);`, [{ id: "child" }]);
+     41|     expect(logs(trace)).toEqual([["child"], ["parent"], ["grand"]]);
+       |                         ^
+     42|     expect(trace.steps.filter(s => s.event.type === "interaction")).to…
+     43|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/28]⎯
+
+ FAIL  tests/react-events.test.ts > one React event across the page > starts at a descendant without a listener
+AssertionError: expected [] to deeply equal [ [ 'parent' ] ]
+
+- Expected
++ Received
+
+- [
+-   [
+-     "parent",
+-   ],
+- ]
++ []
+
+ ❯ tests/react-events.test.ts:48:36
+     46|     expect(logs(acting(`render(<div onClick={() => console.log("parent…
+     47|       <button><span id="leaf">Go</span></button>
+     48|     </div>);`, [{ id: "leaf" }]))).toEqual([["parent"]]);
+       |                                    ^
+     49|   });
+     50|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/28]⎯
+
+ FAIL  tests/react-events.test.ts > one React event across the page > batches state updates from every handler before rendering
+AssertionError: expected [ [ 'render', +0 ], [ 'render', 2 ] ] to deeply equal [ [ 'render', +0 ], [ 'render', 3 ] ]
+
+- Expected
++ Received
+
+@@ -3,8 +3,8 @@
+      "render",
+      0,
+    ],
+    [
+      "render",
+-     3,
++     2,
+    ],
+  ]
+
+ ❯ tests/react-events.test.ts:60:51
+     58|     }
+     59|     render(<App />);`;
+     60|     expect(logs(acting(code, [{ id: "child" }]))).toEqual([["render", …
+       |                                                   ^
+     61|   });
+     62|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/28]⎯
+
+ FAIL  tests/react-events.test.ts > one React event across the page > stopPropagation stops ancestors without canceling the default
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 3,
+  "message": "Only arrays, text and numbers have methods in the visualizer, so far; e is {type: \"click\", target: → #1, preventDefault: ƒ preventDefault()}.",
+}
+
+ ❯ logs tests/react-events.test.ts:30:23
+     28| };
+     29| const logs = (trace: ReturnType<typeof run>) => {
+     30|   expect(trace.error).toBeUndefined();
+       |                       ^
+     31|   return trace.steps.at(-1)!.state.console.map((entry) => entry.values…
+     32| };
+ ❯ tests/react-events.test.ts:64:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/28]⎯
+
+ FAIL  tests/react-events.test.ts > one React event across the page > preventDefault cancels the default without stopping propagation
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 3,
+  "message": "Only arrays, text and numbers have methods in the visualizer, so far; e is {type: \"click\", target: → #1, preventDefault: ƒ preventDefault()}.",
+}
+
+ ❯ logs tests/react-events.test.ts:30:23
+     28| };
+     29| const logs = (trace: ReturnType<typeof run>) => {
+     30|   expect(trace.error).toBeUndefined();
+       |                       ^
+     31|   return trace.steps.at(-1)!.state.console.map((entry) => entry.values…
+     32| };
+ ❯ tests/react-events.test.ts:72:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/28]⎯
+
+ FAIL  tests/react-events.test.ts > one React event across the page > finishes the captured path before committing removal of the target
+AssertionError: expected [ [ 'child' ] ] to deeply equal [ [ 'child' ], [ 'parent' ] ]
+
+- Expected
++ Received
+
+  [
+    [
+      "child",
+    ],
+-   [
+-     "parent",
+-   ],
+  ]
+
+ ❯ tests/react-events.test.ts:86:45
+     84|       </div>;
+     85|     }
+     86|     render(<App />);`, [{ id: "child" }]))).toEqual([["child"], ["pare…
+       |                                             ^
+     87|   });
+     88|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/28]⎯
+
+ FAIL  tests/react-events.test.ts > one React event across the page > does not run a disabled button's own click handler
+AssertionError: expected [ [ 'disabled' ] ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   [
++     "disabled",
++   ],
++ ]
+
+ ❯ tests/react-events.test.ts:91:28
+     89|   it("does not run a disabled button's own click handler", () => {
+     90|     expect(logs(acting(`render(<button id="child" disabled onClick={()…
+     91|       [{ id: "child" }]))).toEqual([]);
+       |                            ^
+     92|   });
+     93|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/28]⎯
+
+ FAIL  tests/react-events.test.ts > one React event across the page > submits a form after a click on its button without a click listener
+AssertionError: expected [] to deeply equal [ [ 'submit' ] ]
+
+- Expected
++ Received
+
+- [
+-   [
+-     "submit",
+-   ],
+- ]
++ []
+
+ ❯ tests/react-events.test.ts:97:37
+     95|     expect(logs(acting(`render(<form onSubmit={e => { e.preventDefault…
+     96|       <button id="send">Send</button>
+     97|     </form>);`, [{ id: "send" }]))).toEqual([["submit"]]);
+       |                                     ^
+     98|   });
+     99|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/28]⎯
+
+ FAIL  tests/react-events.test.ts > one React event across the page > allows stopPropagation's default submit while keeping click ancestors stopped
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 2,
+  "message": "Only arrays, text and numbers have methods in the visualizer, so far; e is {type: \"click\", target: → #1, preventDefault: ƒ preventDefault()}.",
+}
+
+ ❯ logs tests/react-events.test.ts:30:23
+     28| };
+     29| const logs = (trace: ReturnType<typeof run>) => {
+     30|   expect(trace.error).toBeUndefined();
+       |                       ^
+     31|   return trace.steps.at(-1)!.state.console.map((entry) => entry.values…
+     32| };
+ ❯ tests/react-events.test.ts:101:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/28]⎯
+
+ FAIL  tests/react-events.test.ts > one React event across the page > cancels the default submit with preventDefault while propagating click
+AssertionError: expected [ [ 'click' ] ] to deeply equal [ [ 'click' ], [ 'parent' ] ]
+
+- Expected
++ Received
+
+  [
+    [
+      "click",
+    ],
+-   [
+-     "parent",
+-   ],
+  ]
+
+ ❯ tests/react-events.test.ts:109:37
+    107|     expect(logs(acting(`render(<form onClick={() => console.log("paren…
+    108|       <button id="send" onClick={e => { e.preventDefault(); console.lo…
+    109|     </form>);`, [{ id: "send" }]))).toEqual([["click"], ["parent"]]);
+       |                                     ^
+    110|   });
+    111|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/28]⎯
+
+ FAIL  tests/react-events.test.ts > one React event across the page > keeps replay deterministic across multiple propagated clicks
+AssertionError: expected [ [ +0 ], [ 2 ] ] to deeply equal [ [ +0 ], [ 3 ] ]
+
+- Expected
++ Received
+
+  [
+    [
+      0,
+    ],
+    [
+-     3,
++     2,
+    ],
+  ]
+
+ ❯ tests/react-events.test.ts:121:41
+    119|     render(<App />);`;
+    120|     const actions: Action[] = [{ id: "child" }, { id: "child" }];
+    121|     expect(logs(acting(code, actions))).toEqual([[0], [3]]);
+       |                                         ^
+    122|     expect(acting(code, actions)).toEqual(acting(code, actions));
+    123|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/28]⎯
+
+ FAIL  tests/react-events.test.ts > event targets are the page's DOM objects > keeps target fixed while currentTarget follows each handler
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 2,
+  "message": "Cannot read properties of undefined (reading 'id').",
+}
+
+ ❯ logs tests/react-events.test.ts:30:23
+     28| };
+     29| const logs = (trace: ReturnType<typeof run>) => {
+     30|   expect(trace.error).toBeUndefined();
+       |                       ^
+     31|   return trace.steps.at(-1)!.state.console.map((entry) => entry.values…
+     32| };
+ ❯ tests/react-events.test.ts:128:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/28]⎯
+
+ FAIL  tests/react-events.test.ts > event targets are the page's DOM objects > uses the same object as a ref and refreshes its DOM attributes
+AssertionError: expected [ [ false, undefined, …(2) ], …(1) ] to deeply equal [ Array(2) ]
+
+- Expected
++ Received
+
+  [
+    [
+-     true,
+-     "b0",
+-     "v0",
+-     "BUTTON",
++     false,
++     undefined,
++     undefined,
++     undefined,
+    ],
+    [
+-     true,
+-     "b1",
+-     "v1",
+-     "BUTTON",
++     false,
++     undefined,
++     undefined,
++     undefined,
+    ],
+  ]
+
+ ❯ tests/react-events.test.ts:142:56
+    140|       }}>Go</button>;
+    141|     }
+    142|     render(<App />);`, [{ id: "b0" }, { id: "b1" }]))).toEqual([[true,…
+       |                                                        ^
+    143|   });
+    144|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/28]⎯
+
+ FAIL  tests/react-events.test.ts > event targets are the page's DOM objects > exposes typed value and checked through target, currentTarget and the ref
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 6,
+  "message": "Cannot read properties of undefined (reading 'value').",
+}
+
+ ❯ logs tests/react-events.test.ts:30:23
+     28| };
+     29| const logs = (trace: ReturnType<typeof run>) => {
+     30|   expect(trace.error).toBeUndefined();
+       |                       ^
+     31|   return trace.steps.at(-1)!.state.console.map((entry) => entry.values…
+     32| };
+ ❯ tests/react-events.test.ts:146:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/28]⎯
+
+ FAIL  tests/react-events.test.ts > event targets are the page's DOM objects > exposes the new input value during change
+ FAIL  tests/react-events.test.ts > event targets are the page's DOM objects > exposes the new select value during change
+ FAIL  tests/react-events.test.ts > event targets are the page's DOM objects > exposes the new textarea value during change
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 1,
+  "message": "Cannot read properties of undefined (reading 'value').",
+}
+
+ ❯ logs tests/react-events.test.ts:30:23
+     28| };
+     29| const logs = (trace: ReturnType<typeof run>) => {
+     30|   expect(trace.error).toBeUndefined();
+       |                       ^
+     31|   return trace.steps.at(-1)!.state.console.map((entry) => entry.values…
+     32| };
+ ❯ tests/react-events.test.ts:159:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/28]⎯
+
+ FAIL  tests/react-events.test.ts > event targets are the page's DOM objects > propagates submit with a form target and independent default cancellation
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 2,
+  "message": "Cannot read properties of undefined (reading 'id').",
+}
+
+ ❯ logs tests/react-events.test.ts:30:23
+     28| };
+     29| const logs = (trace: ReturnType<typeof run>) => {
+     30|   expect(trace.error).toBeUndefined();
+       |                       ^
+     31|   return trace.steps.at(-1)!.state.console.map((entry) => entry.values…
+     32| };
+ ❯ tests/react-events.test.ts:167:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/28]⎯
+
+ FAIL  tests/react-events.test.ts > event targets are the page's DOM objects > clears currentTarget after dispatch, retaining target for queued work
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 3,
+  "message": "Cannot read properties of undefined (reading 'id').",
+}
+
+ ❯ logs tests/react-events.test.ts:30:23
+     28| };
+     29| const logs = (trace: ReturnType<typeof run>) => {
+     30|   expect(trace.error).toBeUndefined();
+       |                       ^
+     31|   return trace.steps.at(-1)!.state.console.map((entry) => entry.values…
+     32| };
+ ❯ tests/react-events.test.ts:172:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/28]⎯
+
+ FAIL  tests/react-events.test.ts > event targets are the page's DOM objects > clears currentTarget before an async handler resumes
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 1,
+  "message": "Uncaught (in promise) \"Cannot read properties of undefined (reading 'id').\". Nothing was waiting for this promise with .catch(…).",
+}
+
+ ❯ logs tests/react-events.test.ts:30:23
+     28| };
+     29| const logs = (trace: ReturnType<typeof run>) => {
+     30|   expect(trace.error).toBeUndefined();
+       |                       ^
+     31|   return trace.steps.at(-1)!.state.console.map((entry) => entry.values…
+     32| };
+ ❯ tests/react-events.test.ts:179:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/28]⎯
+
+ FAIL  tests/react-events.test.ts > event targets are the page's DOM objects > names a DOM field outside the model as a limitation
+AssertionError: expected 'Cannot read properties of undefined (…' to match /DOM.*offsetWidth|offsetWidth.*DOM/
+
+- Expected:
+/DOM.*offsetWidth|offsetWidth.*DOM/
+
++ Received:
+"Cannot read properties of undefined (reading 'offsetWidth')."
+
+ ❯ tests/react-events.test.ts:188:34
+    186|   it("names a DOM field outside the model as a limitation", () => {
+    187|     const trace = acting(`render(<button id="child" onClick={e => cons…
+    188|     expect(trace.error?.message).toMatch(/DOM.*offsetWidth|offsetWidth…
+       |                                  ^
+    189|   });
+    190| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/28]⎯
+
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > batches a bubbling click and gives each handler its own currentTarget
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 5,
+  "message": "Cannot read properties of undefined (reading 'id').",
+}
+
+ ❯ compare tests/react-interaction-parity.test.ts:137:25
+    135|
+    136|   async function compare() {
+    137|     expect(trace.error).toBeUndefined();
+       |                         ^
+    138|     const state = trace.steps.at(-1)!.state;
+    139|     await React.act(async () => {
+ ❯ Object.interact tests/react-interaction-parity.test.ts:185:11
+ ❯ tests/react-interaction-parity.test.ts:203:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/28]⎯
+
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > records the actual descendant once when only an ancestor listens
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 3,
+  "message": "Cannot read properties of undefined (reading 'id').",
+}
+
+ ❯ compare tests/react-interaction-parity.test.ts:137:25
+    135|
+    136|   async function compare() {
+    137|     expect(trace.error).toBeUndefined();
+       |                         ^
+    138|     const state = trace.steps.at(-1)!.state;
+    139|     await React.act(async () => {
+ ❯ Object.interact tests/react-interaction-parity.test.ts:185:11
+ ❯ tests/react-interaction-parity.test.ts:216:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/28]⎯
+
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > keeps stopPropagation distinct across click handlers
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > keeps preventDefault distinct across click handlers
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 5,
+  "message": "Only arrays, text and numbers have methods in the visualizer, so far; e is {type: \"click\", target: → #3, preventDefault: ƒ preventDefault()}.",
+}
+
+ ❯ compare tests/react-interaction-parity.test.ts:137:25
+    135|
+    136|   async function compare() {
+    137|     expect(trace.error).toBeUndefined();
+       |                         ^
+    138|     const state = trace.steps.at(-1)!.state;
+    139|     await React.act(async () => {
+ ❯ Object.interact tests/react-interaction-parity.test.ts:185:11
+ ❯ tests/react-interaction-parity.test.ts:230:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/28]⎯
+
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > keeps currentTarget, target and ref identity coherent during input
+AssertionError: expected { …(3) } to be undefined
+
+- Expected:
+undefined
+
++ Received:
+{
+  "kind": "runtime",
+  "line": 6,
+  "message": "Cannot read properties of undefined (reading 'value').",
+}
+
+ ❯ compare tests/react-interaction-parity.test.ts:137:25
+    135|
+    136|   async function compare() {
+    137|     expect(trace.error).toBeUndefined();
+       |                         ^
+    138|     const state = trace.steps.at(-1)!.state;
+    139|     await React.act(async () => {
+ ❯ Object.interact tests/react-interaction-parity.test.ts:185:11
+ ❯ tests/react-interaction-parity.test.ts:245:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/28]⎯
+
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > applies a submit button's default after stopPropagation
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > applies a submit button's default after preventDefault
+AssertionError: expected [ { kind: 'click', …(1) }, …(1) ] to have a length of 1 but got 2
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ Object.interact tests/react-interaction-parity.test.ts:183:26
+    181|       }
+    182|     });
+    183|     expect(interactions).toHaveLength(before + 1);
+       |                          ^
+    184|     trace = interpret(code, { mode: "react", interactions });
+    185|     await compare();
+ ❯ tests/react-interaction-parity.test.ts:258:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/28]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  28 failed | 11 passed (39)
+   Start at  10:45:21
+   Duration  875ms (tests 31%, environment 25%, import 24%, transform 19%)
+

@@ -1,0 +1,207 @@
+{
+  "build": "066336bed3cd8cd63072cd01572a5e32a6a826fb",
+  "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/154.0.0.0 Safari/537.36",
+  "method": "browser-harness with background CDP AX/coordinate input, production build, reduced motion",
+  "checks": {
+    "split-limits": {
+      "values": [
+        "[\"a\", \"b\"] ",
+        "[] "
+      ],
+      "position": "step 7 of 7",
+      "errors": [],
+      "failed": false
+    },
+    "bubble-target-currentTarget-batch": {
+      "values": [
+        "render 0 ",
+        "child child ",
+        "child parent ",
+        "render 3 "
+      ],
+      "position": "step 91 of 91",
+      "waiting": "true",
+      "page": "Go3",
+      "errors": [],
+      "failed": false
+    },
+    "stop-propagation": {
+      "values": [],
+      "position": "step 60 of 60",
+      "waiting": "true",
+      "page": "Stop2",
+      "errors": [],
+      "failed": false
+    },
+    "checkbox-one-activation-batch": {
+      "values": [
+        "render 0 false ",
+        "click true true ",
+        "change 0 true true ",
+        "render 1 true "
+      ],
+      "position": "step 114 of 114",
+      "waiting": "true",
+      "page": "",
+      "errors": [],
+      "failed": false
+    },
+    "ancestor-controlled-edit": {
+      "values": [
+        "abc parent "
+      ],
+      "position": "step 67 of 67",
+      "waiting": "true",
+      "page": "abc",
+      "errors": [],
+      "failed": false
+    },
+    "effective-select-value": {
+      "values": [
+        "effect A ",
+        "click A "
+      ],
+      "position": "step 45 of 45",
+      "waiting": "true",
+      "page": "AB",
+      "errors": [],
+      "failed": false
+    },
+    "submit-no-listeners": {
+      "values": [],
+      "position": "step 6 of 6",
+      "waiting": "true",
+      "page": "Send P2",
+      "errors": [],
+      "failed": false,
+      "reloadExplained": true
+    },
+    "currentTarget-null-after-dispatch": {
+      "values": [
+        "null async async "
+      ],
+      "position": "step 29 of 29",
+      "waiting": "true",
+      "page": "Async P2",
+      "errors": [],
+      "failed": false
+    },
+    "preventDefault-keeps-bubbling-cancels-submit": {
+      "values": [
+        "click ",
+        "parent true "
+      ],
+      "position": "step 27 of 27",
+      "waiting": "true",
+      "page": "Cancel P2",
+      "errors": [],
+      "failed": false
+    },
+    "trace-table-historical-state": {
+      "values": [
+        "1 ",
+        "2 "
+      ],
+      "position": "step 12 of 12",
+      "errors": [],
+      "failed": false,
+      "completeRows": [
+        {
+          "line": "1",
+          "cells": [
+            "",
+            "\u2192 #1",
+            "{value: 1}",
+            ""
+          ],
+          "carried": []
+        },
+        {
+          "line": "2",
+          "cells": [
+            "",
+            "\u2192 #1",
+            "{value: 1}",
+            "1"
+          ],
+          "carried": [
+            "\u2192 #1",
+            "{value: 1}"
+          ]
+        },
+        {
+          "line": "3",
+          "cells": [
+            "",
+            "\u2192 #1",
+            "{value: 2}",
+            ""
+          ],
+          "carried": [
+            "\u2192 #1"
+          ]
+        },
+        {
+          "line": "4",
+          "cells": [
+            "",
+            "\u2192 #1",
+            "{value: 2}",
+            "2"
+          ],
+          "carried": [
+            "\u2192 #1",
+            "{value: 2}"
+          ]
+        },
+        {
+          "line": "5",
+          "cells": [
+            "",
+            "null",
+            "{value: 2}",
+            ""
+          ],
+          "carried": [
+            "{value: 2}"
+          ]
+        }
+      ],
+      "earlierRows": [
+        {
+          "line": "1",
+          "cells": [
+            "",
+            "\u2192 #1",
+            "{value: 1}",
+            ""
+          ],
+          "carried": []
+        },
+        {
+          "line": "2",
+          "cells": [
+            "",
+            "\u2192 #1",
+            "{value: 1}",
+            "1"
+          ],
+          "carried": [
+            "\u2192 #1",
+            "{value: 1}"
+          ]
+        }
+      ]
+    },
+    "dom-write-named-limit": {
+      "values": [],
+      "position": "step 11 of 11",
+      "waiting": "false",
+      "page": "Read only P2",
+      "errors": [
+        "Line 1: Cannot visualize this programThis syntax is not supported by the visualizer yet: DOM property .className is read-only.Edit code"
+      ],
+      "failed": false
+    }
+  }
+}

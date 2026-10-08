@@ -1,0 +1,17 @@
+
+> underhood@0.4.0 test
+> vitest run
+
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+
+
+ Test Files  52 passed (52)
+      Tests  743 passed (743)
+   Start at  11:35:56
+   Duration  1.50s (transform 34%, import 27%, tests 20%, environment 18%, worker 1%)
+
+  Transform  transforming modules took 7.20s · 34% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+

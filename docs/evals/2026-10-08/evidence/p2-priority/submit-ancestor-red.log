@@ -1,0 +1,35 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+
+ ❯ tests/react-interaction-parity.test.ts (19 tests | 1 failed | 18 skipped) 51ms
+   ❯ the page after interactions, side by side with live React (19)
+     × submits when only an ancestor outside the form listens 50ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > submits when only an ancestor outside the form listens
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ Object.interact tests/react-interaction-parity.test.ts:183:26
+    181|       }
+    182|     });
+    183|     expect(interactions).toHaveLength(before + 1);
+       |                          ^
+    184|     trace = interpret(code, { mode: "react", interactions });
+    185|     await compare();
+ ❯ tests/react-interaction-parity.test.ts:270:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 skipped (19)
+   Start at  10:54:23
+   Duration  656ms (environment 39%, import 31%, transform 22%, tests 8%)
+

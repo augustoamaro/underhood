@@ -1,0 +1,35 @@
+
+> underhood@0.4.0 test
+> vitest run
+
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+
+ ❯ tests/trace-table.test.ts (24 tests | 1 failed) 305ms
+   ❯ trace table rows (18)
+     × costs less than running the program, however many boxes the heap holds 223ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/trace-table.test.ts > trace table rows > costs less than running the program, however many boxes the heap holds
+AssertionError: expected 10.68413099999998 to be less than 10.440009999999916
+ ❯ tests/trace-table.test.ts:232:19
+    230|       );
+    231|     }
+    232|     expect(table).toBeLessThan(run);
+       |                   ^
+    233|   });
+    234|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 50 passed (51)
+      Tests  1 failed | 690 passed (691)
+   Start at  10:38:23
+   Duration  1.34s (transform 34%, import 25%, tests 21%, environment 19%, worker 1%)
+
+  Transform  transforming modules took 6.62s · 34% of tracked time, re-done on every run
+             persist transforms across runs with fsModuleCache: true
+             learn more: https://vitest.dev/guide/improving-performance#caching-between-reruns
+

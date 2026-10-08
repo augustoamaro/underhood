@@ -1,0 +1,70 @@
+{
+  "browser": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/154.0.0.0 Safari/537.36",
+  "tab": {
+    "targetId": "52E2E84DA195BAD695AA78143CDD5A84",
+    "target_id": "52E2E84DA195BAD695AA78143CDD5A84",
+    "url": "http://localhost:3101/",
+    "title": "\ud83d\udc34 Underhood React event audit"
+  },
+  "submitPhysicalClick": [
+    [
+      "render",
+      0
+    ],
+    [
+      "checkbox-render",
+      0,
+      false
+    ],
+    [
+      "click",
+      0
+    ],
+    [
+      "render",
+      1
+    ],
+    [
+      "submit",
+      1
+    ]
+  ],
+  "checkboxPhysicalClick": [
+    [
+      "render",
+      0
+    ],
+    [
+      "checkbox-render",
+      0,
+      false
+    ],
+    [
+      "click",
+      0
+    ],
+    [
+      "render",
+      1
+    ],
+    [
+      "submit",
+      1
+    ],
+    [
+      "checkbox-click",
+      true
+    ],
+    [
+      "checkbox-change",
+      0,
+      true
+    ],
+    [
+      "checkbox-render",
+      1,
+      true
+    ]
+  ],
+  "method": "CDP Input mouse events via AX node box center, installed React, no act wrapper"
+}

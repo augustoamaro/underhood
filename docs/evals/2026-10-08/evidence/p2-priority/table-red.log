@@ -1,0 +1,40 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+
+ ❯ tests/trace-table.test.ts (27 tests | 2 failed) 149ms
+   ❯ trace table rows (21)
+     × costs less than running the program, however many boxes the heap holds 105ms
+     × builds complete variable state once per row, not at every intermediate step 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/trace-table.test.ts > trace table rows > costs less than running the program, however many boxes the heap holds
+AssertionError: expected 6.923568000000046 to be less than 6.786117999999988
+ ❯ tests/trace-table.test.ts:232:19
+    230|       );
+    231|     }
+    232|     expect(table).toBeLessThan(run);
+       |                   ^
+    233|   });
+    234|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/trace-table.test.ts > trace table rows > builds complete variable state once per row, not at every intermediate step
+AssertionError: expected 31 to be less than or equal to 24
+ ❯ tests/trace-table.test.ts:247:19
+    245|     const result = traceTable(steps);
+    246|     expect(result.rows.at(-1)!.live["global:n"]).toBe("3");
+    247|     expect(reads).toBeLessThanOrEqual(2 * steps.length + result.rows.l…
+       |                   ^
+    248|   });
+    249|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 25 passed (27)
+   Start at  11:02:31
+   Duration  343ms (tests 52%, transform 32%, import 16%, worker 1%)
+

@@ -1,0 +1,56 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+
+ ❯ tests/react-events.test.ts (30 tests | 1 failed | 29 skipped) 14ms
+   ❯ one React event across the page (20)
+     × refuses student DOM writes by name: Object.assign(e.currentTarget, { className: "changed" }) 13ms
+ ❯ tests/react-interaction-parity.test.ts (29 tests | 1 failed | 27 skipped) 67ms
+   ❯ the page after interactions, side by side with live React (29)
+     × reads the effective select value for <option>  A  </option> 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/react-events.test.ts > one React event across the page > refuses student DOM writes by name: Object.assign(e.currentTarget, { className: "changed" })
+TypeError: .toMatch() expects to receive a string, but got undefined
+ ❯ tests/react-events.test.ts:104:34
+    102|       [{ id: "child" }],
+    103|     );
+    104|     expect(trace.error?.message).toMatch(/DOM.*(className|value)/);
+       |                                  ^
+    105|     expect(trace.steps.at(-1)!.state.console).toHaveLength(0);
+    106|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > reads the effective select value for <option>  A  </option>
+AssertionError: expected [ [ 'effect', 'A' ] ] to deeply equal [ [ 'effect', ' A ' ] ]
+
+- Expected
++ Received
+
+  [
+    [
+      "effect",
+-     " A ",
++     "A",
+    ],
+  ]
+
+ ❯ compare tests/react-interaction-parity.test.ts:155:56
+    153|       pageShape(reference),
+    154|     );
+    155|     expect(state.console.map((entry) => entry.values)).toEqual(logs);
+       |                                                        ^
+    156|   }
+    157|
+ ❯ compareWithReact tests/react-interaction-parity.test.ts:205:3
+ ❯ tests/react-interaction-parity.test.ts:290:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 1 passed | 56 skipped (59)
+   Start at  11:34:41
+   Duration  672ms (environment 32%, import 32%, transform 24%, tests 11%, worker 1%)
+

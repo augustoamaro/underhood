@@ -1,0 +1,80 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+
+stderr | tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > delivers a controlled input edit to an ancestor change handler
+You provided a `value` prop to a form field without an `onChange` handler. This will render a read-only field. If the field should be mutable use `defaultValue`. Otherwise, set either `onChange` or `readOnly`.
+
+stderr | tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > delivers a controlled textarea edit to an ancestor change handler
+You provided a `value` prop to a form field without an `onChange` handler. This will render a read-only field. If the field should be mutable use `defaultValue`. Otherwise, set either `onChange` or `readOnly`.
+
+stderr | tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > delivers a controlled select edit to an ancestor change handler
+You provided a `value` prop to a form field without an `onChange` handler. This will render a read-only field. If the field should be mutable use `defaultValue`. Otherwise, set `onChange`.
+
+ ❯ tests/react-interaction-parity.test.ts (28 tests | 4 failed | 22 skipped) 88ms
+   ❯ the page after interactions, side by side with live React (28)
+     × delivers a controlled input edit to an ancestor change handler 49ms
+     × delivers a controlled textarea edit to an ancestor change handler 7ms
+     × delivers a controlled select edit to an ancestor change handler 8ms
+     × reads the effective select value for <option disabled value="skip">Skip</option><option value="b">B</option> 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > delivers a controlled input edit to an ancestor change handler
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > delivers a controlled textarea edit to an ancestor change handler
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > delivers a controlled select edit to an ancestor change handler
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ Object.interact tests/react-interaction-parity.test.ts:196:26
+    194|       }
+    195|     });
+    196|     expect(interactions).toHaveLength(before + 1);
+       |                          ^
+    197|     trace = interpret(code, { mode: "react", interactions });
+    198|     await compare();
+ ❯ tests/react-interaction-parity.test.ts:272:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > reads the effective select value for <option disabled value="skip">Skip</option><option value="b">B</option>
+AssertionError: expected [ { tag: 'select', …(2) } ] to deeply equal [ { tag: 'select', …(2) } ]
+
+- Expected
++ Received
+
+@@ -2,11 +2,10 @@
+    {
+      "attributes": {},
+      "children": [
+        {
+          "attributes": {
+-           "disabled": "",
+            "value": "skip",
+          },
+          "children": [
+            "Skip",
+          ],
+
+ ❯ compare tests/react-interaction-parity.test.ts:148:64
+    146|       );
+    147|     });
+    148|     expect(pageShape(preview.querySelector(".browser-page")!)).toEqual(
+       |                                                                ^
+    149|       pageShape(reference),
+    150|     );
+ ❯ compareWithReact tests/react-interaction-parity.test.ts:201:3
+ ❯ tests/react-interaction-parity.test.ts:285:18
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 2 passed | 22 skipped (28)
+   Start at  11:29:47
+   Duration  720ms (environment 36%, import 30%, transform 20%, tests 14%)
+

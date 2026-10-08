@@ -110,11 +110,11 @@ expect(median(samples)).toBeLessThan(100);
 **Files:** `README.md`, `docs/evals/2026-10-08/p2-fixes.md` (novo), `p2-results.json` (novo), evidências `p2-priority/` e este plano.
 **Interfaces:** Documentação segue comportamento final, exemplos em `src/examples/` e fronteiras do parser; o corpus continua com os mesmos 126 casos.
 
-- [ ] Atualizar suporte React R1–R10/DOM, contagens 18 JS/TS e 11 React, campos de eventos, erros como objetos e fronteiras reais de TypeScript. Conferir cada afirmação com código e testes.
-- [ ] Rodar `npm test`, `npm run typecheck`, `npm run lint` e `npm run build`; esperado: suíte/tipos/build passam e lint mantém no máximo o aviso preexistente.
-- [ ] Rodar o mesmo corpus sem substituir o resultado original; esperado: as divergências de `split`, propagação e o erro de `currentTarget` desaparecem; lacunas de expansão permanecem explícitas.
-- [ ] Chrome via browser-harness: verificar limite de `split`, clique propagado, interrupção da propagação, `currentTarget` e leitura da tabela em passos históricos; encerrar somente recursos da tarefa.
-- [ ] Revisão independente final, corrigir achados importantes com testes e revalidar. Registrar resultados no relatório e marcar o plano.
-- [ ] Commit: `docs: refresh supported behavior and record P2 verification`.
+- [x] Atualizar suporte React R1–R10/DOM, contagens 18 JS/TS e 11 React, campos de eventos, erros como objetos e fronteiras reais de TypeScript. Conferir cada afirmação com código e testes.
+- [x] Rodar `npm test`, `npm run typecheck`, `npm run lint` e `npm run build`; esperado: suíte/tipos/build passam e lint mantém no máximo o aviso preexistente.
+- [x] Rodar o mesmo corpus sem substituir o resultado original; esperado: as divergências de `split`, propagação e o erro de `currentTarget` desaparecem; lacunas de expansão permanecem explícitas.
+- [x] Chrome via browser-harness: verificar limite de `split`, clique propagado, interrupção da propagação, `currentTarget` e leitura da tabela em passos históricos; encerrar somente recursos da tarefa.
+- [x] Revisão independente final, corrigir achados importantes com testes e revalidar. Registrar resultados no relatório e marcar o plano.
+- [x] Commit: `docs: refresh supported behavior and record P2 verification`.
 
 Ao fechar a unidade, integrar localmente, atualizar `UH-15` a `UH-19` no mise e escolher o próximo card entre as expansões existentes.

@@ -1,0 +1,44 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+
+ ❯ tests/react-interaction-parity.test.ts (20 tests | 1 failed | 19 skipped) 57ms
+   ❯ the page after interactions, side by side with live React (20)
+     × restores a controlled input's DOM value after its change handler 56ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > restores a controlled input's DOM value after its change handler
+AssertionError: expected [ [ 'during', 'typed' ], …(1) ] to deeply equal [ [ 'during', 'typed' ], …(1) ]
+
+- Expected
++ Received
+
+@@ -3,8 +3,8 @@
+      "during",
+      "typed",
+    ],
+    [
+      "after",
+-     "fixed",
++     "typed",
+    ],
+  ]
+
+ ❯ compare tests/react-interaction-parity.test.ts:151:56
+    149|       pageShape(reference),
+    150|     );
+    151|     expect(state.console.map((entry) => entry.values)).toEqual(logs);
+       |                                                        ^
+    152|   }
+    153|
+ ❯ Object.interact tests/react-interaction-parity.test.ts:185:5
+ ❯ tests/react-interaction-parity.test.ts:284:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 19 skipped (20)
+   Start at  10:57:39
+   Duration  658ms (environment 38%, import 31%, transform 21%, tests 9%)
+

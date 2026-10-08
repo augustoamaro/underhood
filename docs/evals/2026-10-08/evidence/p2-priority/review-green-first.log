@@ -1,0 +1,110 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+
+ ❯ tests/react-inputs.test.tsx (8 tests | 1 failed) 63ms
+   ❯ the rendered React input (5)
+     × records checkbox checked state and delivers it through e.target.checked 22ms
+stderr | tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > delivers a controlled input edit to an ancestor change handler
+You provided a `value` prop to a form field without an `onChange` handler. This will render a read-only field. If the field should be mutable use `defaultValue`. Otherwise, set either `onChange` or `readOnly`.
+
+stderr | tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > reads the effective select value for <option value="a">A</option><option value="b">B</option>
+useEffect must not return anything besides a function, which is used for clean-up. You returned: 1
+
+stderr | tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > reads the effective select value for <option>A</option><option>B</option>
+useEffect must not return anything besides a function, which is used for clean-up. You returned: 1
+
+stderr | tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > reads the effective select value for <option disabled value="skip">Skip</option><option value="b">B</option>
+useEffect must not return anything besides a function, which is used for clean-up. You returned: 1
+
+ ❯ tests/react-interaction-parity.test.ts (28 tests | 4 failed) 337ms
+   ❯ the page after interactions, side by side with live React (28)
+     × delivers a controlled input edit to an ancestor change handler 12ms
+     × reads the effective select value for <option value="a">A</option><option value="b">B</option> 8ms
+     × reads the effective select value for <option>A</option><option>B</option> 6ms
+     × reads the effective select value for <option disabled value="skip">Skip</option><option value="b">B</option> 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/react-inputs.test.tsx > the rendered React input > records checkbox checked state and delivers it through e.target.checked
+AssertionError: expected [ { kind: 'click', …(3) } ] to deeply equal [ { kind: 'input', …(3) } ]
+
+- Expected
++ Received
+
+  [
+    {
+      "checked": true,
+-     "kind": "input",
++     "kind": "click",
+      "target": "dom-7",
+      "value": "on",
+    },
+  ]
+
+ ❯ tests/react-inputs.test.tsx:73:21
+     71|     expect(input.checked).toBe(false);
+     72|     await act(async () => input.click());
+     73|     expect(actions).toEqual([
+       |                     ^
+     74|       { kind: "input", target: dom[0].id, value: "on", checked: true },
+     75|     ]);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > delivers a controlled input edit to an ancestor change handler
+AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+@@ -1,11 +1,13 @@
+  [
+    {
+      "attributes": {},
+      "children": [
+        {
+-         "attributes": {},
++         "attributes": {
++           "type": "text",
++         },
+          "children": [],
+          "input": {
+            "checked": false,
+            "disabled": false,
+            "value": "old",
+
+ ❯ compare tests/react-interaction-parity.test.ts:148:64
+    146|       );
+    147|     });
+    148|     expect(pageShape(preview.querySelector(".browser-page")!)).toEqual(
+       |                                                                ^
+    149|       pageShape(reference),
+    150|     );
+ ❯ compareWithReact tests/react-interaction-parity.test.ts:201:3
+ ❯ tests/react-interaction-parity.test.ts:261:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > reads the effective select value for <option value="a">A</option><option value="b">B</option>
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > reads the effective select value for <option>A</option><option>B</option>
+ FAIL  tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > reads the effective select value for <option disabled value="skip">Skip</option><option value="b">B</option>
+TypeError: destroy is not a function
+ ❯ Object.react_stack_bottom_frame node_modules/react-dom/cjs/react-dom-client.development.js:28668:13
+ ❯ runWithFiberInDEV node_modules/react-dom/cjs/react-dom-client.development.js:1048:13
+ ❯ commitHookEffectListUnmount node_modules/react-dom/cjs/react-dom-client.development.js:13815:17
+ ❯ commitHookPassiveUnmountEffects node_modules/react-dom/cjs/react-dom-client.development.js:13846:11
+ ❯ commitPassiveUnmountEffectsInsideOfDeletedTree_begin node_modules/react-dom/cjs/react-dom-client.development.js:17754:13
+ ❯ recursivelyTraversePassiveUnmountEffects node_modules/react-dom/cjs/react-dom-client.development.js:17575:13
+ ❯ commitPassiveUnmountOnFiber node_modules/react-dom/cjs/react-dom-client.development.js:17617:11
+ ❯ flushPassiveEffects node_modules/react-dom/cjs/react-dom-client.development.js:20130:9
+ ❯ flushPendingEffects node_modules/react-dom/cjs/react-dom-client.development.js:20060:14
+ ❯ flushSpawnedWork node_modules/react-dom/cjs/react-dom-client.development.js:20016:44
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+
+ Test Files  2 failed | 2 passed (4)
+      Tests  5 failed | 63 passed (68)
+   Start at  11:28:39
+   Duration  857ms (tests 30%, environment 28%, import 23%, transform 18%)
+

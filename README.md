@@ -1,6 +1,6 @@
 # Underhood
 
-An interactive JavaScript / TypeScript execution visualizer. Follow values as they move between source code, memory, the expression lab, function contexts, the call stack, and console output.
+An interactive JavaScript, TypeScript and React execution visualizer. Follow values as they move between source code, memory, the expression lab, function contexts, the call stack, console output and the simulated DOM.
 
 Built with **Next.js App Router, React, TypeScript, Tailwind CSS, React Flow, Framer Motion, and Babel Parser**. The interpreter is framework independent and runs locally. No credentials, backend, or external services are required.
 
@@ -82,7 +82,7 @@ Source code
 - `src/components/ShortcutsDialog.tsx`: the keyboard shortcuts list, opened from the header or with **?**.
 - `src/components/PromptDialog.tsx`: the modal that collects a `prompt()` answer. Escape cancels, which returns `null`, as `window.prompt` does.
 - `src/visualization/TemplateAssembly.tsx`: inserts evaluated operands between literal string segments.
-- `src/examples/examples.ts`: fifteen editable sample programs, including the input loop and accumulator.
+- `src/examples/examples.ts`: 29 editable sample programs: 18 JS/TS and 11 React, including input, closures, async work, forms, refs and render behavior.
 - `src/App.tsx`: composes the fixed HUD rows and the canvas between them.
 - `src/app/styles/`: one stylesheet per area of the interface, imported in order by `globals.css`. A rule lives in the file of the element it styles; scoped overrides of shared pieces (panels, headings, buttons) stay in `00-base.css` so rules competing for one element keep their order.
 
@@ -101,13 +101,13 @@ The expression lab retains intermediate results and captured values in labeled s
 - `let` / `const` declarations and reassignment of mutable bindings; `var`, hoisted to its function as `undefined` and announced there
 - Numbers, strings, booleans, `null`, `undefined`, `NaN`, and `Infinity`
 - Arrays and objects, in the **Heap**: literals, `xs[i]`, `o.key`, `o["key"]`, writes to them (including `+=` and `++`), `length`, identity with `===`, and `typeof`. A variable holds a reference (`→ #1`), drawn as a permanent arrow to the object's box; copying a variable copies the arrow, not the box. Objects that nothing references any more leave the heap.
-- Array methods, none of them native: `push`, `pop`, `shift`, `unshift`, `splice`, `reverse`, `includes`, `indexOf`, `lastIndexOf`, `at`, `join`, `slice`, `concat`, `flat`, `fill`, and with a function `forEach`, `map`, `filter`, `reduce`, `find`, `findIndex`, `some`, `every`, `sort`. Each is modelled against the heap and leaves the reads and writes it costs; each callback is an ordinary call, a frame on the stack per entry. `sort` is stable, compares as text when given no function (so `[10, 9]` stays in that order), and writes only the entries that move; `splice` moves the later entries one write at a time, and writing `xs.length` shortens an array. A method that hands back a new box (`split`, `slice`, `concat`, `flat`, `Object.keys`) creates it and then shows the call as the computation it was, so the pieces are seen travelling into it. Also `Array.from`, `Array.isArray`, `Object.keys`, `Object.values`, `Object.entries`, `Object.assign`, `Object.fromEntries`, and `for…of` over arrays and text, with destructuring (`for (const [key, value] of Object.entries(o))`)
+- Array methods, none of them native: `push`, `pop`, `shift`, `unshift`, `splice`, `reverse`, `includes`, `indexOf`, `lastIndexOf`, `at`, `join`, `slice`, `concat`, `flat`, `fill`, and with a function `forEach`, `map`, `flatMap`, `filter`, `reduce`, `find`, `findIndex`, `some`, `every`, `sort`. Each is modelled against the heap and leaves the reads and writes it costs; each callback is an ordinary call, a frame on the stack per entry. Callback iteration captures the initial array length while reading values at the time of each visit; `for…of` continues to visit appended entries. Sparse arrays remain outside the model. `sort` is stable, compares as text when given no function (so `[10, 9]` stays in that order), and writes only the entries that move; `splice` moves the later entries one write at a time, and writing `xs.length` shortens an array. A method that hands back a new box (`split`, `slice`, `concat`, `flat`, `Object.keys`) creates it and then shows the call as the computation it was, so the pieces are seen travelling into it. Also `Array.from`, `Array.isArray`, `Object.keys`, `Object.values`, `Object.entries`, `Object.assign`, `Object.fromEntries`, and `for…of` over arrays and text, with destructuring (`for (const [key, value] of Object.entries(o))`)
 - Objects as dictionaries: `for…in` over keys (whole-number keys first, then the rest in the order they were added, as in JavaScript), `delete o.key`, the `in` operator, optional chaining (`o?.a`, `o?.[k]`, `o?.f()`, `o.f?.()`, `f?.()`), and calling a function stored in a box (`fs[0]()`, `actions[name]()`), with the box as `this`. Prototypes are not modelled: reading `o.toString` gives `undefined`, though `in` answers as JavaScript does for inherited names
 - Classes: `class`, `constructor`, fields, methods, `new`, `extends`, `super(…)` and `super.method()`, and `instanceof`. A class is a value, like a function, and lives outside the heap; an instance is a box that shows its class name and holds only what the constructor stored, because the methods stay with the class. The design is in `docs/classes-design.md`
-- Errors as objects: `new Error("…")`, `TypeError` and `RangeError`, with `message` and `instanceof`. The interpreter's own runtime errors still reach a `catch` as their message, which is a deliberate difference
-- Asynchrony without waiting: `setTimeout` / `clearTimeout`, promises (`new Promise`, `.then` / `.catch` / `.finally`, `Promise.resolve` / `reject` / `all` / `race`), and the event loop that decides the order. A clock in virtual milliseconds moves only when nothing is left to run; an **Event loop** card shows the microtask queue and the timers with their due times, and a promise is a box in the heap whose `estado` and `valor` the learner watches settle. A rejection nobody handles ends the program, as a browser reports it. `async` functions and `await`: an async call runs to its first `await`, hands back a promise and returns at once; while it waits, its frames leave the call stack and come back when a microtask carries it on, which the steps say in words. The interpreter runs on a stack of its own to make that possible, and `docs/async-design.md` explains it
+- Errors as objects: `new Error("…")`, `TypeError` and `RangeError`, with `message` and `instanceof`. Caught interpreter runtime errors are objects of the corresponding error class, with `message` and `instanceof`
+- Asynchrony without waiting: `setTimeout` / `clearTimeout`, promises (`new Promise`, `.then` / `.catch` / `.finally`, `Promise.resolve` / `reject` / `all` / `race`), and the event loop that decides the order. A clock in virtual milliseconds moves only when nothing is left to run; an **Event loop** card shows the microtask queue and the timers with their due times, and a promise is a box in the heap whose `estado` and `valor` the learner watches settle. A rejection nobody handles ends the program, as a browser reports it. `finally` calls its cleanup without arguments, waits for it, and preserves the original result unless the cleanup throws or rejects. `async` functions and `await`: an async call runs to its first `await`, hands back a promise and returns at once; while it waits, its frames leave the call stack and come back when a microtask carries it on, which the steps say in words. The interpreter runs on a stack of its own to make that possible, and `docs/async-design.md` explains it
 - `JSON.stringify` (with indentation) and `JSON.parse`: parsed text becomes new boxes in the heap, and a box that contains itself is refused as in JavaScript
-- Text and numbers, as computations in the Expression lab: `s.length`, `s[i]`; `toUpperCase`, `toLowerCase`, `trim`, `includes`, `startsWith`, `endsWith`, `indexOf`, `charAt`, `slice`, `replace` (text for text, no patterns), `repeat`, `padStart`, `padEnd`, and `split`, whose result is an array in the heap; `toFixed` and `toString` on numbers; `lastIndexOf`, `at` and `localeCompare` on text. Every name is listed by hand in `src/interpreter/primitives.ts`; anything else is refused by name
+- Text and numbers, as computations in the Expression lab: `s.length`, `s[i]`; `toUpperCase`, `toLowerCase`, `trim`, `includes`, `startsWith`, `endsWith`, `indexOf`, `charAt`, `slice`, `replace` (text for text, no patterns), `repeat`, `padStart`, `padEnd`, and `split(separator, limit)`, whose limit follows the unsigned 32-bit conversion and whose result is an array in the heap; `toFixed` and `toString` on numbers; `lastIndexOf`, `at` and `localeCompare` on text. Every name is listed by hand in `src/interpreter/primitives.ts`; anything else is refused by name
 - `Math.floor`, `ceil`, `round`, `trunc`, `abs`, `sqrt`, `pow`, `max`, `min`, and `Math.PI` / `Math.E`; `Number.isInteger`, `isNaN`, `isFinite`, `parseInt`, `parseFloat`, `MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`, `EPSILON`; `Math.random()` is seeded by the program's text, so the same code always draws the same numbers and a regenerated trace keeps its prefix
 - Objects with behaviour: methods, `this` (bound by how the function is called; an arrow function uses the `this` of the place it was created), shorthand properties and computed keys
 - Destructuring of objects and arrays (defaults, renames, holes, rest) in declarations, parameters and assignments, so `[xs[0], xs[1]] = [xs[1], xs[0]]` swaps; spread into arrays, objects and calls, text included (`[..."abc"]`); rest parameters
@@ -119,58 +119,84 @@ The expression lab retains intermediate results and captured values in labeled s
 - Blocks, `if / else`, `while`, `do…while`, and `for`
 - `break` and `continue` (without labels), and the conditional operator `test ? a : b`
 - `switch` with strict comparison of each `case`, fall-through, `default`, and `break`
-- `throw`, `try` / `catch` / `finally`: a throw abandons blocks and calls on its way to the nearest catch, `finally` always runs, and an uncaught throw ends the program. A `catch` also receives the interpreter's own runtime errors (as their message), but never the visualizer's limits: the step budget, the call-stack limit and unsupported syntax cannot be swallowed
+- `throw`, `try` / `catch` / `finally`: a throw abandons blocks and calls on its way to the nearest catch, `finally` always runs, and an uncaught throw ends the program. A `catch` also receives the interpreter's own runtime errors as error objects, but never the visualizer's limits: the step budget, the call-stack limit and unsupported syntax cannot be swallowed
 - Function declarations, function expressions and arrow functions (expression or block body), parameters with default values, calls, and returns
 - Functions as values: stored in variables, passed as arguments, returned, called at once (`add(2)(5)`, IIFEs), compared by identity, and `typeof`
 - Closures: a scope outlives its call while a function created in it can still be reached, and `for (let …)` gives each iteration its own binding
 - `console.log`, including multiple arguments
 - Basic TypeScript primitive annotations, unions, type assertions, and non-null assertions
 
-TypeScript annotations are erased for interpretation. **This is not a TypeScript type checker.** The UI intentionally exposes semantic actions, not VM bytecode or real heap addresses.
+Supported TypeScript annotations are erased for interpretation: primitive and literal types, their unions, parentheses, assertions and non-null assertions. Array type annotations (`number[]`), type aliases, interfaces, generics and function type annotations are refused. **This is not a TypeScript type checker.** The UI intentionally exposes semantic actions, not VM bytecode or real heap addresses.
 
 Block scoping, lexical function lookup, function hoisting, constant enforcement, and temporal dead zone errors are included to keep the supported examples accurate. Advanced scope and recursion teaching are not a product feature of this MVP.
 
 ## React mode
 
 A **JS · TS / React** selector in the header switches the parser, the examples
-and the cards; the two modes never mix (with JSX on, TypeScript's `<T>value`
-stops parsing, so JS·TS never has it). React programs share as `#react=` links.
+and the cards. Angle-bracket assertions (`<T>value`) work in JS·TS;
+React mode reserves those brackets for JSX. React programs share as `#react=` links.
 
-So far (R1 of the plan in `docs/react-design.md`): JSX evaluates to an element,
-a description kept outside the heap; `render(<App />)` runs the **render
-phase**, where every component is called like any function with its props, and
-only then the **commit phase**, which creates the page one node per step in a
-**Browser** card drawn from a simulated DOM. A **Components** card shows who
-rendered whom and with which props. Children, fragments, `&&` / `? :` and
-lists from `map` work; a tutorial's `import … from "react"`, `export default`
-and `createRoot(…).render(…)` are accepted. Tags and attributes outside a
-short list (`style`, `href`, `iframe`…) are refused by name.
+JSX evaluates to an element description outside the heap. `render(<App />)`
+runs the render phase, then the commit phase creates or updates the simulated
+page in the **Browser** card. **Components** shows props, hooks, render counts
+and why each component rendered. The **DOM** card shows the tree beside the
+page, marks commit changes, and connects DOM references to their heap boxes.
+Children, fragments, conditionals, keyed lists and custom hooks are supported,
+as are limited tutorial imports from `react` and `react-dom/client`.
 
-R2 adds state and events. `useState` keeps a slot per call, in call order,
-shown on the component in the Components card. When the program has nothing
-left to do and something on the page listens, it **waits for the learner**: a
-real click on the Browser card is recorded (like a `prompt()` answer, so
-Previous and Replay repeat it within the session; Share opens the program from the beginning) and becomes the next steps — the
-handler runs with the values of the render that created it, `setState` asks
-for another render instead of changing the variable, several sets in one
-handler are one render, the component runs again with its state kept, the new
-description is paired with the last one by position, and the commit touches
-only what differs.
+State and scheduling include `useState` (including lazy initialization and
+functional updates), batching, the same-value bailout via `Object.is`,
+`useReducer`, `useEffect` with dependency comparison, cleanup and unmount,
+`useRef`, `React.memo`, `useMemo` and `useCallback`. State updates from timers,
+promises and `await` also render. DOM refs support `focus()` and `blur()`;
+focus is drawn in the preview without taking the app's keyboard focus.
 
-R3 adds the rest of everyday React. `useEffect` is noted during the render and
-runs only after the commit; it runs again when a dependency changed (compared
-with `Object.is`), its cleanup first, and cleanups run when a component leaves
-the page. A `key` pairs an item with itself across renders, so reordering a
-list moves nodes instead of rebuilding them, and each item's state follows its
-key. A custom hook is just a function that calls hooks. An input with
-`onChange` can be typed into on the Browser card: each key is a recorded
-interaction, and the handler receives an event whose `target.value` is what
-was typed. Checkboxes send `target.checked` as a boolean, and `checked` / `disabled` are reflected in the preview. Seven examples: First render, State & a click, Effects, Lists & keys,
-A controlled input, Checkbox & disabled, Props & lists.
+The page supports clicks, controlled text inputs and checkboxes, `select`,
+`textarea` and forms with `onSubmit`. One recorded click propagates from its
+actual DOM target to ancestor handlers, and their state updates form one
+batch. `stopPropagation()` stops ancestor handlers; `preventDefault()` cancels
+the default action, including a button's form submission. Change and submit
+handlers also propagate, including change listeners on ancestors of a control.
+A checkbox records one activation; its click and change handlers share a batch.
+Submitting without a handler still explains the page reload.
+Events expose `type`, `target`, `currentTarget`,
+`defaultPrevented`, `preventDefault()`, `stopPropagation()`,
+`isDefaultPrevented()` and `isPropagationStopped()`. `target` stays fixed;
+`currentTarget` identifies the current handler's node and becomes `null`
+after dispatch.
 
-A render travels to the Components card, a commit to Browser, and a click or change travels from Browser to its handler in the code. The camera follows them when the full scene would be too small. `tests/react-parity.test.ts` compares each example’s initial page with real React. `tests/react-interaction-parity.test.ts` also mounts the real React and BrowserPanel in a test DOM and compares live values, attributes, keyed identity and effect logs after clicks, typing and checkbox changes.
+Refs and event targets share the same modeled DOM identity. Readable fields
+include `tagName`, `id`, `className`, and, on the relevant controls, `value`,
+`checked`, `disabled`, `type` and `placeholder`. Controlled fields expose the
+native edit during their change handler and the controlled value afterward.
+Select values reflect the selected option, including the implicit first choice
+and options whose value comes from their text. DOM properties are read-only;
+student writes and deletes, and reads of other fields, are refused by name.
+Capture-phase handlers,
+mouse/keyboard/blur event handlers, context and network fetching remain outside
+this version. JSX accepts `style={{…}}` through a safe CSS property list and
+`{...props}`; attributes outside the supported list, such as `href` and
+`dangerouslySetInnerHTML`, are refused by name.
 
-Each session records up to 60 interactions. At the limit, a visible notice offers a fresh run; Previous and the timeline still work. Temporary event/render objects are collected between interactions, retaining state, listeners and effects. It is a model of React: no concurrent rendering, no StrictMode double render.
+There are 11 React examples, covering initial render, clicks, effects, keyed
+lists, controlled inputs, checkboxes, refs, reducer, forms, memo and render
+reasons, and props/lists. The implemented phases and historical designs are
+in `docs/react-design.md`, `docs/react-renders-design.md` and
+`docs/react-dom-card-design.md`; current pending work lives in the mise.
+
+A render travels to Components, a commit to Browser, and an interaction from
+Browser to its handler in the code. Each session records up to 60 interactions;
+Previous and Replay restore them within the session. Share opens the program
+from the beginning, without the interaction history. At the limit, a visible
+notice offers a fresh run. Event and render temporaries are collected between
+interactions while reachable state, effects, handlers and DOM references stay
+alive. The model has no concurrent rendering or StrictMode double render.
+
+`tests/react-parity.test.ts` compares each example's initial page with React.
+`tests/react-interaction-parity.test.ts` compares the live preview against
+React after clicks, edits, propagation, default actions, state updates and
+ref reads. `tests/react-events.test.ts` covers dispatch order, batching,
+`currentTarget`, async callbacks, replay and unsupported DOM fields.
 
 ## Boundaries
 

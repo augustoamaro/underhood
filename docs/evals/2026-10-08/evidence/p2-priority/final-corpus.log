@@ -1,0 +1,9 @@
+
+ RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  11:38:17
+   Duration  2.53s (tests 77%, environment 9%, import 8%, transform 6%)
+
