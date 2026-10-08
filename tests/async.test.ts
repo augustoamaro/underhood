@@ -135,6 +135,120 @@ describe("what async still refuses", () => {
   });
 });
 
+describe("finally preserves the promise outcome after cleanup", () => {
+  it.each([
+    ["resolve", "() => 77", '"ok" "original"'],
+    ["resolve", "() => {}", '"ok" "original"'],
+    ["reject", "() => 77", '"error" "original"'],
+    ["reject", "() => {}", '"error" "original"'],
+    ["resolve", "() => Promise.resolve(77)", '"ok" "original"'],
+    ["reject", "() => Promise.resolve(77)", '"error" "original"'],
+  ])("keeps %s after cleanup %s", (method, cleanup, expected) => {
+    expect(
+      output(`Promise.${method}("original").finally(${cleanup}).then(
+        value => console.log("ok", value),
+        reason => console.log("error", reason)
+      );`),
+    ).toEqual([expected]);
+  });
+
+  it.each(["resolve", "reject"])(
+    "calls cleanup without the original %s argument",
+    (method) => {
+      expect(
+        output(`Promise.${method}(2).finally(value => console.log(value))
+          .then(value => console.log("ok", value), reason => console.log("error", reason));`),
+      ).toEqual(["undefined", method === "resolve" ? '"ok" 2' : '"error" 2']);
+    },
+  );
+
+  it.each(["resolve", "reject"])(
+    "waits for delayed cleanup before forwarding %s",
+    (method) => {
+      const trace =
+        run(`Promise.${method}(2).finally(() => new Promise(resolve => {
+        setTimeout(() => { console.log("cleanup"); resolve(77); }, 10);
+      })).then(value => console.log("ok", value), reason => console.log("error", reason));`);
+      expect(trace.steps.at(-1)!.state.console.map((e) => e.values)).toEqual([
+        ["cleanup"],
+        [method === "resolve" ? "ok" : "error", 2],
+      ]);
+      expect(trace.steps.at(-1)!.state.clock.now).toBe(10);
+    },
+  );
+
+  it.each([
+    "() => { throw new Error('cleanup'); }",
+    "() => Promise.reject(new Error('cleanup'))",
+    "() => new Promise((resolve, reject) => setTimeout(() => reject(new Error('cleanup')), 5))",
+  ])("uses the cleanup failure from %s", (cleanup) => {
+    expect(
+      output(
+        `Promise.resolve(2).finally(${cleanup}).catch(error => console.log(error.message));`,
+      ),
+    ).toEqual(['"cleanup"']);
+    expect(
+      output(
+        `Promise.reject('original').finally(${cleanup}).catch(error => console.log(error.message));`,
+      ),
+    ).toEqual(['"cleanup"']);
+  });
+
+  it.each(["", "undefined", "null", "77"])(
+    "ignores a non-callable cleanup (%s)",
+    (cleanup) => {
+      expect(
+        output(
+          `Promise.resolve(2).finally(${cleanup}).then(value => console.log(value));`,
+        ),
+      ).toEqual(["2"]);
+      expect(
+        output(
+          `Promise.reject('original').finally(${cleanup}).catch(reason => console.log(reason));`,
+        ),
+      ).toEqual(['"original"']);
+    },
+  );
+
+  it("forwards a cleanup-free rejection as unhandled on the resulting promise", () => {
+    expect(failure("Promise.reject('original').finally(() => 77);")).toMatch(
+      /Uncaught \(in promise\).*original/,
+    );
+  });
+
+  it("keeps captured and original objects alive while both promises wait", () => {
+    expect(
+      output(`function work() {
+        const captured = { message: "cleanup" };
+        return new Promise(resolve => setTimeout(() => resolve({ id: 2 }), 5))
+          .finally(() => {
+            console.log(captured.message);
+            return new Promise(resolve => setTimeout(() => resolve({ id: 77 }), 5));
+          });
+      }
+      work().then(value => console.log(value.id));`),
+    ).toEqual(['"cleanup"', "2"]);
+  });
+
+  it("keeps the rejected object alive until delayed cleanup completes", () => {
+    expect(
+      output(`Promise.reject({ message: "original" })
+        .finally(() => new Promise(resolve => setTimeout(resolve, 5)))
+        .catch(reason => console.log(reason.message));`),
+    ).toEqual(['"original"']);
+  });
+
+  it("runs the continuation after the cleanup's promise reaction", () => {
+    expect(
+      output(`Promise.resolve(2)
+        .finally(() => { console.log("cleanup"); return 77; })
+        .then(value => console.log("after", value));
+      Promise.resolve().then(() => console.log("a"))
+        .then(() => console.log("b")).then(() => console.log("c"));`),
+    ).toEqual(['"cleanup"', '"a"', '"b"', '"c"', '"after" 2']);
+  });
+});
+
 describe("the queues in words", () => {
   it("lines work up and takes it out again", () => {
     const kinds = events(

@@ -392,6 +392,7 @@ export class Interpreter {
       reactions: {
         onFulfilled?: FunctionValue;
         onRejected?: FunctionValue;
+        onFinally?: FunctionValue;
         result: Reference;
         node: t.Node;
       }[];
@@ -2237,12 +2238,22 @@ export class Interpreter {
       this.scheduleReaction(record, reaction, node);
   }
   /** `p.then(f)` inside a reaction: this promise ends where that one does. */
-  private follow(inner: Reference, outer: Reference, node: t.Node) {
+  private follow(
+    inner: Reference,
+    outer: Reference,
+    node: t.Node,
+    preserved?: { state: "fulfilled" | "rejected"; value: Value },
+  ) {
     const record = this.promises.get(inner.id)!;
     record.handled = true;
     const reaction = {
       onFulfilled: this.makeNative("resolve", ["valor"], (args) => {
-        this.settle(outer, "fulfilled", args[0]?.value, node);
+        this.settle(
+          outer,
+          preserved?.state ?? "fulfilled",
+          preserved ? preserved.value : args[0]?.value,
+          node,
+        );
         return {
           value: undefined,
           source: { kind: "code", line: this.line(node) },
@@ -2266,13 +2277,16 @@ export class Interpreter {
     reaction: {
       onFulfilled?: FunctionValue;
       onRejected?: FunctionValue;
+      onFinally?: FunctionValue;
       result: Reference;
       node: t.Node;
     },
     node: t.Node,
   ) {
     const rejected = record.state === "rejected";
-    const handler = rejected ? reaction.onRejected : reaction.onFulfilled;
+    const handler =
+      reaction.onFinally ??
+      (rejected ? reaction.onRejected : reaction.onFulfilled);
     const label = handler?.name
       ? `${handler.name}()`
       : rejected
@@ -2291,14 +2305,45 @@ export class Interpreter {
       }
       try {
         const answer = this.drain(
-          this.callFunction(reaction.node as unknown as Call, handler, [
-            {
-              value: record.value,
-              source: { kind: "code" as const, line: this.line(reaction.node) },
-            },
-          ]),
+          this.callFunction(
+            reaction.node as unknown as Call,
+            handler,
+            reaction.onFinally
+              ? []
+              : [
+                  {
+                    value: record.value,
+                    source: {
+                      kind: "code" as const,
+                      line: this.line(reaction.node),
+                    },
+                  },
+                ],
+          ),
         );
-        this.settle(reaction.result, "fulfilled", answer.value, reaction.node);
+        if (reaction.onFinally) {
+          // PromiseResolve(cleanup).then(() => original outcome): only a
+          // failed cleanup replaces that outcome. The outer promise follows
+          // this continuation, so it never runs ahead of the cleanup.
+          const cleanup =
+            isReference(answer.value) && this.promises.has(answer.value.id)
+              ? answer.value
+              : this.makePromise(reaction.node);
+          if (cleanup !== answer.value)
+            this.settle(cleanup, "fulfilled", answer.value, reaction.node);
+          const continued = this.makePromise(reaction.node);
+          this.follow(cleanup, continued, reaction.node, {
+            state: rejected ? "rejected" : "fulfilled",
+            value: record.value,
+          });
+          this.settle(reaction.result, "fulfilled", continued, reaction.node);
+        } else
+          this.settle(
+            reaction.result,
+            "fulfilled",
+            answer.value,
+            reaction.node,
+          );
       } catch (signal) {
         if (signal instanceof ThrowSignal)
           this.settle(reaction.result, "rejected", signal.value, reaction.node);
@@ -3228,7 +3273,7 @@ export class Interpreter {
       record.handled = true;
       const reaction =
         name === "finally"
-          ? { onFulfilled: fn(0), onRejected: fn(0), result, node: call }
+          ? { onFinally: fn(0), result, node: call }
           : name === "catch"
             ? { onRejected: fn(0), result, node: call }
             : { onFulfilled: fn(0), onRejected: fn(1), result, node: call };
@@ -4683,6 +4728,7 @@ export class Interpreter {
       for (const reaction of record.reactions) {
         this.reachableFrom(reaction.onFulfilled, reachable, objects);
         this.reachableFrom(reaction.onRejected, reachable, objects);
+        this.reachableFrom(reaction.onFinally, reachable, objects);
         this.reachableFrom(reaction.result, reachable, objects);
       }
     }

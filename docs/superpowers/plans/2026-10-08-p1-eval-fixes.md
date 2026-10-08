@@ -62,7 +62,7 @@ const hoveredStep =
 **Files:** Modificar `src/interpreter/interpreter.ts`; ampliar `tests/async.test.ts`.
 **Interfaces:** Usa `makePromise`, `settle`, `follow`, `scheduleReaction` e `callFunction`; não altera `Trace`.
 
-- [ ] Cobrir fulfillment/rejection com cleanup retornando valor e sem retorno, callback sem argumentos, pending/timer, cleanup lançando erro, cleanup rejeitado, cleanup não chamável e referências de objetos/capturas.
+- [x] Cobrir fulfillment/rejection com cleanup retornando valor e sem retorno, callback sem argumentos, pending/timer, cleanup lançando erro, cleanup rejeitado, cleanup não chamável e referências de objetos/capturas.
 
 ```ts
 expect(
@@ -73,8 +73,8 @@ expect(
 ).toEqual(['"bad"']);
 ```
 
-- [ ] Executar `npx vitest run tests/async.test.ts`; esperado: novos casos expõem o valor `77`, recuperação incorreta da rejeição e argumento indevido.
-- [ ] Adicionar `onFinally?: FunctionValue` às reações, chamar esse handler com `[]`, normalizar/esperar seu resultado e encaminhar o estado/valor original só depois da conclusão normal. A rejeição do cleanup segue para a promessa resultante. Rastrear `onFinally` na coleta de capturas, como os outros handlers.
+- [x] Executar `npx vitest run tests/async.test.ts`; esperado: novos casos expõem o valor `77`, recuperação incorreta da rejeição e argumento indevido.
+- [x] Adicionar `onFinally?: FunctionValue` às reações, chamar esse handler com `[]`, normalizar/esperar seu resultado e encaminhar o estado/valor original só depois da conclusão normal. A rejeição do cleanup segue para a promessa resultante. Rastrear `onFinally` na coleta de capturas, como os outros handlers.
 
 ```ts
 const handler =
@@ -89,8 +89,8 @@ const args = reaction.onFinally
     ];
 ```
 
-- [ ] Executar `npx vitest run tests/async.test.ts tests/await.test.ts tests/react-r3.test.ts tests/react-r10.test.ts` e a suíte completa; esperado: sem nova regressão além da falha de tempo documentada.
-- [ ] Commit: `fix: preserve promise outcomes through finally cleanup`.
+- [x] Executar `npx vitest run tests/async.test.ts tests/await.test.ts tests/react-r3.test.ts tests/react-r10.test.ts` e a suíte completa; esperado: sem nova regressão além da falha de tempo documentada.
+- [x] Commit: `fix: preserve promise outcomes through finally cleanup`.
 
 ## Task 3: Comprimento inicial dos callbacks de array — UH-14
 
