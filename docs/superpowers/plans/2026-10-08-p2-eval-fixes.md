@@ -32,29 +32,29 @@
 **Files:** `src/interpreter/primitives.ts`, `tests/primitives.test.ts`.
 **Interfaces:** `stringMethods.split(self: string, args: Primitive[]): PrimitiveResult`; alocação do array e eventos continuam no interpretador.
 
-- [ ] Adicionar casos literais para limites `2`, `0`, `undefined`, `null`, booleanos, texto numérico, `NaN`, `Infinity`, negativo, fracionário e wrap em `2**32`, com separador ausente, vazio e bordas vazias.
+- [x] Adicionar casos literais para limites `2`, `0`, `undefined`, `null`, booleanos, texto numérico, `NaN`, `Infinity`, negativo, fracionário e wrap em `2**32`, com separador ausente, vazio e bordas vazias.
 
 ```ts
 expect(output('console.log("a,b,c".split(",", 2));')).toEqual(['["a", "b"]']);
 expect(output('console.log("abc".split(undefined, 0));')).toEqual(["[]"]);
 ```
 
-- [ ] Executar `npx vitest run tests/primitives.test.ts`; esperado: falhas por ignorar `limit`.
-- [ ] Encaminhar o separador opcional e o limite convertido à operação primitiva enumerada.
+- [x] Executar `npx vitest run tests/primitives.test.ts`; esperado: falhas por ignorar `limit`.
+- [x] Encaminhar o separador opcional e o limite convertido à operação primitiva enumerada.
 
 ```ts
 split: (s, [by, limit]) => s.split(by === undefined ? undefined : text(by), optional(limit)),
 ```
 
-- [ ] Executar o arquivo e `npm test`; esperado: novos testes passam e somente a falha relativa de tempo preexistente permanece.
-- [ ] Commit: `fix: honor split limits in the string model`.
+- [x] Executar o arquivo e `npm test`; esperado: novos testes passam e somente a falha relativa de tempo preexistente permanece.
+- [x] Commit: `fix: honor split limits in the string model`.
 
 ## Task 2: Dispatch e alvos de eventos React — UH-16 e UH-17
 
-**Files:** `src/interpreter/interpreter.ts`, `src/visualization/BrowserPanel.tsx`, `tests/react-events.test.ts` (novo), `tests/react-interaction-parity.test.ts`.
+**Files:** `src/interpreter/interpreter.ts`, `src/visualization/BrowserPanel.tsx`, `tests/react-events.test.ts` (novo), `tests/react-interaction-parity.test.ts`, `tests/react-inputs.test.tsx`.
 **Interfaces:** Mantém `Interaction` e `BrowserPanel.onInteract`; `interactions(): Run<boolean>` cria um evento por ação, percorre handlers e só então executa `flushRenders`. Reutiliza `domBoxes`, `domOfBox`, `findDom`, `setProperty` e os controles de GC existentes.
 
-- [ ] Escrever regressões de ordem filho→pai→avô, filho sem listener, batching, stop/default separados, DOM removido durante o clique, replay, click/change/submit, identidade com ref, atributos aceitos, leitura posterior de `currentTarget` e mensagem de limitação para campo DOM desconhecido. Acrescentar cenários diferenciais com cliques reais no preview e React real.
+- [x] Escrever regressões de ordem filho→pai→avô, filho sem listener, batching, stop/default separados, DOM removido durante o clique, replay, click/change/submit, identidade com ref, atributos aceitos, leitura posterior de `currentTarget` e mensagem de limitação para campo DOM desconhecido. Acrescentar cenários diferenciais com cliques reais no preview e React real.
 
 ```ts
 // Um clique: filho soma 2, pai soma 1; uma renderização após o lote.
@@ -66,8 +66,8 @@ function App() {
 }
 ```
 
-- [ ] Executar `npx vitest run tests/react-events.test.ts tests/react-interaction-parity.test.ts`; esperado: divergência da página, erros de `currentTarget` e handler ausente para filho sem listener.
-- [ ] Construir o caminho antes do dispatch, buscar os listeners correspondentes, criar os alvos DOM e o evento, atualizar `currentTarget` por handler, reter o evento durante todo o lote e limpar `currentTarget` ao terminar. Implementar `stopPropagation` e manter `preventDefault` independente.
+- [x] Executar `npx vitest run tests/react-events.test.ts tests/react-interaction-parity.test.ts`; esperado: divergência da página, erros de `currentTarget` e handler ausente para filho sem listener.
+- [x] Construir o caminho antes do dispatch, buscar os listeners correspondentes, criar os alvos DOM e o evento, atualizar `currentTarget` por handler, reter o evento durante todo o lote e limpar `currentTarget` ao terminar. Implementar `stopPropagation` e manter `preventDefault` independente.
 
 ```ts
 for (const current of path) {
@@ -78,9 +78,9 @@ for (const current of path) {
 yield * this.flushRenders();
 ```
 
-- [ ] Fazer o preview registrar o alvo DOM real uma vez, inclusive sem listener próprio, mantendo isolamento do app e comportamento de formulários.
-- [ ] Executar regressões React e `npm test`; esperado: sem novas falhas, somente tempo preexistente.
-- [ ] Commit: `fix: propagate modeled React events with DOM targets`.
+- [x] Fazer o preview registrar o alvo DOM real uma vez, inclusive sem listener próprio, mantendo isolamento do app e comportamento de formulários.
+- [x] Executar regressões React e `npm test`; esperado: sem novas falhas, somente tempo preexistente.
+- [x] Commit: `fix: propagate modeled React events with DOM targets`.
 
 ## Task 3: Custo da Trace table — UH-18
 

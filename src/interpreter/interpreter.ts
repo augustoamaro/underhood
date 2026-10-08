@@ -29,6 +29,7 @@ import {
   isReference,
   type ClassValue,
   type DomNode,
+  type Interaction,
   type DomTouch,
   type ElementValue,
   type FunctionValue,
@@ -367,6 +368,7 @@ export class Interpreter {
     removed: [] as string[],
   };
   private reactDom: DomNode[] = [];
+  private domSites = new Map<string, t.Node>();
   private reactCopy?: RuntimeState["react"];
   private rootRendered: Rendered[] = [];
   private instances: Instance[] = [];
@@ -1645,6 +1647,7 @@ export class Interpreter {
         if (child.kind === "component") yield* this.drop(child);
     const forget = (n: DomNode): void => {
       this.listeners.delete(n.id);
+      this.domSites.delete(n.id);
       this.detachRef(n, item);
       n.children.forEach(forget);
     };
@@ -1879,6 +1882,8 @@ export class Interpreter {
       .join("; ");
   }
   private listen(dom: DomNode, record: ElementRecord) {
+    this.domSites.set(dom.id, record.node);
+    if (this.domBoxes.has(dom.id)) this.domBox(dom, record.node);
     const handler = (name: string) => {
       const value = record.props.find(([prop]) => prop === name)?.[1];
       return isFunctionValue(value) ? value : undefined;
@@ -2068,17 +2073,36 @@ export class Interpreter {
   private countDom(nodes: DomNode[]): number {
     return nodes.reduce((n, node) => n + 1 + this.countDom(node.children), 0);
   }
-  /** What the learner did, in order; then the page waits for the next thing. */
-  private *interactions(): Run<boolean> {
-    for (const action of this.options.interactions ?? []) {
-      const listener = this.listeners.get(action.target);
-      const fn =
-        action.kind === "click"
-          ? listener?.click
-          : action.kind === "submit"
-            ? listener?.submit
-            : listener?.change;
-      if (!listener || !fn) continue;
+  /** The native target first, then the hosts above it, before any render. */
+  private domPath(id: string, nodes = this.reactDom): DomNode[] {
+    for (const node of nodes) {
+      if (node.id === id) return [node];
+      const inner = this.domPath(id, node.children);
+      if (inner.length) return [...inner, node];
+    }
+    return [];
+  }
+  /** React dispatches a single event, and batches all of its handlers. */
+  private *dispatchInteraction(action: Interaction): Run<void> {
+    const path = this.domPath(action.target);
+    const targetDom = path[0];
+    if (!targetDom || targetDom.tag === "#text") return;
+    const disabled = (dom: DomNode) =>
+      ["button", "input", "select", "textarea"].includes(dom.tag) &&
+      dom.attributes.some((a) => a.name === "disabled" && a.value === "true");
+    if (disabled(targetDom)) return;
+    const kind = action.kind === "input" ? "change" : action.kind;
+    const handlers = path.flatMap((dom) => {
+      const listener = this.listeners.get(dom.id);
+      const fn = listener?.[kind];
+      return listener && fn && !(kind === "click" && disabled(dom))
+        ? [{ dom, listener, fn }]
+        : [];
+    });
+    let prevented = false;
+    let stopped = false;
+    if (handlers.length) {
+      const { listener, fn } = handlers[0];
       const node = listener.node;
       // The interaction travels to the callback itself, which can be declared
       // away from its JSX listener. Modeled natives have no source body.
@@ -2089,7 +2113,7 @@ export class Interpreter {
           line: this.line(handler),
           kind: action.kind,
           target: action.target,
-          tag: listener.tag,
+          tag: targetDom.tag,
           typed: action.kind === "input" ? action.value : undefined,
           ...(action.kind === "input" && action.checked !== undefined
             ? { checked: action.checked }
@@ -2097,38 +2121,110 @@ export class Interpreter {
         },
         handler,
       );
-      // The handler receives the input's value and, for a checkbox, checked.
-      const target = this.allocate(
-        "object",
-        action.kind === "input"
-          ? [
-              ["value", action.value],
-              ...(action.checked === undefined
-                ? []
-                : ([["checked", action.checked]] as [string, Value][])),
-            ]
-          : [],
-        node,
+      const target = this.domBox(
+        targetDom,
+        this.domSites.get(targetDom.id) ?? node,
       );
+      const targetBox = this.heap.get((target.value as Reference).id)!;
+      if (action.kind === "input") {
+        this.setProperty(
+          targetBox,
+          "value",
+          {
+            value: action.value,
+            source: { kind: "code", line: this.line(node) },
+          },
+          node,
+        );
+        if (action.checked !== undefined)
+          this.setProperty(
+            targetBox,
+            "checked",
+            {
+              value: action.checked,
+              source: { kind: "code", line: this.line(node) },
+            },
+            node,
+          );
+      }
       // Every event can cancel what the browser would do by itself.
-      let prevented = false;
       const preventDefault = this.makeNative("preventDefault", [], (_a, at) => {
         prevented = true;
+        this.setProperty(
+          eventBox,
+          "defaultPrevented",
+          { value: true, source: { kind: "code", line: this.line(at) } },
+          at,
+        );
         return {
           value: undefined,
           source: { kind: "code", line: this.line(at) },
         };
       });
+      const stopPropagation = this.makeNative(
+        "stopPropagation",
+        [],
+        (_a, at) => {
+          stopped = true;
+          return {
+            value: undefined,
+            source: { kind: "code", line: this.line(at) },
+          };
+        },
+      );
+      const isDefaultPrevented = this.makeNative(
+        "isDefaultPrevented",
+        [],
+        (_a, at) => ({
+          value: prevented,
+          source: { kind: "code", line: this.line(at) },
+        }),
+      );
+      const isPropagationStopped = this.makeNative(
+        "isPropagationStopped",
+        [],
+        (_a, at) => ({
+          value: stopped,
+          source: { kind: "code", line: this.line(at) },
+        }),
+      );
       const event = this.allocate(
         "object",
         [
           ["type", action.kind === "input" ? "change" : action.kind],
           ["target", target.value],
+          ["currentTarget", null],
+          ["defaultPrevented", false],
           ["preventDefault", preventDefault],
+          ["stopPropagation", stopPropagation],
+          ["isDefaultPrevented", isDefaultPrevented],
+          ["isPropagationStopped", isPropagationStopped],
         ],
         node,
       );
-      yield* this.callFunction(node as unknown as Call, fn, [event]);
+      const eventBox = this.heap.get((event.value as Reference).id)!;
+      this.holding.push(event.value);
+      try {
+        for (const { dom, listener, fn } of handlers) {
+          if (stopped) break;
+          // The input was already edited by the native action: do not reset
+          // its properties from the old controlled attributes here.
+          const current =
+            dom === targetDom ? target : this.domBox(dom, listener.node);
+          this.setProperty(eventBox, "currentTarget", current, listener.node);
+          yield* this.callFunction(listener.node as unknown as Call, fn, [
+            event,
+          ]);
+        }
+      } finally {
+        this.setProperty(
+          eventBox,
+          "currentTarget",
+          { value: null, source: { kind: "code", line: this.line(node) } },
+          node,
+        );
+        this.holding.pop();
+      }
       // A form the program did not stop: a browser sends it by reloading the
       // page, and everything React kept starts over. Said, not done.
       if (action.kind === "submit" && !prevented)
@@ -2138,6 +2234,44 @@ export class Interpreter {
           target: action.target,
         });
       yield* this.flushRenders();
+      // React restores a controlled field after the native edit, even when
+      // its handler did not schedule a render. Refs see the restored value.
+      if (action.kind === "input") {
+        const live = this.findDom(action.target);
+        if (
+          live?.attributes.some(
+            (a) => a.name === "value" || a.name === "checked",
+          )
+        )
+          this.domBox(live, this.domSites.get(live.id) ?? node);
+      }
+    }
+    // A submit button's default follows its click, unless that click was
+    // canceled. The preview records only the click: student code decides
+    // whether this default action happens, entirely inside the interpreter.
+    if (action.kind === "click" && !prevented) {
+      const active = this.domPath(action.target);
+      const button = active.find((dom) => dom.tag === "button");
+      const type = button?.attributes.find((a) => a.name === "type")?.value;
+      const form = button
+        ? active
+            .slice(active.indexOf(button) + 1)
+            .find((dom) => dom.tag === "form")
+        : undefined;
+      if (
+        button &&
+        !disabled(button) &&
+        type !== "button" &&
+        type !== "reset" &&
+        form
+      )
+        yield* this.dispatchInteraction({ kind: "submit", target: form.id });
+    }
+  }
+  /** What the learner did, in order; then the page waits for the next thing. */
+  private *interactions(): Run<boolean> {
+    for (const action of this.options.interactions ?? []) {
+      yield* this.dispatchInteraction(action);
       this.runEventLoop();
       // Nothing is in flight now: keep state, handlers and effects, and let
       // discarded events and render temporaries leave the heap.
@@ -2917,6 +3051,12 @@ export class Interpreter {
       "reading",
       primitive.receiver,
     );
+    if (
+      this.chainOf(object.classId).some((info) => info.builtin === "dom") &&
+      !object.entries.has(key) &&
+      !this.methodOf(object, key)
+    )
+      unsupported(node, `DOM property .${key}`);
     const value = this.lookup(object, key);
     this.emit(
       {
@@ -3936,6 +4076,58 @@ export class Interpreter {
       if (inner) return inner;
     }
   }
+  /** A DOM node has one identity, whether a ref or an event reaches it. */
+  private domBox(dom: DomNode, node: t.Node): Evaluated {
+    const attribute = (name: string) =>
+      dom.attributes.find((a) => a.name === name)?.value;
+    const entries: [string, Value][] = [
+      ["tagName", dom.tag.toUpperCase()],
+      ["id", attribute("id") ?? ""],
+      ["className", attribute("class") ?? ""],
+    ];
+    if (["input", "select", "textarea", "button", "option"].includes(dom.tag))
+      entries.push([
+        "value",
+        attribute("value") ??
+          (dom.tag === "input" && attribute("type") === "checkbox" ? "on" : ""),
+      ]);
+    if (["button", "input", "select", "textarea"].includes(dom.tag))
+      entries.push(["disabled", attribute("disabled") === "true"]);
+    if (dom.tag === "input") {
+      entries.push(
+        ["checked", attribute("checked") === "true"],
+        ["type", attribute("type") === "checkbox" ? "checkbox" : "text"],
+      );
+    }
+    if (dom.tag === "button") {
+      const type = attribute("type");
+      entries.push([
+        "type",
+        type === "button" || type === "reset" ? type : "submit",
+      ]);
+    }
+    if (dom.tag === "input" || dom.tag === "textarea")
+      entries.push(["placeholder", attribute("placeholder") ?? ""]);
+    let box = this.domBoxes.get(dom.id);
+    if (!box) {
+      box = this.allocate("object", entries, node, this.domClass(dom.tag))
+        .value as Reference;
+      this.domBoxes.set(dom.id, box);
+      this.domOfBox.set(box.id, dom.id);
+      this.reactCopy = undefined;
+    } else {
+      const object = this.heap.get(box.id)!;
+      for (const [key, value] of entries)
+        if (!sameValue(object.entries.get(key), value))
+          this.setProperty(
+            object,
+            key,
+            { value, source: { kind: "code", line: this.line(node) } },
+            node,
+          );
+    }
+    return { value: box, source: { kind: "heap", id: box.id } };
+  }
   /** ref={box}: after the commit, box.current is the node on the page. */
   private attachRef(record: ElementRecord, dom: DomNode) {
     const ref = record.props.find(([name]) => name === "ref")?.[1];
@@ -3948,18 +4140,7 @@ export class Interpreter {
     const holder = isReference(ref) ? this.heap.get(ref.id) : undefined;
     if (!holder || !holder.entries.has("current"))
       unsupported(record.node, "ref needs a box made by useRef()");
-    let box = this.domBoxes.get(dom.id);
-    if (!box) {
-      box = this.allocate(
-        "object",
-        [["tagName", dom.tag.toUpperCase()]],
-        record.node,
-        this.domClass(dom.tag),
-      ).value as Reference;
-      this.domBoxes.set(dom.id, box);
-      this.domOfBox.set(box.id, dom.id);
-      this.reactCopy = undefined;
-    }
+    const box = this.domBox(dom, record.node).value as Reference;
     this.refHolders.set(dom.id, holder!.id);
     if (!sameValue(holder!.entries.get("current"), box))
       this.setProperty(
@@ -4762,6 +4943,15 @@ export class Interpreter {
       if (!objects.has(id)) {
         this.heap.delete(id);
         this.touched(id);
+      }
+    // A node lives on the page without needing a heap box. Keep its boxed
+    // identity only while the program can still reach it, through a ref,
+    // an event, or a captured value.
+    for (const [nodeId, box] of this.domBoxes)
+      if (!this.heap.has(box.id)) {
+        this.domBoxes.delete(nodeId);
+        this.domOfBox.delete(box.id);
+        this.reactCopy = undefined;
       }
   }
   private leave(scope: Environment) {

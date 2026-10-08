@@ -37,8 +37,14 @@ export const stringMethods: Record<
     s.padStart(Number(size), fill === undefined ? " " : text(fill)),
   padEnd: (s, [size, fill]) =>
     s.padEnd(Number(size), fill === undefined ? " " : text(fill)),
-  split: (s, [by, limit]) =>
-    s.split(by === undefined ? undefined : text(by), optional(limit)),
+  split: (s, [by, limit]) => {
+    const size = optional(limit);
+    // The runtime accepts an absent separator, while TypeScript's overload
+    // requires text. With no separator, only a zero uint32 limit removes s.
+    if (by === undefined)
+      return size !== undefined && size >>> 0 === 0 ? [] : [s];
+    return s.split(text(by), size);
+  },
 };
 
 export const numberMethods: Record<

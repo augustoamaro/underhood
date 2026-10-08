@@ -1,5 +1,5 @@
 "use client";
-import { createElement, type ReactNode } from "react";
+import { createElement, type ReactNode, type MouseEvent } from "react";
 import { Globe } from "lucide-react";
 import type { DomNode, Interaction } from "../trace/events";
 
@@ -79,17 +79,6 @@ function draw(
     "data-focused": focused === node.id ? true : undefined,
     // A click only records that it happened; the program's handler runs in
     // the interpreter, never here.
-    onClick:
-      act && (node.listeners.includes("click") || sends)
-        ? (e: { stopPropagation: () => void }) => {
-            e.stopPropagation();
-            // As a browser does: the button's own click, then the form's
-            // submit.
-            if (node.listeners.includes("click"))
-              act({ kind: "click", target: node.id });
-            if (sends && form) act({ kind: "submit", target: form });
-          }
-        : undefined,
     "data-clickable":
       act && (node.listeners.includes("click") || sends) ? true : undefined,
   };
@@ -208,6 +197,34 @@ export function BrowserPanel({
         className="browser-page nodrag nopan"
         data-waiting={accepting}
         data-anchor="browser-page"
+        onClick={(e: MouseEvent<HTMLDivElement>) => {
+          // Native bubbling finds the actual descendant, even when only an
+          // ancestor listens. Record it once and keep this app isolated.
+          e.stopPropagation();
+          if (!act || !(e.target instanceof Element)) return;
+          const element = e.target.closest<HTMLElement>("[data-dom-node]");
+          const id = element?.dataset.domNode;
+          if (!id || !e.currentTarget.contains(element)) return;
+          const path = (nodes: DomNode[]): DomNode[] => {
+            for (const node of nodes) {
+              if (node.id === id) return [node];
+              const inner = path(node.children);
+              if (inner.length) return [...inner, node];
+            }
+            return [];
+          };
+          const nodes = path(dom);
+          const button = nodes.find((n) => n.tag === "button");
+          const type = button?.attributes.find((a) => a.name === "type")?.value;
+          const submits =
+            !!button &&
+            type !== "button" &&
+            type !== "reset" &&
+            nodes.some((n) => n.tag === "form") &&
+            nodes.some((n) => n.listeners.includes("submit"));
+          if (nodes.some((n) => n.listeners.includes("click")) || submits)
+            act({ kind: "click", target: id });
+        }}
       >
         {dom.length === 0 ? (
           <p className="browser-blank">

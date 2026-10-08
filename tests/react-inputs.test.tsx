@@ -200,7 +200,7 @@ describe("styles drawn on the simulated page", () => {
 });
 
 describe("a form on the simulated page", () => {
-  it("records a submit for a button inside a form, after its own click", async () => {
+  it("records one click for a submit button, leaving its default to the interpreter", async () => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
@@ -240,10 +240,7 @@ describe("a form on the simulated page", () => {
     const [send, plain] = host.querySelectorAll("button");
     await act(async () => send.click());
     await act(async () => plain.click());
-    expect(actions).toEqual([
-      { kind: "click", target: "b" },
-      { kind: "submit", target: "f" },
-    ]);
+    expect(actions).toEqual([{ kind: "click", target: "b" }]);
     await act(async () => root.unmount());
     host.remove();
   });

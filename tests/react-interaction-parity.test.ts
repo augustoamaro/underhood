@@ -35,7 +35,8 @@ type PageNode =
     };
 
 // IDs are intentionally isolated by BrowserPanel, and data-* / readOnly are
-// preview controls. Compare every other attribute, including classes, types,
+// preview controls, as is the forced button type that keeps this app from
+// submitting a form. Compare every other attribute, including classes, input types,
 // placeholders and disabled; input value/checked use their live DOM properties.
 function pageShape(parent: Node): PageNode[] {
   const result: PageNode[] = [];
@@ -61,6 +62,7 @@ function pageShape(parent: Node): PageNode[] {
                   "data-clickable",
                   "readonly",
                 ].includes(name) &&
+                !(node.localName === "button" && name === "type") &&
                 !(input && (name === "value" || name === "checked")),
             )
             .map(({ name, value }) => [name, value]),
@@ -188,6 +190,112 @@ async function compareWithReact(code: string) {
 }
 
 describe("the page after interactions, side by side with live React", () => {
+  it("batches a bubbling click and gives each handler its own currentTarget", async () => {
+    const page = await compareWithReact(`function App() {
+      const [n, setN] = useState(0);
+      console.log("render", n);
+      return <div id="parent" onClick={e => { console.log(e.target.id, e.currentTarget.id); setN(v => v + 1); }}>
+        <button id="child" type="button" onClick={e => { console.log(e.target.id, e.currentTarget.id); setN(v => v + 2); }}>Go</button>
+        <p>{n}</p>
+      </div>;
+    }
+    render(<App />);`);
+    await page.interact("child");
+    await page.interact("child");
+    expect(page.reference.querySelector("p")!.textContent).toBe("6");
+  });
+
+  it("records the actual descendant once when only an ancestor listens", async () => {
+    const page = await compareWithReact(`function App() {
+      const [n, setN] = useState(0);
+      return <div id="parent" onClick={e => { console.log(e.target.id, e.currentTarget.id); setN(v => v + 1); }}>
+        <button type="button"><span id="leaf">Go</span></button><p>{n}</p>
+      </div>;
+    }
+    render(<App />);`);
+    await page.interact("leaf");
+    expect(page.reference.querySelector("p")!.textContent).toBe("1");
+  });
+
+  it.each(["stopPropagation", "preventDefault"])(
+    "keeps %s distinct across click handlers",
+    async (method) => {
+      const page = await compareWithReact(`function App() {
+      const [n, setN] = useState(0);
+      return <div onClick={e => { console.log("parent", e.defaultPrevented); setN(v => v + 1); }}>
+        <button id="child" type="button" onClick={e => {
+          e.${method}(); console.log(e.isDefaultPrevented(), e.isPropagationStopped()); setN(v => v + 2);
+        }}>Go</button><p>{n}</p>
+      </div>;
+    }
+    render(<App />);`);
+      await page.interact("child");
+    },
+  );
+
+  it("keeps currentTarget, target and ref identity coherent during input", async () => {
+    const page = await compareWithReact(`function App() {
+      const input = useRef(null);
+      const [s, setS] = useState("");
+      return <div id="parent" onChange={e => console.log(e.target.id, e.currentTarget.id)}>
+        <input id="edit" type="text" ref={input} value={s} onChange={e => {
+          console.log(e.currentTarget === input.current, e.currentTarget.value, e.target.id);
+          setS(e.target.value);
+        }} /><p>{s}</p>
+      </div>;
+    }
+    render(<App />);`);
+    await page.interact("edit", "hello");
+    await page.interact("edit", "again");
+  });
+
+  it.each(["stopPropagation", "preventDefault"])(
+    "applies a submit button's default after %s",
+    async (method) => {
+      const page = await compareWithReact(`function App() {
+      const [n, setN] = useState(0);
+      return <form onSubmit={e => { e.preventDefault(); console.log("submit"); setN(v => v + 10); }}>
+        <button id="send" onClick={e => { e.${method}(); console.log("click"); setN(v => v + 1); }}>Send</button>
+        <p>{n}</p>
+      </form>;
+    }
+    render(<App />);`);
+      await page.interact("send");
+      expect(page.reference.querySelector("p")!.textContent).toBe(
+        method === "preventDefault" ? "1" : "11",
+      );
+    },
+  );
+
+  it("submits when only an ancestor outside the form listens", async () => {
+    const page = await compareWithReact(`function App() {
+      const [n, setN] = useState(0);
+      return <section id="outer" onSubmit={e => { e.preventDefault(); console.log(e.target.id, e.currentTarget.id); setN(v => v + 1); }}>
+        <form id="form"><button id="send">Send</button></form><p>{n}</p>
+      </section>;
+    }
+    render(<App />);`);
+    await page.interact("send");
+    expect(page.reference.querySelector("p")!.textContent).toBe("1");
+  });
+
+  it("restores a controlled input's DOM value after its change handler", async () => {
+    const page = await compareWithReact(`function App() {
+      const input = useRef(null);
+      return <div>
+        <input id="edit" type="text" ref={input} value="fixed" onChange={e => console.log("during", e.currentTarget.value)} />
+        <button id="read" type="button" onClick={() => console.log("after", input.current.value)}>Read</button>
+      </div>;
+    }
+    render(<App />);`);
+    await page.interact("edit", "typed");
+    await page.interact("read");
+    expect(page.logs).toEqual([
+      ["during", "typed"],
+      ["after", "fixed"],
+    ]);
+  });
+
   it("keeps counter state, changing attributes, and batched updates in sync", async () => {
     const page = await compareWithReact(`function Counter() {
   const [n, setN] = useState(0);
