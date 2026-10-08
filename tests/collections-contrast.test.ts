@@ -13,14 +13,27 @@ describe("a search through an array shows what it compares", () => {
   const values = "[3, 8, 1, 9, 4, 7, 2]";
   it("reads every entry includes compares, then answers", () => {
     const events = line(`const xs = ${values};\nxs.includes(2);`, 2);
-    const compared = events.filter((e) => e.type === "property-read" && e.compared);
+    const compared = events.filter(
+      (e) => e.type === "property-read" && e.compared,
+    );
     expect(compared).toHaveLength(7);
-    expect(compared.at(-1)).toMatchObject({ key: "6", compared: { equal: true } });
+    expect(compared.at(-1)).toMatchObject({
+      key: "6",
+      compared: { equal: true },
+    });
   });
   it("stops at the first match, and indexOf never finds NaN", () => {
-    expect(line("[1, 2, 2].indexOf(2);", 1).filter((e) => e.type === "property-read")).toHaveLength(2);
-    expect(line("[NaN].indexOf(NaN);", 1).find((e) => e.type === "property-read")).toMatchObject({ compared: { equal: false } });
-    expect(line("[NaN].includes(NaN);", 1).find((e) => e.type === "property-read")).toMatchObject({ compared: { equal: true } });
+    expect(
+      line("[1, 2, 2].indexOf(2);", 1).filter(
+        (e) => e.type === "property-read",
+      ),
+    ).toHaveLength(2);
+    expect(
+      line("[NaN].indexOf(NaN);", 1).find((e) => e.type === "property-read"),
+    ).toMatchObject({ compared: { equal: false } });
+    expect(
+      line("[NaN].includes(NaN);", 1).find((e) => e.type === "property-read"),
+    ).toMatchObject({ compared: { equal: true } });
   });
   it("against one Look up for has", () => {
     const events = line(`const s = new Set(${values});\ns.has(2);`, 2);
@@ -28,7 +41,8 @@ describe("a search through an array shows what it compares", () => {
     expect(events.some((e) => e.type === "property-read")).toBe(false);
   });
   it("points a run that ran out of steps comparing at a Set", () => {
-    const code = "const xs = [];\nfor (let i = 0; i < 100; i++) xs.push(i);\nlet n = 0;\nfor (let k = 0; k < 100; k++) if (xs.includes(-1)) n++;";
+    const code =
+      "const xs = [];\nfor (let i = 0; i < 100; i++) xs.push(i);\nlet n = 0;\nfor (let k = 0; k < 100; k++) if (xs.includes(-1)) n++;";
     expect(interpret(code).error?.message).toMatch(/Set/);
   });
 });
@@ -55,6 +69,8 @@ describe("the examples", () => {
       interactions: [{ kind: "click", target: button.id }],
     });
     expect(after.error).toBeUndefined();
-    expect(after.steps.some((s) => s.event.type === "state-queue" && s.event.same)).toBe(true);
+    expect(
+      after.steps.some((s) => s.event.type === "state-queue" && s.event.same),
+    ).toBe(true);
   });
 });

@@ -76,7 +76,12 @@ type Member = t.MemberExpression | t.OptionalMemberExpression;
 type Stop = { stopped: Evaluated; link: t.Node };
 /** One item of a walk: a value, and the read that took it, if any. */
 type WalkItem = Evaluated & {
-  read?: { objectId: string; key: string; collection?: Collection };
+  read?: {
+    objectId: string;
+    key: string;
+    collection?: Collection;
+    part?: "key";
+  };
   /** A map entry: JavaScript hands over a new [key, value] pair. */
   pair?: { objectId: string; key: Evaluated; value: Evaluated };
 };
@@ -3223,7 +3228,7 @@ export class Interpreter {
           key,
           value,
           expression: this.text(node),
-          collection: object.type,
+          propertyOf: object.type,
         },
         node,
       );
@@ -3366,9 +3371,10 @@ export class Interpreter {
         this.line(node),
       );
     const previousValue = box.entries.get(text);
-    // -0 is kept as 0, as JavaScript does.
+    // -0 is kept as 0, as JavaScript does, for a map's key and a set's value.
     const stored = Object.is(key.value, -0) ? 0 : key.value;
-    box.entries.set(text, value.value);
+    const written = box.type === "set" ? stored : value.value;
+    box.entries.set(text, written);
     if (box.type === "map" && added) (box.keys ??= new Map()).set(text, stored);
     this.touched(box.id);
     this.emit(
@@ -3378,10 +3384,10 @@ export class Interpreter {
         objectId: box.id,
         key: text,
         previousValue,
-        value: value.value,
+        value: written,
         source: value.source,
         collection: box.type as Collection,
-        entryKey: box.type === "map" ? box.keys!.get(text) : value.value,
+        entryKey: box.type === "map" ? box.keys!.get(text) : written,
       },
       node,
     );
@@ -3393,14 +3399,14 @@ export class Interpreter {
    */
   private *walkable(node: t.Node): Run<Walk> {
     const { subject, view } = yield* this.walkSubject(node);
-    const walk = this.walkOf(subject, view);
-    if (!walk)
-      throw new InterpreterError(
-        `${formatValue(subject.value, this.heapSnapshot())} is not iterable: the visualizer walks arrays, text, maps and sets.`,
-        this.line(node),
-        "TypeError",
-      );
-    return walk;
+    return this.walkOf(subject, view) ?? this.notIterable(subject, node);
+  }
+  private notIterable(subject: Evaluated, node: t.Node): never {
+    throw new InterpreterError(
+      `${formatValue(subject.value, this.heapSnapshot())} is not iterable: the visualizer walks arrays, text, maps and sets.`,
+      this.line(node),
+      "TypeError",
+    );
   }
   /** What a walk goes through, with `m.keys()` and the like read in place. */
   private *walkSubject(
@@ -3501,7 +3507,17 @@ export class Interpreter {
               pair: { objectId: box.id, key: keyOf, value: entry },
             };
           const item = mode === "keys" ? keyOf : entry;
-          return { ...item, read: { objectId: box.id, key, collection } };
+          return {
+            ...item,
+            read: {
+              objectId: box.id,
+              key,
+              collection,
+              ...(mode === "keys" && collection === "map"
+                ? { part: "key" as const }
+                : {}),
+            },
+          };
         },
       };
     }
@@ -3526,13 +3542,23 @@ export class Interpreter {
     const made = this.allocate(info.builtin as Collection, [], node, info);
     const box = this.heap.get((made.value as Reference).id)!;
     const given = node.arguments[0];
-    if (given && !t.isSpreadElement(given) && !t.isArgumentPlaceholder(given)) {
-      const walk = yield* this.walkable(given);
+    let subject: Evaluated | undefined;
+    let view: "keys" | "values" | "entries" | undefined;
+    // new Set(...xs) hands over xs[0] as its argument, as any call does.
+    if (t.isSpreadElement(given))
+      subject = (yield* this.evaluateArguments(node.arguments))[0];
+    else if (given && !t.isArgumentPlaceholder(given))
+      ({ subject, view } = yield* this.walkSubject(given));
+    // new Map(undefined) and new Set(null) are empty, as in JavaScript.
+    if (subject && subject.value != null) {
+      const walk =
+        this.walkOf(subject, view) ?? this.notIterable(subject, node);
       this.holding.push(walk.walked.value);
       try {
         for (let item = walk.next(); item; item = walk.next()) {
           if (box.type === "set") {
-            const entry = item.pair ? item.pair.key : item;
+            // A set of a map's entries holds [key, value] pairs.
+            const entry = item.pair ? this.pairBox(item.pair, node) : item;
             if (box.entries.has(keyText(entry.value)))
               this.findEntry(box, entry, "add", node);
             else this.putEntry(box, entry, entry, node);
@@ -4990,13 +5016,21 @@ export class Interpreter {
    * Only the name is looked up on the host's prototypes; nothing of the host
    * runs, and the visualizer models the methods it answers with by hand.
    */
+  /** Whose names a box inherits; only the names are ever looked at. */
+  private prototypeNames(box: HeapBox): object {
+    return box.type === "array"
+      ? Array.prototype
+      : box.type === "map"
+        ? Map.prototype
+        : box.type === "set"
+          ? Set.prototype
+          : Object.prototype;
+  }
   private inherits(value: Value, key: string) {
     const box = isReference(value) ? this.heap.get(value.id) : undefined;
     if (box && this.methodOf(box, key)) return true;
     const prototype = box
-      ? box.type === "array"
-        ? Array.prototype
-        : Object.prototype
+      ? this.prototypeNames(box)
       : isFunctionValue(value)
         ? Function.prototype
         : typeof value === "string"
@@ -5954,10 +5988,11 @@ export class Interpreter {
         );
       // `in` also sees what every array or object inherits, like toString.
       // Only the name is looked up; nothing of the host runs.
+      // A Map's entries are not properties: `"a" in m` is false.
       const value =
-        object.entries.has(key) ||
+        (!isCollection(object.type) && object.entries.has(key)) ||
         !!this.methodOf(object, key) ||
-        key in (object.type === "array" ? Array.prototype : Object.prototype);
+        key in this.prototypeNames(object);
       const resolved = `${formatValue(left.value)} in ${formatValue(right.value, this.heapSnapshot())}`;
       const operands: Operand[] = [
         { ...left, label: this.text(node.left) },
@@ -6912,6 +6947,7 @@ export class Interpreter {
                   key: source.key!,
                   value: part.value,
                   collection: source.collection,
+                  ...(source.part ? { part: source.part } : {}),
                   pair: true,
                 },
                 node.right,

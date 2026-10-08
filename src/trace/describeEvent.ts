@@ -257,6 +257,15 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "property-read": {
       const name = entryLabel(event.objectId, event.key, event.collection);
+      if (event.pair && event.part === "key")
+        return {
+          title: `Take the key of ${c(name)}: ${c(f(event.value))}.`,
+          detail:
+            "JavaScript hands the loop a new [key, value] pair each turn; it is not drawn: the name takes the key straight from the row.",
+          label: "Read key",
+          tone: "blue",
+          route: ["Heap", "Expression"],
+        };
       if (event.compared)
         return {
           title: `Compare ${c(name)} (${c(f(event.value))}) with ${c(f(event.compared.with))}: ${event.compared.equal ? "equal" : "not equal"}.`,
@@ -270,8 +279,8 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         title: `Read \`${name}\`: \`${f(event.value)}\`.`,
         detail: event.pair
           ? "JavaScript hands the loop a new [key, value] pair each turn; it is not drawn: the name takes it straight from the row."
-          : event.collection && event.key !== "size"
-            ? `Entries of a ${event.collection === "map" ? "Map" : "Set"} are not properties, so reading one this way gives \`undefined\`. Ask it instead: ${event.collection === "map" ? "`m.get(key)`" : "`s.has(value)`"}.`
+          : event.propertyOf && event.key !== "size"
+            ? `Entries of a ${event.propertyOf === "map" ? "Map" : "Set"} are not properties, so reading one this way gives \`undefined\`. Ask it instead: ${event.propertyOf === "map" ? "`m.get(key)`" : "`s.has(value)`"}.`
             : event.value === undefined
               ? "That entry does not exist, so the result is `undefined`. Nothing is created by reading."
               : "Follow the reference to the box, then take a copy of that entry.",
@@ -321,7 +330,9 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         detail:
           event.objectType === "array"
             ? "The entry is gone and the array is one shorter. Whoever holds a reference to this box sees it shrink."
-            : "The property is gone from the object. Whoever holds a reference to this box sees it without it.",
+            : isCollection(event.objectType)
+              ? `The ${event.objectType === "map" ? "entry" : "value"} is gone, and the size is one less. Whoever holds a reference to this box sees it without it.`
+              : "The property is gone from the object. Whoever holds a reference to this box sees it without it.",
         label: "Remove entry",
         tone: "rose",
         route: ["Heap", "Gone"],

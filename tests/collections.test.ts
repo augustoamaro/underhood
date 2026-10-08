@@ -84,11 +84,17 @@ describe("entries are not properties", () => {
     ).toEqual(["undefined undefined"]);
   });
   it("refuses writing a property by name", () => {
-    expect(failure('const m = new Map();\nm.a = 1;')).toMatch(/m\.set\(key, value\)/);
-    expect(failure("const s = new Set();\ns.size = 3;")).toMatch(/not supported/);
+    expect(failure("const m = new Map();\nm.a = 1;")).toMatch(
+      /m\.set\(key, value\)/,
+    );
+    expect(failure("const s = new Set();\ns.size = 3;")).toMatch(
+      /not supported/,
+    );
   });
   it("refuses a method a Map does not have", () => {
-    expect(failure("const m = new Map();\nm.add(1);")).toMatch(/is not a function/);
+    expect(failure("const m = new Map();\nm.add(1);")).toMatch(
+      /is not a function/,
+    );
   });
 });
 
@@ -101,13 +107,18 @@ describe("reachability and limits", () => {
   });
   it("holds a map to the entry limit", () => {
     expect(
-      failure("const m = new Map();\nfor (let i = 0; i < 101; i++) m.set(i, i);"),
+      failure(
+        "const m = new Map();\nfor (let i = 0; i < 101; i++) m.set(i, i);",
+      ),
     ).toMatch(/more than 100 entries/);
   });
   it("refuses what the first version leaves out, by name", () => {
     expect(failure("class Cache extends Map {}")).toMatch(/extends Map/);
     expect(failure("new Set([1]).union(new Set([2]));")).toMatch(/union/);
     expect(failure("Map.groupBy([1], (x) => x);")).toMatch(/Map\.groupBy/);
+  });
+  it("spreads its first argument, as JavaScript does", () => {
+    expect(failure("new Set(...[1, 2]);")).toMatch(/1 is not iterable/);
   });
   it("refuses the weak collections with a reason", () => {
     expect(failure("const w = new WeakMap();")).toMatch(/Use a Map/);

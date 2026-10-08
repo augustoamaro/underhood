@@ -277,6 +277,7 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
             id: event.objectId,
             key: event.key,
             collection: event.collection,
+            ...(event.part ? { part: event.part } : {}),
           }),
           to: "evaluation-read",
           toArea: "evaluation",

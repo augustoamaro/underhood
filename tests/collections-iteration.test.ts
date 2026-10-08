@@ -47,7 +47,7 @@ describe("walking a map or a set", () => {
       output(
         'const s = new Set([3, 1, 3, 2]);\nconst m = new Map([["x", 1]]);\nconsole.log([...s], Array.from(s, (v) => v * 10), Math.max(...s), Object.fromEntries(m), new Set("aab").size, new Map(m).get("x"), new Map(Object.entries({ y: 2 })).get("y"));',
       ),
-    ).toEqual(['[3, 1, 2] [30, 10, 20] 3 {x: 1} 2 1 2']);
+    ).toEqual(["[3, 1, 2] [30, 10, 20] 3 {x: 1} 2 1 2"]);
   });
   it("reads keys(), values() and entries() where they are consumed", () => {
     expect(
@@ -57,7 +57,7 @@ describe("walking a map or a set", () => {
     ).toEqual(['["a", "b"] [1, 2] 2', '"a"', '"b"']);
   });
   it("refuses an iterator kept for later, with the way out", () => {
-    expect(failure('const m = new Map();\nconst it = m.keys();')).toMatch(
+    expect(failure("const m = new Map();\nconst it = m.keys();")).toMatch(
       /\[\.\.\.m\.keys\(\)\]/,
     );
   });
@@ -76,6 +76,8 @@ describe("walking a map or a set", () => {
     ).toEqual(['"a"', '"c"']);
   });
   it("refuses destructuring a set directly, with the way out", () => {
-    expect(failure("const s = new Set([1]);\nconst [a] = s;")).toMatch(/\[\.\.\.s\]/);
+    expect(failure("const s = new Set([1]);\nconst [a] = s;")).toMatch(
+      /\[\.\.\.s\]/,
+    );
   });
 });

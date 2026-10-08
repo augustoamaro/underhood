@@ -304,6 +304,10 @@ type EventPayload =
       compared?: { with: Value; equal: boolean };
       /** A map entry a loop takes as `[k, v]`, with no pair box drawn. */
       pair?: boolean;
+      /** A map's key rather than its value. */
+      part?: "key";
+      /** A property of a map or a set (`size`), which is not an entry. */
+      propertyOf?: Collection;
     }
   | {
       type: "property-write";
