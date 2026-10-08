@@ -43,7 +43,12 @@ expect(output('console.log("abc".split(undefined, 0));')).toEqual(["[]"]);
 - [x] Encaminhar o separador opcional e o limite convertido à operação primitiva enumerada.
 
 ```ts
-split: (s, [by, limit]) => s.split(by === undefined ? undefined : text(by), optional(limit)),
+split: (s, [by, limit]) => {
+  const size = optional(limit);
+  if (by === undefined)
+    return size !== undefined && (size >>> 0) === 0 ? [] : [s];
+  return s.split(text(by), size);
+},
 ```
 
 - [x] Executar o arquivo e `npm test`; esperado: novos testes passam e somente a falha relativa de tempo preexistente permanece.
@@ -52,7 +57,7 @@ split: (s, [by, limit]) => s.split(by === undefined ? undefined : text(by), opti
 ## Task 2: Dispatch e alvos de eventos React — UH-16 e UH-17
 
 **Files:** `src/interpreter/interpreter.ts`, `src/visualization/BrowserPanel.tsx`, `tests/react-events.test.ts` (novo), `tests/react-interaction-parity.test.ts`, `tests/react-inputs.test.tsx`.
-**Interfaces:** Mantém `Interaction` e `BrowserPanel.onInteract`; `interactions(): Run<boolean>` cria um evento por ação, percorre handlers e só então executa `flushRenders`. Reutiliza `domBoxes`, `domOfBox`, `findDom`, `setProperty` e os controles de GC existentes.
+**Interfaces:** Mantém as variantes de `Interaction` e `BrowserPanel.onInteract`, acrescentando campos opcionais `value`/`checked` ao clique de checkbox. Uma ativação é gravada uma vez; click/change de checkbox compartilham um lote, enquanto o submit padrão usa o DOM posterior ao render do click físico. Reutiliza `domBoxes`, `domOfBox`, `findDom`, `setProperty` e os controles de GC existentes.
 
 - [x] Escrever regressões de ordem filho→pai→avô, filho sem listener, batching, stop/default separados, DOM removido durante o clique, replay, click/change/submit, identidade com ref, atributos aceitos, leitura posterior de `currentTarget` e mensagem de limitação para campo DOM desconhecido. Acrescentar cenários diferenciais com cliques reais no preview e React real.
 

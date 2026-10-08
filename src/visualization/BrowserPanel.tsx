@@ -2,6 +2,7 @@
 import { createElement, type ReactNode, type MouseEvent } from "react";
 import { Globe } from "lucide-react";
 import type { DomNode, Interaction } from "../trace/events";
+import { domValue } from "../trace/domValue";
 
 // The page is drawn from the simulated DOM, node by node, by this app: only
 // these tags and attributes, never markup the program wrote, and no handler
@@ -49,22 +50,22 @@ function styleOf(css?: string): Record<string, string> | undefined {
   return style;
 }
 /**
- * `form` is the form this node sits in, when that form listens for a
- * submit: a button inside it sends it, as in HTML, unless it is
- * type="button".
+ * `form` is the form this node sits in: a default submit button can act
+ * even when the program omitted onSubmit.
  */
 function draw(
   node: DomNode,
   act: Act,
   focused?: string,
   form?: string,
+  ancestorChange = false,
 ): ReactNode {
   if (node.tag === "#text") return node.text;
   if (!TAGS.has(node.tag)) return null;
   const attribute = (name: string) =>
     node.attributes.find((a) => a.name === name)?.value;
-  const inside =
-    node.tag === "form" && node.listeners.includes("submit") ? node.id : form;
+  const inside = node.tag === "form" ? node.id : form;
+  const changes = ancestorChange || node.listeners.includes("change");
   const sends =
     node.tag === "button" && !!form && attribute("type") !== "button";
   const props: Record<string, unknown> = {
@@ -85,7 +86,7 @@ function draw(
   if (node.tag === "input") {
     // A controlled input: what it shows is the state. Typing only records
     // what was typed; the program's onChange runs in the interpreter.
-    const typing = act && node.listeners.includes("change");
+    const typing = act && changes;
     const checkbox = attribute("type") === "checkbox";
     return createElement("input", {
       ...props,
@@ -98,26 +99,30 @@ function draw(
       readOnly: !typing,
       "data-clickable": typing ? true : undefined,
       onChange: typing
-        ? (e: { target: { value: string; checked: boolean } }) =>
+        ? (e: { target: { value: string; checked: boolean } }) => {
+            // Checkbox click and change belong to one native activation.
+            // The root click listener records its edited properties once.
+            if (checkbox) return;
             act({
               kind: "input",
               target: node.id,
               value: e.target.value,
               ...(checkbox ? { checked: e.target.checked } : {}),
-            })
+            });
+          }
         : undefined,
     });
   }
   // A select and a textarea are controlled like an input: they show the
   // state, and a choice or typing only records what was done.
   if (node.tag === "select" || node.tag === "textarea") {
-    const listening = act && node.listeners.includes("change");
+    const listening = act && changes;
     return createElement(
       node.tag,
       {
         ...props,
         onClick: undefined,
-        value: attribute("value") ?? "",
+        value: domValue(node),
         disabled: attribute("disabled") === "true",
         placeholder:
           node.tag === "textarea" ? attribute("placeholder") : undefined,
@@ -129,21 +134,27 @@ function draw(
         },
       },
       node.tag === "select"
-        ? node.children.map((child) => draw(child, act, focused, inside))
+        ? node.children.map((child) =>
+            draw(child, act, focused, inside, changes),
+          )
         : undefined,
     );
   }
   if (node.tag === "option")
     return createElement(
       "option",
-      { key: node.id, value: attribute("value") },
-      node.children.map((child) => draw(child, act, focused, inside)),
+      {
+        key: node.id,
+        value: attribute("value"),
+        disabled: attribute("disabled") === "true",
+      },
+      node.children.map((child) => draw(child, act, focused, inside, changes)),
     );
   if (node.tag === "button")
     return createElement(
       "button",
       { ...props, type: "button", disabled: attribute("disabled") === "true" },
-      node.children.map((child) => draw(child, act, focused, inside)),
+      node.children.map((child) => draw(child, act, focused, inside, changes)),
     );
   if (node.tag === "form")
     // Never sent for real: that would reload this app, not the program's page.
@@ -153,12 +164,12 @@ function draw(
         ...props,
         onSubmit: (e: { preventDefault: () => void }) => e.preventDefault(),
       },
-      node.children.map((child) => draw(child, act, focused, inside)),
+      node.children.map((child) => draw(child, act, focused, inside, changes)),
     );
   return createElement(
     node.tag,
     props,
-    node.children.map((child) => draw(child, act, focused, inside)),
+    node.children.map((child) => draw(child, act, focused, inside, changes)),
   );
 }
 /** The page React is building: the simulated DOM, drawn for real. */
@@ -220,10 +231,21 @@ export function BrowserPanel({
             !!button &&
             type !== "button" &&
             type !== "reset" &&
-            nodes.some((n) => n.tag === "form") &&
-            nodes.some((n) => n.listeners.includes("submit"));
-          if (nodes.some((n) => n.listeners.includes("click")) || submits)
-            act({ kind: "click", target: id });
+            nodes.some((n) => n.tag === "form");
+          const checkbox =
+            element instanceof HTMLInputElement && element.type === "checkbox";
+          if (
+            nodes.some((n) => n.listeners.includes("click")) ||
+            submits ||
+            (checkbox && nodes.some((n) => n.listeners.includes("change")))
+          )
+            act({
+              kind: "click",
+              target: id,
+              ...(checkbox
+                ? { value: element.value, checked: element.checked }
+                : {}),
+            });
         }}
       >
         {dom.length === 0 ? (

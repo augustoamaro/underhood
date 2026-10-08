@@ -8,6 +8,7 @@ import {
   unsupported,
 } from "../parser/parseCode";
 import { Environment } from "./environment";
+import { domValue } from "../trace/domValue";
 import { asText, binaryOperation } from "./evaluateExpression";
 import {
   conversions,
@@ -1828,6 +1829,11 @@ export class Interpreter {
   }
   /** The page is up to date: now the effects that are due, in order. */
   private *runEffects(): Run<void> {
+    // Refs attached before children were patched now see the complete page.
+    for (const [id] of this.domBoxes) {
+      const dom = this.findDom(id);
+      if (dom) this.domBox(dom, this.domSites.get(id)!);
+    }
     for (const instance of [...this.instances])
       for (const [index, hook] of instance.hooks.entries()) {
         if (hook.kind !== "effect" || !hook.due || !hook.fn) continue;
@@ -2083,14 +2089,51 @@ export class Interpreter {
     return [];
   }
   /** React dispatches a single event, and batches all of its handlers. */
-  private *dispatchInteraction(action: Interaction): Run<void> {
+  private *dispatchInteraction(
+    action: Interaction,
+    nativeEdit?: { value: string; checked?: boolean },
+    deferFlush = false,
+  ): Run<boolean> {
     const path = this.domPath(action.target);
     const targetDom = path[0];
-    if (!targetDom || targetDom.tag === "#text") return;
+    if (!targetDom || targetDom.tag === "#text") return false;
     const disabled = (dom: DomNode) =>
       ["button", "input", "select", "textarea"].includes(dom.tag) &&
       dom.attributes.some((a) => a.name === "disabled" && a.value === "true");
-    if (disabled(targetDom)) return;
+    if (disabled(targetDom)) return false;
+    if (
+      action.kind === "click" &&
+      !nativeEdit &&
+      targetDom.tag === "input" &&
+      targetDom.attributes.some(
+        (a) => a.name === "type" && a.value === "checkbox",
+      )
+    ) {
+      const target = this.domBox(targetDom, this.domSites.get(targetDom.id)!);
+      const edit = {
+        value: action.value ?? domValue(targetDom),
+        checked:
+          action.checked ??
+          !targetDom.attributes.some(
+            (a) => a.name === "checked" && a.value === "true",
+          ),
+      };
+      this.holding.push(target.value);
+      try {
+        const prevented = yield* this.dispatchInteraction(action, edit, true);
+        yield* this.dispatchInteraction(
+          { kind: "input", target: action.target, ...edit },
+          edit,
+          true,
+        );
+        yield* this.flushRenders();
+        this.restoreControl(action.target);
+        return prevented;
+      } finally {
+        this.holding.pop();
+      }
+    }
+    const edited = nativeEdit ?? (action.kind === "input" ? action : undefined);
     const kind = action.kind === "input" ? "change" : action.kind;
     const handlers = path.flatMap((dom) => {
       const listener = this.listeners.get(dom.id);
@@ -2115,9 +2158,7 @@ export class Interpreter {
           target: action.target,
           tag: targetDom.tag,
           typed: action.kind === "input" ? action.value : undefined,
-          ...(action.kind === "input" && action.checked !== undefined
-            ? { checked: action.checked }
-            : {}),
+          ...(edited?.checked !== undefined ? { checked: edited.checked } : {}),
         },
         handler,
       );
@@ -2126,25 +2167,27 @@ export class Interpreter {
         this.domSites.get(targetDom.id) ?? node,
       );
       const targetBox = this.heap.get((target.value as Reference).id)!;
-      if (action.kind === "input") {
+      if (edited) {
         this.setProperty(
           targetBox,
           "value",
           {
-            value: action.value,
+            value: edited.value,
             source: { kind: "code", line: this.line(node) },
           },
           node,
+          true,
         );
-        if (action.checked !== undefined)
+        if (edited.checked !== undefined)
           this.setProperty(
             targetBox,
             "checked",
             {
-              value: action.checked,
+              value: edited.checked,
               source: { kind: "code", line: this.line(node) },
             },
             node,
+            true,
           );
       }
       // Every event can cancel what the browser would do by itself.
@@ -2225,31 +2268,22 @@ export class Interpreter {
         );
         this.holding.pop();
       }
-      // A form the program did not stop: a browser sends it by reloading the
-      // page, and everything React kept starts over. Said, not done.
-      if (action.kind === "submit" && !prevented)
-        this.emit({
-          type: "submit-reload",
-          line: this.line(handler),
-          target: action.target,
-        });
+    }
+    // Default submission also happens when the program omitted onSubmit.
+    if (action.kind === "submit" && !prevented)
+      this.emit({
+        type: "submit-reload",
+        line: this.line(this.domSites.get(targetDom.id)!),
+        target: action.target,
+      });
+    if (!deferFlush) {
       yield* this.flushRenders();
-      // React restores a controlled field after the native edit, even when
-      // its handler did not schedule a render. Refs see the restored value.
-      if (action.kind === "input") {
-        const live = this.findDom(action.target);
-        if (
-          live?.attributes.some(
-            (a) => a.name === "value" || a.name === "checked",
-          )
-        )
-          this.domBox(live, this.domSites.get(live.id) ?? node);
-      }
+      if (edited) this.restoreControl(action.target);
     }
     // A submit button's default follows its click, unless that click was
     // canceled. The preview records only the click: student code decides
     // whether this default action happens, entirely inside the interpreter.
-    if (action.kind === "click" && !prevented) {
+    if (action.kind === "click" && !prevented && !deferFlush) {
       const active = this.domPath(action.target);
       const button = active.find((dom) => dom.tag === "button");
       const type = button?.attributes.find((a) => a.name === "type")?.value;
@@ -2267,6 +2301,16 @@ export class Interpreter {
       )
         yield* this.dispatchInteraction({ kind: "submit", target: form.id });
     }
+    return prevented;
+  }
+  /** Restore controlled fields after the whole native event batch. */
+  private restoreControl(id: string) {
+    const live = this.findDom(id);
+    if (
+      this.domBoxes.has(id) &&
+      live?.attributes.some((a) => a.name === "value" || a.name === "checked")
+    )
+      this.domBox(live, this.domSites.get(id)!);
   }
   /** What the learner did, in order; then the page waits for the next thing. */
   private *interactions(): Run<boolean> {
@@ -2277,7 +2321,20 @@ export class Interpreter {
       // discarded events and render temporaries leave the heap.
       this.sweep();
     }
-    if (!this.listeners.size) return false;
+    const submits = (nodes: DomNode[], form = false): boolean =>
+      nodes.some(
+        (dom) =>
+          (form &&
+            dom.tag === "button" &&
+            !dom.attributes.some(
+              (a) =>
+                (a.name === "disabled" && a.value === "true") ||
+                (a.name === "type" &&
+                  (a.value === "button" || a.value === "reset")),
+            )) ||
+          submits(dom.children, form || dom.tag === "form"),
+      );
+    if (!this.listeners.size && !submits(this.reactDom)) return false;
     this.emit({
       type: "wait-interaction",
       line: this.steps.at(-1)?.event.line ?? 1,
@@ -2968,7 +3025,13 @@ export class Interpreter {
         `Only arrays and objects have properties in the visualizer, so far; ${this.text(node.object)} is ${formatValue(target.value)}.`,
         line,
       );
-    return { object: this.heap.get(target.value.id)!, key };
+    const object = this.heap.get(target.value.id)!;
+    if (
+      doing !== "reading" &&
+      this.chainOf(object.classId).some((info) => info.builtin === "dom")
+    )
+      unsupported(node, `DOM property .${key} is read-only`);
+    return { object, key };
   }
   /**
    * `s.length`, `s[0]`, `Math.PI`: nothing in the heap is read, so these are
@@ -3076,8 +3139,15 @@ export class Interpreter {
     key: string,
     result: Evaluated,
     node: t.Node,
+    modeledDomEdit = false,
   ) {
     const line = this.line(node);
+    if (
+      !modeledDomEdit &&
+      object.classId &&
+      this.chainOf(object.classId).some((info) => info.builtin === "dom")
+    )
+      unsupported(node, `DOM property .${key} is read-only`);
     if (object.type === "array" && key === "length")
       return this.setLength(object, result, node);
     if (object.type === "array") {
@@ -4086,11 +4156,7 @@ export class Interpreter {
       ["className", attribute("class") ?? ""],
     ];
     if (["input", "select", "textarea", "button", "option"].includes(dom.tag))
-      entries.push([
-        "value",
-        attribute("value") ??
-          (dom.tag === "input" && attribute("type") === "checkbox" ? "on" : ""),
-      ]);
+      entries.push(["value", domValue(dom)]);
     if (["button", "input", "select", "textarea"].includes(dom.tag))
       entries.push(["disabled", attribute("disabled") === "true"]);
     if (dom.tag === "input") {
@@ -4124,6 +4190,7 @@ export class Interpreter {
             key,
             { value, source: { kind: "code", line: this.line(node) } },
             node,
+            true,
           );
     }
     return { value: box, source: { kind: "heap", id: box.id } };

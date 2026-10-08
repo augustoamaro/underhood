@@ -71,7 +71,7 @@ render(<App />);`;
     expect(input.checked).toBe(false);
     await act(async () => input.click());
     expect(actions).toEqual([
-      { kind: "input", target: dom[0].id, value: "on", checked: true },
+      { kind: "click", target: dom[0].id, value: "on", checked: true },
     ]);
     const checked = react(code, actions);
     expect(checked.error).toBeUndefined();

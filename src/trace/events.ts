@@ -75,7 +75,7 @@ export type TreeNode = {
 };
 /** Something the learner did on the page; recorded, so a replay repeats it. */
 export type Interaction =
-  | { kind: "click"; target: string }
+  | { kind: "click"; target: string; value?: string; checked?: boolean }
   | { kind: "submit"; target: string }
   | { kind: "input"; target: string; value: string; checked?: boolean };
 /** The simulated page. Text is a node of its own, tagged "#text". */

@@ -44,6 +44,67 @@ const logs = (trace: ReturnType<typeof run>) => {
 };
 
 describe("one React event across the page", () => {
+  it("explains default submit even without a submit listener", () => {
+    const trace = acting(
+      `render(<form><button id="send" onClick={() => console.log("click")}>Send</button></form>);`,
+      [{ id: "send" }],
+    );
+    expect(logs(trace)).toEqual([["click"]]);
+    expect(
+      trace.steps.filter((s) => s.event.type === "submit-reload"),
+    ).toHaveLength(1);
+  });
+
+  it("records a native submit button with no program listeners", () => {
+    const trace = acting(
+      `render(<form><button id="send">Send</button></form>);`,
+      [{ id: "send" }],
+    );
+    expect(trace.error).toBeUndefined();
+    expect(trace.steps.some((s) => s.event.type === "submit-reload")).toBe(
+      true,
+    );
+    expect(trace.steps.at(-1)!.event.type).toBe("wait-interaction");
+  });
+
+  it("uses the post-click render for a physical click's default submit", () => {
+    const trace = acting(
+      `function App() {
+        const [n, setN] = useState(0);
+        console.log("render", n);
+        return <form onSubmit={e => { e.preventDefault(); console.log("submit", n); }}>
+          <button id="send" onClick={() => { console.log("click", n); setN(n + 1); }}>Send</button>
+        </form>;
+      }
+      render(<App />);`,
+      [{ id: "send" }],
+    );
+    expect(logs(trace)).toEqual([
+      ["render", 0],
+      ["click", 0],
+      ["render", 1],
+      ["submit", 1],
+    ]);
+  });
+
+  it.each([
+    'e.currentTarget.className = "changed"',
+    'e.currentTarget.value += "more"',
+    "e.currentTarget.value++",
+    "delete e.currentTarget.className",
+    '({ value: e.currentTarget.value } = { value: "new" })',
+    'Object.assign(e.currentTarget, { className: "changed" })',
+  ])("refuses student DOM writes by name: %s", (write) => {
+    const trace = acting(
+      `render(<button id="child" type="button" onClick={e => {
+        try { ${write}; } catch (error) { console.log("caught"); }
+      }}>Go</button>);`,
+      [{ id: "child" }],
+    );
+    expect(trace.error?.message).toMatch(/DOM.*(className|value)/);
+    expect(trace.steps.at(-1)!.state.console).toHaveLength(0);
+  });
+
   it("runs handlers from child to ancestors, skipping a node without one", () => {
     const trace = acting(
       `render(<section onClick={() => console.log("grand")}>

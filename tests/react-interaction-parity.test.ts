@@ -129,7 +129,11 @@ async function compareWithReact(code: string) {
       React.useMemo,
       React.useCallback,
       (element: React.ReactElement) => referenceRoot.render(element),
-      { log: (...values: unknown[]) => logs.push(values) },
+      {
+        log: (...values: unknown[]) => {
+          logs.push(values);
+        },
+      },
     );
   });
 
@@ -172,11 +176,24 @@ async function compareWithReact(code: string) {
         else {
           // Bypass React's value tracker just as a browser edit would, then
           // deliver a native input event through the real event system.
-          Object.getOwnPropertyDescriptor(
-            HTMLInputElement.prototype,
-            "value",
-          )!.set!.call(element, value);
-          element.dispatchEvent(new Event("input", { bubbles: true }));
+          const prototype =
+            element instanceof HTMLSelectElement
+              ? HTMLSelectElement.prototype
+              : element instanceof HTMLTextAreaElement
+                ? HTMLTextAreaElement.prototype
+                : HTMLInputElement.prototype;
+          Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(
+            element,
+            value,
+          );
+          element.dispatchEvent(
+            new Event(
+              element instanceof HTMLSelectElement ? "change" : "input",
+              {
+                bubbles: true,
+              },
+            ),
+          );
         }
       }
     });
@@ -190,6 +207,101 @@ async function compareWithReact(code: string) {
 }
 
 describe("the page after interactions, side by side with live React", () => {
+  it("records a checkbox activation once and batches click with change", async () => {
+    const page = await compareWithReact(`function App() {
+      const [n, setN] = useState(0);
+      const [checked, setChecked] = useState(false);
+      const ref = useRef(null);
+      console.log("render", n, checked);
+      return <div onClick={e => {
+        console.log("click", e.target.checked, e.target === ref.current);
+        setN(n + 1);
+      }}>
+        <input id="check" ref={ref} type="checkbox" checked={checked}
+          onChange={e => {
+            console.log("change", n, e.target.checked, ref.current.checked);
+            setChecked(e.target.checked);
+          }} />
+      </div>;
+    }
+    render(<App />);`);
+    await page.interact("check");
+    await page.interact("check");
+    expect(page.logs).toEqual([
+      ["render", 0, false],
+      ["click", true, true],
+      ["change", 0, true, true],
+      ["render", 1, true],
+      ["click", false, true],
+      ["change", 1, false, false],
+      ["render", 2, false],
+    ]);
+  });
+
+  it("stopping checkbox click propagation preserves change propagation", async () => {
+    const page = await compareWithReact(`function App() {
+      const [checked, setChecked] = useState(false);
+      return <div onClick={() => console.log("parent-click")}
+        onChange={e => { console.log("parent-change", e.target.checked); setChecked(e.target.checked); }}>
+        <input id="check" type="checkbox" checked={checked}
+          onClick={e => { e.stopPropagation(); console.log("child-click", e.target.checked); }} />
+      </div>;
+    }
+    render(<App />);`);
+    await page.interact("check");
+    expect(page.logs).toEqual([
+      ["child-click", true],
+      ["parent-change", true],
+    ]);
+  });
+
+  it.each(["input", "textarea", "select"])(
+    "delivers a controlled %s edit to an ancestor change handler",
+    async (tag) => {
+      const children =
+        tag === "select"
+          ? '<option value="old">Old</option><option value="new">New</option>'
+          : "";
+      const type = tag === "input" ? 'type="text"' : "";
+      const page = await compareWithReact(`function App() {
+        const [value, setValue] = useState("old");
+        return <div id="parent" onChange={e => {
+          console.log(e.target.value, e.currentTarget.id);
+          setValue(e.target.value);
+        }}>
+          <${tag} ${type} id="edit" value={value}>${children}</${tag}><p>{value}</p>
+        </div>;
+      }
+      render(<App />);`);
+      await page.interact("edit", "new");
+      expect(page.reference.querySelector("p")!.textContent).toBe("new");
+    },
+  );
+
+  it.each([
+    ['<option value="a">A</option><option value="b">B</option>', "a"],
+    ["<option>A</option><option>B</option>", "A"],
+    ["<option> \u00a0A\u00a0 </option>", "\u00a0A\u00a0"],
+    [
+      '<option disabled value="skip">Skip</option><option value="b">B</option>',
+      "b",
+    ],
+  ])("reads the effective select value for %s", async (options, expected) => {
+    const page = await compareWithReact(`function App() {
+      const ref = useRef(null);
+      useEffect(() => console.log("effect", ref.current.value), []);
+      return <select id="select" ref={ref} onClick={e => console.log("click", e.target.value)}>
+        ${options}
+      </select>;
+    }
+    render(<App />);`);
+    await page.interact("select");
+    expect(page.logs).toEqual([
+      ["effect", expected],
+      ["click", expected],
+    ]);
+  });
+
   it("batches a bubbling click and gives each handler its own currentTarget", async () => {
     const page = await compareWithReact(`function App() {
       const [n, setN] = useState(0);

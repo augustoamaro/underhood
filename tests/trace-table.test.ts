@@ -297,6 +297,7 @@ describe("trace table rows", () => {
           visited++;
           yield object;
         }
+        return undefined;
       };
     }
     const result = traceTable(steps);
