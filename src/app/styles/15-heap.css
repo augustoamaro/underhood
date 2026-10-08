@@ -390,3 +390,31 @@
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
+
+/* A map: key => value, one row per entry. A set: values with no index. The
+   gap between rows is where an arrow from a key runs, crossing no chip. */
+.heap-map-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 0;
+}
+.heap-map-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 10px;
+}
+.heap-map-arrow {
+  font: var(--size-caption) var(--mono);
+  /* The two characters a learner types, as the console prints them. */
+  font-variant-ligatures: none;
+  color: var(--text-3);
+}
+.heap-set-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+}

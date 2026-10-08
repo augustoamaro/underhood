@@ -7,15 +7,34 @@ import { useJourney } from "../animation/useJourney";
 import { notifyLayout } from "../animation/canvasLayout";
 import {
   formatValue,
+  isCollection,
   isReference,
   valueType,
   type HeapObject,
+  type Value,
 } from "../trace/events";
 
 /** Arrays and objects: the boxes that references point to. */
 export function HeapPanel({ heap }: { heap: HeapObject[] }) {
   const journey = useJourney();
   const reduced = useReducedMotion();
+  /** A value in a box: shown once it has arrived, with the arrow it holds. */
+  const chip = (anchor: string, value: Value) => {
+    const arrived = journey.received(anchor);
+    return (
+      <div
+        className={`value-chip value-${valueType(value)} ${arrived ? "" : "value-awaiting"}`}
+        data-anchor={anchor}
+        data-ref-to={isReference(value) ? value.id : undefined}
+      >
+        {arrived ? (
+          <Arrowed>{formatValue(value)}</Arrowed>
+        ) : (
+          <span className="empty-slot">···</span>
+        )}
+      </div>
+    );
+  };
   return (
     <section className="panel heap-panel" aria-label="Heap">
       <div className="panel-heading">
@@ -58,47 +77,88 @@ export function HeapPanel({ heap }: { heap: HeapObject[] }) {
                         length {object.entries.length}
                       </span>
                     )}
+                    {isCollection(object.type) && (
+                      <span
+                        className="heap-length"
+                        data-anchor={`heap-${object.id}:size`}
+                      >
+                        size {object.entries.length}
+                      </span>
+                    )}
                   </span>
                 </div>
+                {/* A map is a list of key ⇒ value rows, a set a handful of
+                  values with no index: neither has positions. */}
+                {object.type === "map" && (
+                  <div className="heap-map-rows">
+                    {object.entries.map((entry) => (
+                      <div className="heap-map-row" key={entry.key}>
+                        {chip(
+                          `heap-${object.id}:${entry.key}:key`,
+                          entry.entryKey,
+                        )}
+                        <span className="heap-map-arrow">=&gt;</span>
+                        {chip(`heap-${object.id}:${entry.key}`, entry.value)}
+                      </div>
+                    ))}
+                    {object.entries.length === 0 && (
+                      <span className="heap-none">empty</span>
+                    )}
+                  </div>
+                )}
+                {object.type === "set" && (
+                  <div className="heap-set-cells">
+                    {object.entries.map((entry) => (
+                      <div className="heap-entry" key={entry.key}>
+                        {chip(`heap-${object.id}:${entry.key}`, entry.value)}
+                      </div>
+                    ))}
+                    {object.entries.length === 0 && (
+                      <span className="heap-none">empty</span>
+                    )}
+                  </div>
+                )}
                 {/* An array is a row of numbered cells, read left to right; an
                   object is a list of named entries. The shapes differ because
                   the ideas do. */}
-                <div
-                  className={
-                    object.type === "array" ? "heap-cells" : "heap-entries"
-                  }
-                >
-                  {object.entries.map((entry) => {
-                    const anchor = `heap-${object.id}:${entry.key}`;
-                    const arrived = journey.received(anchor);
-                    return (
-                      <div className="heap-entry" key={entry.key}>
-                        <code className="heap-key">{entry.key}</code>
-                        {object.type === "object" && (
-                          <span className="variable-connector" />
-                        )}
-                        <div
-                          className={`value-chip value-${valueType(entry.value)} ${arrived ? "" : "value-awaiting"}`}
-                          data-anchor={anchor}
-                          data-ref-to={
-                            isReference(entry.value)
-                              ? entry.value.id
-                              : undefined
-                          }
-                        >
-                          {arrived ? (
-                            <Arrowed>{formatValue(entry.value)}</Arrowed>
-                          ) : (
-                            <span className="empty-slot">···</span>
+                {!isCollection(object.type) && (
+                  <div
+                    className={
+                      object.type === "array" ? "heap-cells" : "heap-entries"
+                    }
+                  >
+                    {object.entries.map((entry) => {
+                      const anchor = `heap-${object.id}:${entry.key}`;
+                      const arrived = journey.received(anchor);
+                      return (
+                        <div className="heap-entry" key={entry.key}>
+                          <code className="heap-key">{entry.key}</code>
+                          {object.type === "object" && (
+                            <span className="variable-connector" />
                           )}
+                          <div
+                            className={`value-chip value-${valueType(entry.value)} ${arrived ? "" : "value-awaiting"}`}
+                            data-anchor={anchor}
+                            data-ref-to={
+                              isReference(entry.value)
+                                ? entry.value.id
+                                : undefined
+                            }
+                          >
+                            {arrived ? (
+                              <Arrowed>{formatValue(entry.value)}</Arrowed>
+                            ) : (
+                              <span className="empty-slot">···</span>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                  {object.type === "array" && object.entries.length === 0 && (
-                    <span className="heap-none">empty</span>
-                  )}
-                </div>
+                      );
+                    })}
+                    {object.type === "array" && object.entries.length === 0 && (
+                      <span className="heap-none">empty</span>
+                    )}
+                  </div>
+                )}
               </motion.div>
             );
           })}

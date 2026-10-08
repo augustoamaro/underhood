@@ -158,11 +158,19 @@ export function ReferenceArrows({ revision }: { revision: string }) {
           }
           const holder = chip.closest<HTMLElement>("[data-heap-box]");
           const row = chip.closest(".variable-row");
+          // A map key sits at the left of its row: its arrow drops out under
+          // that row, into the gap before the next, rather than under the
+          // whole box across every row below it.
+          const entryRow = chip.closest<HTMLElement>(".heap-map-row");
           found.push({
             key: `${index}-${to}`,
             to,
             from: holder?.dataset.heapBox,
-            holder: holder ? local(holder.getBoundingClientRect()) : undefined,
+            holder: entryRow
+              ? local(entryRow.getBoundingClientRect())
+              : holder
+                ? local(holder.getBoundingClientRect())
+                : undefined,
             listRight: holder
               ? local(
                   (scrollingParent(holder) ?? holder).getBoundingClientRect(),
