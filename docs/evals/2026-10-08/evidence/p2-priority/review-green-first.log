@@ -107,4 +107,3 @@ TypeError: destroy is not a function
       Tests  5 failed | 63 passed (68)
    Start at  11:28:39
    Duration  857ms (tests 30%, environment 28%, import 23%, transform 18%)
-

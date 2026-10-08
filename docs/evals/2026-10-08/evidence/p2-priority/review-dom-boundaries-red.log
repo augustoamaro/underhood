@@ -53,4 +53,3 @@ AssertionError: expected [ [ 'effect', 'A' ] ] to deeply equal [ [ 'effect', ' 
       Tests  2 failed | 1 passed | 56 skipped (59)
    Start at  11:34:41
    Duration  672ms (environment 32%, import 32%, transform 24%, tests 11%, worker 1%)
-

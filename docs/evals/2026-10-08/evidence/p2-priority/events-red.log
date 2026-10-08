@@ -640,4 +640,3 @@ AssertionError: expected [ { kind: 'click', …(1) }, …(1) ] to have a length 
       Tests  28 failed | 11 passed (39)
    Start at  10:45:21
    Duration  875ms (tests 31%, environment 25%, import 24%, transform 19%)
-

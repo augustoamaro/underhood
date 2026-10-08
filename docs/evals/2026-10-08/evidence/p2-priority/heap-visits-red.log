@@ -24,4 +24,3 @@ AssertionError: expected 14 to be less than or equal to 4
       Tests  1 failed | 27 skipped (28)
    Start at  11:06:34
    Duration  194ms (transform 61%, import 31%, tests 7%, worker 1%)
-

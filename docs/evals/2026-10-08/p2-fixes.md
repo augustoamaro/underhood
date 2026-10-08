@@ -31,7 +31,7 @@ A regressão temporal agora usa orçamento absoluto de 100 ms no fixture, em vez
 
 ## Verificação
 
-- `npm test`: **743/743**, 52 arquivos; 76 testes adicionais sobre a base de 667. [Log](evidence/p2-priority/final-suite.log).
+- `npm test`: **743/743**, 52 arquivos; 76 testes adicionais sobre a base de 667. [Log](evidence/p2-priority/final-suite.log) e [suíte no main após limpar o worktree](evidence/p2-priority/merged-suite.log).
 - `npm run typecheck`: passa. [Log](evidence/p2-priority/final-typecheck.log).
 - `npm run lint`: zero erros; um aviso preexistente em `tests/react-r9.test.ts:21` (`logs` não usado). [Log](evidence/p2-priority/final-lint.log).
 - `npm run build`: passa com Next.js 16.3.5. [Log](evidence/p2-priority/final-build.log).
