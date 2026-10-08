@@ -90,6 +90,10 @@ const structures: [string, string][] = [
     "The heap. Variables and boxes point to boxes; a box nothing can reach any more is collected.",
   ],
   [
+    "Hash table",
+    "A Map or a Set. An entry is found by its key in one step, without walking the others.",
+  ],
+  [
     "Chain",
     "The scopes in Memory. A name is looked up in its own scope, then in the one around it, out to Global.",
   ],
@@ -204,9 +208,9 @@ export function HelpDialog({
             let, const, var, primitive values, arrays and objects with their
             methods, this, destructuring and spread, arithmetic, comparisons, if
             / else, switch, the ? : operator, the comma, while, do…while, for,
-            for…of, for…in, delete, in, optional chaining (?.), JSON, classes
-            (new, methods, extends, super, instanceof), errors as objects
-            (TypeError, ReferenceError, RangeError, SyntaxError), break,
+            for…of, for…in, delete, in, optional chaining (?.), JSON, Map and
+            Set, classes (new, methods, extends, super, instanceof), errors as
+            objects (TypeError, ReferenceError, RangeError, SyntaxError), break,
             continue, throw, try / catch / finally, setTimeout and setInterval,
             promises, async / await and the event loop, functions (declarations,
             expressions and arrows), default and rest parameters, functions as

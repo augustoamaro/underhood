@@ -82,7 +82,7 @@ Source code
 - `src/components/ShortcutsDialog.tsx`: the keyboard shortcuts list, opened from the header or with **?**.
 - `src/components/PromptDialog.tsx`: the modal that collects a `prompt()` answer. Escape cancels, which returns `null`, as `window.prompt` does.
 - `src/visualization/TemplateAssembly.tsx`: inserts evaluated operands between literal string segments.
-- `src/examples/examples.ts`: 29 editable sample programs: 18 JS/TS and 11 React, including input, closures, async work, forms, refs and render behavior.
+- `src/examples/examples.ts`: 31 editable sample programs: 19 JS/TS and 12 React, including input, closures, async work, forms, refs and render behavior.
 - `src/App.tsx`: composes the fixed HUD rows and the canvas between them.
 - `src/app/styles/`: one stylesheet per area of the interface, imported in order by `globals.css`. A rule lives in the file of the element it styles; scoped overrides of shared pieces (panels, headings, buttons) stay in `00-base.css` so rules competing for one element keep their order.
 
@@ -103,6 +103,7 @@ The expression lab retains intermediate results and captured values in labeled s
 - Arrays and objects, in the **Heap**: literals, `xs[i]`, `o.key`, `o["key"]`, writes to them (including `+=` and `++`), `length`, identity with `===`, and `typeof`. A variable holds a reference (`→ #1`), drawn as a permanent arrow to the object's box; copying a variable copies the arrow, not the box. Objects that nothing references any more leave the heap.
 - Array methods, none of them native: `push`, `pop`, `shift`, `unshift`, `splice`, `reverse`, `includes`, `indexOf`, `lastIndexOf`, `at`, `join`, `slice`, `concat`, `flat`, `fill`, and with a function `forEach`, `map`, `flatMap`, `filter`, `reduce`, `find`, `findIndex`, `some`, `every`, `sort`. Each is modelled against the heap and leaves the reads and writes it costs; each callback is an ordinary call, a frame on the stack per entry. Callback iteration captures the initial array length while reading values at the time of each visit; `for…of` continues to visit appended entries. Sparse arrays remain outside the model. `sort` is stable, compares as text when given no function (so `[10, 9]` stays in that order), and writes only the entries that move; `splice` moves the later entries one write at a time, and writing `xs.length` shortens an array. A method that hands back a new box (`split`, `slice`, `concat`, `flat`, `Object.keys`) creates it and then shows the call as the computation it was, so the pieces are seen travelling into it. Also `Array.from`, `Array.isArray`, `Object.keys`, `Object.values`, `Object.entries`, `Object.assign`, `Object.fromEntries`, and `for…of` over arrays and text, with destructuring (`for (const [key, value] of Object.entries(o))`)
 - Objects as dictionaries: `for…in` over keys (whole-number keys first, then the rest in the order they were added, as in JavaScript), `delete o.key`, the `in` operator, optional chaining (`o?.a`, `o?.[k]`, `o?.f()`, `o.f?.()`, `f?.()`), and calling a function stored in a box (`fs[0]()`, `actions[name]()`), with the box as `this`. Prototypes are not modelled: reading `o.toString` gives `undefined`, though `in` answers as JavaScript does for inherited names
+- `Map` and `Set`, in the **Heap**: `new Map(pairs)`, `new Set(values)`, `set` / `add` (chaining), `get`, `has`, `delete`, `clear`, `size`, `forEach`, `for…of`, spread, `Array.from` and `Object.fromEntries`. A map is drawn as `key => value` rows and a set as values with no index. Keys are matched with SameValueZero (`NaN` finds `NaN`, `1` is not `"1"`, two `{}` are two keys), and an entry is found by its key in one **Look up** step, while `includes`, `indexOf` and `lastIndexOf` show a read for every entry they compare. `keys()`, `values()` and `entries()` work where they are consumed at once (`[...m.keys()]`); `WeakMap`, `WeakSet` and `WeakRef` are refused with the reason. The design is in `docs/collections-design.md`
 - Classes: `class`, `constructor`, fields, methods, `new`, `extends`, `super(…)` and `super.method()`, and `instanceof`. A class is a value, like a function, and lives outside the heap; an instance is a box that shows its class name and holds only what the constructor stored, because the methods stay with the class. The design is in `docs/classes-design.md`
 - Errors as objects: `new Error("…")`, `TypeError` and `RangeError`, with `message` and `instanceof`. Caught interpreter runtime errors are objects of the corresponding error class, with `message` and `instanceof`
 - Asynchrony without waiting: `setTimeout` / `clearTimeout`, promises (`new Promise`, `.then` / `.catch` / `.finally`, `Promise.resolve` / `reject` / `all` / `race`), and the event loop that decides the order. A clock in virtual milliseconds moves only when nothing is left to run; an **Event loop** card shows the microtask queue and the timers with their due times, and a promise is a box in the heap whose `estado` and `valor` the learner watches settle. A rejection nobody handles ends the program, as a browser reports it. `finally` calls its cleanup without arguments, waits for it, and preserves the original result unless the cleanup throws or rejects. `async` functions and `await`: an async call runs to its first `await`, hands back a promise and returns at once; while it waits, its frames leave the call stack and come back when a microtask carries it on, which the steps say in words. The interpreter runs on a stack of its own to make that possible, and `docs/async-design.md` explains it
@@ -158,7 +159,8 @@ logs React's warning and reads what the other one kept.
 The help names the data structure behind each card: the call stack is a
 stack, the microtasks a queue, the timers a priority queue, the heap a graph
 whose unreachable boxes are collected, the scopes a chain, and, in React mode,
-the components and the DOM trees and the hooks a list.
+the components and the DOM trees and the hooks a list. A Map or a Set is a
+hash table: an entry is found by its key in one step.
 
 The page supports clicks, controlled text inputs and checkboxes, `select`,
 `textarea` and forms with `onSubmit`. One recorded click propagates from its
@@ -187,9 +189,9 @@ this version. JSX accepts `style={{…}}` through a safe CSS property list and
 `{...props}`; attributes outside the supported list, such as `href` and
 `dangerouslySetInnerHTML`, are refused by name.
 
-There are 11 React examples, covering initial render, clicks, effects, keyed
+There are 12 React examples, covering initial render, clicks, effects, keyed
 lists, controlled inputs, checkboxes, refs, reducer, forms, memo and render
-reasons, and props/lists. The implemented phases and historical designs are
+reasons, props/lists, and a Map in state changed in place. The implemented phases and historical designs are
 in `docs/react-design.md`, `docs/react-renders-design.md` and
 `docs/react-dom-card-design.md`; current pending work lives in the mise.
 

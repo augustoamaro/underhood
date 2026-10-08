@@ -79,6 +79,15 @@ export const examples = [
     code: "const prices = [10, 25, 40];\n\nconst cheap = prices.filter((p) => p < 30);\nconst doubled = cheap.map((p) => p * 2);\nconst total = doubled.reduce((sum, p) => sum + p, 0);\n\nconsole.log(cheap, doubled, total);",
   },
   {
+    id: "set-vs-includes",
+    name: "Set vs includes",
+    filename: "lookup.js",
+    concept: "Found by its key, or found by walking.",
+    description:
+      "A Set goes straight to the value in one step. An array has no index of its values, so includes compares the entries one by one.",
+    code: "const ids = [3, 8, 1, 9, 4, 7, 2];\nconst seen = new Set(ids);\n\n// A Set goes straight to the value.\nconsole.log(seen.has(2));\n\n// An array looks at each entry in turn.\nconsole.log(ids.includes(2));",
+  },
+  {
     id: "object",
     name: "Objects & this",
     filename: "account.js",
@@ -257,6 +266,16 @@ export const examples = [
     description:
       "Count renders App again. Plain renders with it for nothing; Kept is skipped, since useCallback keeps pick the same function.",
     code: 'function Plain({ onPick }) {\n  console.log("Plain renders");\n  return <button onClick={() => onPick("plain")}>Plain</button>;\n}\n\nconst Kept = memo(function Kept({ onPick }) {\n  console.log("Kept renders");\n  return <button onClick={() => onPick("kept")}>Kept</button>;\n});\n\nfunction App() {\n  const [count, setCount] = useState(0);\n  const [picked, setPicked] = useState("none");\n  const pick = useCallback((name) => setPicked(name), []);\n  const double = useMemo(() => count * 2, [count]);\n\n  return (\n    <div>\n      <button onClick={() => setCount(count + 1)}>Count: {count}</button>\n      <p>\n        Double: {double}. Picked: {picked}.\n      </p>\n      <Plain onPick={pick} />\n      <Kept onPick={pick} />\n    </div>\n  );\n}\n\nrender(<App />);',
+  },
+  {
+    id: "react-map-state",
+    mode: "react",
+    name: "Map in state",
+    filename: "Votes.jsx",
+    concept: "Changed in place is still the same Map.",
+    description:
+      "Change in place and React compares the same Map with itself: nothing renders. Copy it first and the new Map renders.",
+    code: 'function Votes() {\n  const [votes, setVotes] = useState(new Map([["tea", 0]]));\n\n  function inPlace() {\n    setVotes(votes.set("tea", votes.get("tea") + 1));\n  }\n  function copy() {\n    setVotes(new Map(votes).set("tea", votes.get("tea") + 1));\n  }\n\n  return (\n    <div>\n      <p>Tea: {votes.get("tea")}</p>\n      <button onClick={inPlace}>Change in place</button>\n      <button onClick={copy}>Copy, then change</button>\n    </div>\n  );\n}\n\nrender(<Votes />);',
   },
   {
     id: "react-list",

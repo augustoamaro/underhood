@@ -44,6 +44,7 @@ describe("the structures underneath", () => {
       "Queue",
       "Priority queue",
       "Graph",
+      "Hash table",
       "Chain",
     ]);
   });
@@ -60,6 +61,7 @@ describe("the structures underneath", () => {
       "Queue",
       "Priority queue",
       "Graph",
+      "Hash table",
       "Chain",
       "Tree",
       "List",

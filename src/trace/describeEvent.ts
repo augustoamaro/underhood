@@ -257,6 +257,15 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "property-read": {
       const name = entryLabel(event.objectId, event.key, event.collection);
+      if (event.compared)
+        return {
+          title: `Compare ${c(name)} (${c(f(event.value))}) with ${c(f(event.compared.with))}: ${event.compared.equal ? "equal" : "not equal"}.`,
+          detail:
+            "An array has no index of its values: to find one, it looks at the entries one by one, in order, until one is equal.",
+          label: "Compare",
+          tone: "blue",
+          route: ["Heap", "Expression"],
+        };
       return {
         title: `Read \`${name}\`: \`${f(event.value)}\`.`,
         detail: event.pair

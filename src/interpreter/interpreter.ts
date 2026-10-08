@@ -577,8 +577,18 @@ export class Interpreter {
   }
   /** `at` is the code the event is about; the panel marks exactly that. */
   private emit(event: EventInput, at?: t.Node) {
-    if (this.steps.length >= MAX_EVENTS)
-      throw new ToolLimitError(tooLong, event.line);
+    if (this.steps.length >= MAX_EVENTS) {
+      // Most of the run went into searching arrays entry by entry: say so.
+      const compared = this.steps.filter(
+        (s) => s.event.type === "property-read" && s.event.compared,
+      ).length;
+      throw new ToolLimitError(
+        compared * 2 > this.steps.length
+          ? `${tooLong} Most of them compare entries one by one, looking for a value: a Set finds a value in one step.`
+          : tooLong,
+        event.line,
+      );
+    }
     if ("value" in event) this.checkValue(event.value, event.line);
     this.steps.push({
       event: {
@@ -4263,18 +4273,32 @@ export class Interpreter {
         const list = values();
         const n = list.length;
         let found = -1;
+        // An array has no index of its values: each entry it looks at is a
+        // read, compared with what it wants, until one is equal.
+        const compare = (i: number) => {
+          const equal = matches(list[i]);
+          this.emit({
+            type: "property-read",
+            line,
+            objectId: object.id,
+            key: String(i),
+            value: list[i],
+            compared: { with: wanted, equal },
+          });
+          return equal;
+        };
         if (name === "lastIndexOf") {
           // From the end, or from the index given (counted back if negative).
           const from = args.length > 1 ? whole(args[1]) : n - 1;
           for (let i = from < 0 ? n + from : Math.min(from, n - 1); i >= 0; i--)
-            if (matches(list[i])) {
+            if (compare(i)) {
               found = i;
               break;
             }
         } else {
           const from = whole(args[1]);
           for (let i = from < 0 ? Math.max(n + from, 0) : from; i < n; i++)
-            if (matches(list[i])) {
+            if (compare(i)) {
               found = i;
               break;
             }
