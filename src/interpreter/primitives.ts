@@ -152,6 +152,15 @@ export const models = <T>(
  * Names every learner meets sooner or later, and the visualizer lacks, or has
  * only as a call (`Number(x)` works; `const f = Number` does not).
  */
+/** Why a name is missing, when there is more to say than that it is. */
+export const missingWhy: Record<string, string> = {
+  WeakMap:
+    "WeakMap is not available in the visualizer yet: its entries vanish when nothing else holds the key, which the visualizer does not model. Use a Map.",
+  WeakSet:
+    "WeakSet is not available in the visualizer yet: its values vanish when nothing else holds them, which the visualizer does not model. Use a Set.",
+  WeakRef:
+    "WeakRef is not available in the visualizer yet: it lets go of its object when nothing else holds it, which the visualizer does not model.",
+};
 export const knownGlobals = new Set([
   "Math",
   "JSON",
@@ -163,8 +172,9 @@ export const knownGlobals = new Set([
   "parseFloat",
   "prompt",
   "Date",
-  "Map",
-  "Set",
+  "WeakMap",
+  "WeakSet",
+  "WeakRef",
   "Symbol",
   "RegExp",
   "Error",

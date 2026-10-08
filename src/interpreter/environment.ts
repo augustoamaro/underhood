@@ -6,7 +6,7 @@ import type {
   VariableSnapshot,
 } from "../trace/events";
 import { InterpreterError, ToolLimitError } from "../parser/parseCode";
-import { knownGlobals } from "./primitives";
+import { knownGlobals, missingWhy } from "./primitives";
 
 export type Binding = VariableSnapshot & { initialized: boolean };
 export class Environment {
@@ -68,7 +68,7 @@ export class Environment {
     // gap in the visualizer is not a fault of the program: no catch hides it.
     if (knownGlobals.has(name))
       throw new ToolLimitError(
-        `${name} is not available in the visualizer yet.`,
+        missingWhy[name] ?? `${name} is not available in the visualizer yet.`,
         line,
       );
     throw new InterpreterError(

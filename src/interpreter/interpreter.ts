@@ -19,6 +19,7 @@ import {
   stringMethods,
 } from "./primitives";
 import {
+  type Collection,
   type HookKind,
   type InputKind,
   type ConsoleLevel,
@@ -26,6 +27,8 @@ import {
   formatValue,
   hookNames,
   isClassValue,
+  isCollection,
+  keyText,
   isElementValue,
   isFunctionValue,
   isReference,
@@ -63,11 +66,21 @@ type HeapBox = {
   className?: string;
   classId?: string;
   entries: Map<string, Value>;
+  /** A map's keys, filed under the same text as its entries. */
+  keys?: Map<string, Value>;
 };
 type Call = t.CallExpression | t.OptionalCallExpression;
 type Member = t.MemberExpression | t.OptionalMemberExpression;
 /** Where an optional chain stopped: the null or undefined a `?.` met. */
 type Stop = { stopped: Evaluated; link: t.Node };
+/** One item of a walk: a value, and the read that took it, if any. */
+type WalkItem = Evaluated & {
+  read?: { objectId: string; key: string; collection?: Collection };
+  /** A map entry: JavaScript hands over a new [key, value] pair. */
+  pair?: { objectId: string; key: Evaluated; value: Evaluated };
+};
+/** What for…of, a spread or a constructor goes through, read live. */
+type Walk = { walked: Evaluated; next: () => WalkItem | undefined };
 /** What one JSX expression described: kept in a table, not in the heap. */
 type ElementRecord = {
   type: string | FunctionValue;
@@ -164,7 +177,7 @@ type ClassInfo = {
   fields: t.ClassProperty[];
   /** JavaScript's own: an error carries a message, a promise settles, a
       node of the page can take the focus. */
-  builtin?: "error" | "promise" | "dom";
+  builtin?: "error" | "promise" | "dom" | Collection;
 };
 
 /** A key JavaScript treats as a whole number: an array index. */
@@ -629,6 +642,14 @@ export class Interpreter {
         source: { kind: "code", line: this.line(node) },
       };
     if (
+      (node.name === "Map" || node.name === "Set") &&
+      !this.hasBinding(node.name)
+    )
+      return {
+        value: this.collectionClass(node.name),
+        source: { kind: "code", line: this.line(node) },
+      };
+    if (
       ["undefined", "NaN", "Infinity"].includes(node.name) &&
       !this.hasBinding(node.name)
     ) {
@@ -700,6 +721,11 @@ export class Interpreter {
         this.line(node),
         "TypeError",
       );
+    const base = isClassValue(parent)
+      ? this.classTable.get(parent.id)?.builtin
+      : undefined;
+    if (base === "map" || base === "set")
+      unsupported(node, `a class that extends ${(parent as ClassValue).name}`);
     const id = `class-${this.serial++}`;
     const info: ClassInfo = {
       id,
@@ -2427,6 +2453,20 @@ export class Interpreter {
       });
     return { kind: "class", id, name: "Promise", params: ["executor"] };
   }
+  /** Map and Set: JavaScript's own, made when a program first names one. */
+  private collectionClass(name: "Map" | "Set"): ClassValue {
+    const id = `class-${name}`;
+    if (!this.classTable.has(id))
+      this.classTable.set(id, {
+        id,
+        name,
+        environment: this.environment,
+        methods: new Map(),
+        fields: [],
+        builtin: name === "Map" ? "map" : "set",
+      });
+    return { kind: "class", id, name, params: ["iterable"] };
+  }
   /** A new promise box, pending, with its record beside it. */
   private makePromise(node: t.Node): Reference {
     const info = this.classTable.get(this.promiseClass().id)!;
@@ -2827,10 +2867,14 @@ export class Interpreter {
   }
   /** A key of the box itself, not of its class: what hasOwnProperty asks. */
   private ownsKey(box: HeapBox, key: string): boolean {
+    // A Map's entries are not properties; it has none of its own.
+    if (isCollection(box.type)) return false;
     return box.entries.has(key) || (box.type === "array" && key === "length");
   }
   /** What a box answers with: its own entry, else a method of its class. */
   private lookup(box: HeapBox, key: string): Value {
+    if (isCollection(box.type))
+      return key === "size" ? box.entries.size : this.methodOf(box, key);
     if (box.entries.has(key)) return box.entries.get(key);
     if (box.type === "array" && key === "length") return box.entries.size;
     const method = this.methodOf(box, key);
@@ -2983,7 +3027,11 @@ export class Interpreter {
           id: object.id,
           type: object.type,
           className: object.className,
-          entries: [...object.entries].map(([key, value]) => ({ key, value })),
+          entries: [...object.entries].map(([key, value]) =>
+            object.keys
+              ? { key, value, entryKey: object.keys.get(key) }
+              : { key, value },
+          ),
         };
         this.heapCopies.set(object.id, copy);
       }
@@ -3153,6 +3201,23 @@ export class Interpreter {
       "reading",
       primitive.receiver,
     );
+    if (isCollection(object.type)) {
+      // `size`, and nothing else: entries are reached with get and has.
+      const value = key === "size" ? object.entries.size : undefined;
+      this.emit(
+        {
+          type: "property-read",
+          line: this.line(node),
+          objectId: object.id,
+          key,
+          value,
+          expression: this.text(node),
+          collection: object.type,
+        },
+        node,
+      );
+      return { value, source: { kind: "heap", id: object.id, key } };
+    }
     if (
       this.chainOf(object.classId).some((info) => info.builtin === "dom") &&
       !object.entries.has(key) &&
@@ -3181,6 +3246,11 @@ export class Interpreter {
     modeledDomEdit = false,
   ) {
     const line = this.line(node);
+    if (isCollection(object.type))
+      unsupported(
+        node,
+        `properties of a ${object.className}; its entries are set with ${object.type === "map" ? "m.set(key, value)" : "s.add(value)"}`,
+      );
     if (
       !modeledDomEdit &&
       object.classId &&
@@ -3230,6 +3300,7 @@ export class Interpreter {
   private removeEntry(object: HeapBox, key: string, node: t.Node) {
     const previousValue = object.entries.get(key);
     object.entries.delete(key);
+    object.keys?.delete(key);
     this.touched(object.id);
     this.emit(
       {
@@ -3242,6 +3313,348 @@ export class Interpreter {
       },
       node,
     );
+  }
+  /** A keyed search: one step, to the row or to the box when it is missing. */
+  private findEntry(
+    box: HeapBox,
+    given: Evaluated | undefined,
+    method: string,
+    node: t.Node,
+  ) {
+    const key = keyText(given?.value);
+    const present = box.entries.has(key);
+    const value = box.entries.get(key);
+    this.emit(
+      {
+        type: "lookup",
+        line: this.line(node),
+        objectId: box.id,
+        collection: box.type as Collection,
+        method,
+        key,
+        entryKey: given?.value,
+        found: present,
+        value: method === "get" ? value : present,
+      },
+      node,
+    );
+    return { key, present, value };
+  }
+  /** A new row, or a new value in an existing one, which keeps its place. */
+  private putEntry(
+    box: HeapBox,
+    key: Evaluated,
+    value: Evaluated,
+    node: t.Node,
+  ) {
+    const text = keyText(key.value);
+    const added = !box.entries.has(text);
+    if (added && box.entries.size >= MAX_ENTRIES)
+      throw new ToolLimitError(
+        `This object has more than ${MAX_ENTRIES} entries, which is more than the visualizer can show.`,
+        this.line(node),
+      );
+    const previousValue = box.entries.get(text);
+    // -0 is kept as 0, as JavaScript does.
+    const stored = Object.is(key.value, -0) ? 0 : key.value;
+    box.entries.set(text, value.value);
+    if (box.type === "map" && added) (box.keys ??= new Map()).set(text, stored);
+    this.touched(box.id);
+    this.emit(
+      {
+        type: "property-write",
+        line: this.line(node),
+        objectId: box.id,
+        key: text,
+        previousValue,
+        value: value.value,
+        source: value.source,
+        collection: box.type as Collection,
+        entryKey: box.type === "map" ? box.keys!.get(text) : value.value,
+      },
+      node,
+    );
+  }
+  /**
+   * What for…of, a spread, Array.from and new Map / new Set walk, read live
+   * one item at a time. `m.keys()`, `m.values()` and `m.entries()` are read
+   * here, where they are consumed at once: the visualizer has no iterators.
+   */
+  private *walkable(node: t.Node): Run<Walk> {
+    let view: "keys" | "values" | "entries" | undefined;
+    let subject: Evaluated;
+    const callee = t.isCallExpression(node) ? node.callee : undefined;
+    if (
+      t.isCallExpression(node) &&
+      t.isMemberExpression(callee) &&
+      !callee.computed &&
+      t.isIdentifier(callee.property) &&
+      ["keys", "values", "entries"].includes(callee.property.name) &&
+      node.arguments.length === 0
+    ) {
+      const receiver = yield* this.evaluate(callee.object);
+      const box = isReference(receiver.value)
+        ? this.heap.get(receiver.value.id)
+        : undefined;
+      if (box && isCollection(box.type)) {
+        view = callee.property.name as "keys" | "values" | "entries";
+        subject = receiver;
+      } else subject = yield* this.callMethod(node, callee, receiver);
+    } else subject = yield* this.evaluate(node);
+    const value = subject.value;
+    if (typeof value === "string") {
+      // Text is walked character by character; there is no box to read
+      // from, so each one arrives as a value of its own.
+      const characters = [...value];
+      let i = 0;
+      return {
+        walked: subject,
+        next: () =>
+          i < characters.length
+            ? { value: characters[i++], source: subject.source }
+            : undefined,
+      };
+    }
+    const box = isReference(value) ? this.heap.get(value.id) : undefined;
+    if (box?.type === "array") {
+      let i = 0;
+      // The length is looked at again every time: entries added on the way
+      // are visited too, as in JavaScript.
+      return {
+        walked: subject,
+        next: () => {
+          if (i >= box.entries.size) return;
+          const key = String(i++);
+          return {
+            value: box.entries.get(key),
+            source: { kind: "heap", id: box.id, key },
+            read: { objectId: box.id, key },
+          };
+        },
+      };
+    }
+    if (box && isCollection(box.type)) {
+      // The interpreter's own Map iterator is live in exactly JavaScript's
+      // way: an entry added on the way is visited, one deleted before its
+      // turn is not.
+      const rows = box.entries.keys();
+      const collection = box.type;
+      const mode = view ?? (collection === "map" ? "entries" : "values");
+      return {
+        walked: subject,
+        next: () => {
+          const step = rows.next();
+          if (step.done) return;
+          const key = step.value;
+          const entry: Evaluated = {
+            value: box.entries.get(key),
+            source: { kind: "heap", id: box.id, key, collection },
+          };
+          const keyOf: Evaluated =
+            collection === "map"
+              ? {
+                  value: box.keys!.get(key),
+                  source: {
+                    kind: "heap",
+                    id: box.id,
+                    key,
+                    collection,
+                    part: "key",
+                  },
+                }
+              : entry;
+          if (mode === "entries")
+            return {
+              ...entry,
+              pair: { objectId: box.id, key: keyOf, value: entry },
+            };
+          const item = mode === "keys" ? keyOf : entry;
+          return { ...item, read: { objectId: box.id, key, collection } };
+        },
+      };
+    }
+    throw new InterpreterError(
+      `${formatValue(value, this.heapSnapshot())} is not iterable: the visualizer walks arrays, text, maps and sets.`,
+      this.line(node),
+      "TypeError",
+    );
+  }
+  /** A [key, value] pair the program holds: a real array in the heap. */
+  private pairBox(pair: NonNullable<WalkItem["pair"]>, node: t.Node) {
+    return this.allocate(
+      "array",
+      [
+        ["0", pair.key.value],
+        ["1", pair.value.value],
+      ],
+      node,
+    );
+  }
+  /** new Map(pairs) and new Set(values): an empty box, then entry by entry. */
+  private *makeCollection(
+    node: t.NewExpression,
+    value: ClassValue,
+  ): Run<Evaluated> {
+    const info = this.classTable.get(value.id)!;
+    const made = this.allocate(info.builtin as Collection, [], node, info);
+    const box = this.heap.get((made.value as Reference).id)!;
+    const given = node.arguments[0];
+    if (given && !t.isSpreadElement(given) && !t.isArgumentPlaceholder(given)) {
+      const walk = yield* this.walkable(given);
+      this.holding.push(walk.walked.value);
+      try {
+        for (let item = walk.next(); item; item = walk.next()) {
+          if (box.type === "set") {
+            const entry = item.pair ? item.pair.key : item;
+            if (box.entries.has(keyText(entry.value)))
+              this.findEntry(box, entry, "add", node);
+            else this.putEntry(box, entry, entry, node);
+            continue;
+          }
+          const [key, entryValue] = item.pair
+            ? [item.pair.key, item.pair.value]
+            : this.entryOf(item, node);
+          this.putEntry(box, key, entryValue, node);
+        }
+      } finally {
+        this.holding.pop();
+      }
+    }
+    return { value: made.value, source: { kind: "heap", id: box.id } };
+  }
+  /** An item of new Map([...]): a box whose entries 0 and 1 are read. */
+  private entryOf(item: Evaluated, node: t.Node): [Evaluated, Evaluated] {
+    const pair = isReference(item.value)
+      ? this.heap.get(item.value.id)
+      : undefined;
+    if (!pair)
+      throw new InterpreterError(
+        `Iterator value ${formatValue(item.value)} is not an entry object: new Map() needs [key, value] pairs.`,
+        this.line(node),
+        "TypeError",
+      );
+    const read = (key: string): Evaluated => {
+      const value = this.lookup(pair, key);
+      this.emit(
+        {
+          type: "property-read",
+          line: this.line(node),
+          objectId: pair.id,
+          key,
+          value,
+        },
+        node,
+      );
+      return { value, source: { kind: "heap", id: pair.id, key } };
+    };
+    return [read("0"), read("1")];
+  }
+  private static mapMethods = new Set([
+    "get",
+    "set",
+    "has",
+    "delete",
+    "clear",
+    "forEach",
+    "keys",
+    "values",
+    "entries",
+  ]);
+  private static setMethods = new Set([
+    "add",
+    "has",
+    "delete",
+    "clear",
+    "forEach",
+    "keys",
+    "values",
+    "entries",
+  ]);
+  /** JavaScript has them since 2025; the visualizer does not, yet. */
+  private static setAlgebra = new Set([
+    "union",
+    "intersection",
+    "difference",
+    "symmetricDifference",
+    "isSubsetOf",
+    "isSupersetOf",
+    "isDisjointFrom",
+  ]);
+  /** The methods of a Map and a Set, each one step or one row at a time. */
+  private *collectionMethod(
+    call: Call,
+    callee: Member,
+    name: string,
+    box: HeapBox,
+    target: Evaluated,
+  ): Run<Evaluated> {
+    const line = this.line(call);
+    const isMap = box.type === "map";
+    if (!isMap && Interpreter.setAlgebra.has(name))
+      return unsupported(call, `Set.prototype.${name}() is not available yet`);
+    const known = isMap ? Interpreter.mapMethods : Interpreter.setMethods;
+    if (!known.has(name))
+      throw new InterpreterError(
+        `${this.text(callee)} is not a function: a ${isMap ? "Map" : "Set"} has no method ${name}.`,
+        line,
+        "TypeError",
+      );
+    if (name === "keys" || name === "values" || name === "entries")
+      return unsupported(
+        call,
+        `${name}() hands back an iterator, which the visualizer does not model; spread it: [...${this.text(callee.object)}.${name}()]`,
+      );
+    const args = yield* this.evaluateArguments(call.arguments);
+    const nothing: Evaluated = {
+      value: undefined,
+      source: { kind: "code", line },
+    };
+    switch (name) {
+      case "get": {
+        const found = this.findEntry(box, args[0], "get", call);
+        return found.present
+          ? {
+              value: found.value,
+              source: {
+                kind: "heap",
+                id: box.id,
+                key: found.key,
+                collection: "map",
+              },
+            }
+          : { value: undefined, source: { kind: "evaluation" } };
+      }
+      case "has":
+        return {
+          value: this.findEntry(box, args[0], "has", call).present,
+          source: { kind: "evaluation" },
+        };
+      case "set":
+        this.putEntry(box, args[0] ?? nothing, args[1] ?? nothing, call);
+        return target;
+      case "add": {
+        const value = args[0] ?? nothing;
+        if (box.entries.has(keyText(value.value)))
+          this.findEntry(box, value, "add", call);
+        else this.putEntry(box, value, value, call);
+        return target;
+      }
+      case "delete": {
+        const key = keyText(args[0]?.value);
+        if (!box.entries.has(key)) {
+          this.findEntry(box, args[0], "delete", call);
+          return { value: false, source: { kind: "evaluation" } };
+        }
+        this.removeEntry(box, key, call);
+        return { value: true, source: { kind: "evaluation" } };
+      }
+      case "clear":
+        for (const key of [...box.entries.keys()])
+          this.removeEntry(box, key, call);
+        return nothing;
+      default:
+        return unsupported(call, "forEach on a Map or a Set");
+    }
   }
   /** `xs.length = 1`: an array can be cut short, never stretched into holes. */
   private setLength(object: HeapBox, result: Evaluated, node: t.Node) {
@@ -3313,6 +3726,8 @@ export class Interpreter {
       );
     }
     if (namespace === "JSON") return yield* this.json(call, name, computed);
+    if (namespace === "Map" || namespace === "Set")
+      return unsupported(call, `${namespace}.${name}() is not available yet`);
     if (namespace === "Promise") {
       const args = yield* this.evaluateArguments(call.arguments);
       const settled = (state: "fulfilled" | "rejected", value: Value) => {
@@ -3433,13 +3848,15 @@ export class Interpreter {
             line,
             "TypeError",
           );
+        // A Map's entries are not properties: it lists none.
+        const own = isCollection(object.type) ? [] : [...object.entries];
         // entries: one small [key, value] array per entry, then the list.
         const list =
           name === "keys"
-            ? [...object.entries.keys()]
+            ? own.map(([key]) => key)
             : name === "values"
-              ? [...object.entries.values()]
-              : [...object.entries].map(
+              ? own.map(([, value]) => value)
+              : own.map(
                   ([key, value]) =>
                     this.allocate(
                       "array",
@@ -3473,7 +3890,7 @@ export class Interpreter {
           const from = isReference(source.value)
             ? this.heap.get(source.value.id)
             : undefined;
-          if (!from) continue;
+          if (!from || isCollection(from.type)) continue;
           for (const [key, value] of [...from.entries])
             this.setProperty(
               object,
@@ -3618,6 +4035,8 @@ export class Interpreter {
       );
       return { value, source: { kind: "evaluation" } };
     }
+    if (object && isCollection(object.type))
+      return yield* this.collectionMethod(call, callee, name, object, target);
     if (!object || object.type !== "array")
       throw new InterpreterError(
         `Only arrays, text and numbers have methods in the visualizer, so far; ${this.text(callee.object)} is ${formatValue(target.value, this.heapSnapshot())}.`,
@@ -4548,6 +4967,8 @@ export class Interpreter {
             "TypeError",
           );
         const object = this.heap.get(v.id)!;
+        // A Map or a Set has no properties of its own to write: "{}".
+        if (isCollection(object.type)) return {};
         if (isFunctionValue(object.entries.get("toJSON")))
           return unsupported(call, "toJSON methods");
         path.add(v.id);
@@ -4686,6 +5107,8 @@ export class Interpreter {
     const object = isReference(from.value)
       ? this.heap.get(from.value.id)
       : undefined;
+    // A Map's entries are not properties: `{...m}` copies nothing.
+    if (object && into === "object" && isCollection(object.type)) return [];
     if (!object || (into === "array" && object.type !== "array"))
       throw new InterpreterError(
         `Only ${into === "array" ? "arrays" : "arrays and objects"} can be spread here; ${this.text(node.argument)} is ${formatValue(from.value, this.heapSnapshot())}.`,
@@ -4921,6 +5344,7 @@ export class Interpreter {
   ): string {
     if (!isReference(value)) return asText(value);
     const object = this.heap.get(value.id)!;
+    if (isCollection(object.type)) return `[object ${object.className}]`;
     if (object.type !== "array") {
       // Error.prototype.toString: "TypeError: message", or just the name.
       if (this.chainOf(object.classId).some((i) => i.builtin === "error")) {
@@ -4956,8 +5380,12 @@ export class Interpreter {
     if (isReference(value)) {
       if (objects.has(value.id)) return seen;
       objects.add(value.id);
-      for (const inner of this.heap.get(value.id)?.entries.values() ?? [])
+      const box = this.heap.get(value.id);
+      for (const inner of box?.entries.values() ?? [])
         this.reachableFrom(inner, seen, objects);
+      // A map holds its keys as strongly as its values.
+      for (const key of box?.keys?.values() ?? [])
+        this.reachableFrom(key, seen, objects);
       return seen;
     }
     if (!isFunctionValue(value)) return seen;
@@ -5242,6 +5670,9 @@ export class Interpreter {
           line,
           "TypeError",
         );
+      const builtin = this.classTable.get(target.value.id)?.builtin;
+      if (builtin === "map" || builtin === "set")
+        return yield* this.makeCollection(node, target.value);
       return yield* this.construct(
         node,
         target.value,
@@ -6451,7 +6882,9 @@ export class Interpreter {
       // is skipped; one added on the way is not visited. null, undefined and
       // numbers have no keys: the loop simply runs zero times.
       const keys = object
-        ? [...object.entries.keys()]
+        ? isCollection(object.type)
+          ? []
+          : [...object.entries.keys()]
         : typeof subject.value === "string"
           ? Array.from({ length: subject.value.length }, (_, n) => String(n))
           : [];
