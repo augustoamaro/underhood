@@ -4,5 +4,11 @@ import nextTs from "eslint-config-next/typescript";
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
-  globalIgnores([".next/**", "next-env.d.ts", "artifacts/**"]),
+  // The eval's classic-mistake programs are wrong on purpose.
+  globalIgnores([
+    ".next/**",
+    "next-env.d.ts",
+    "artifacts/**",
+    "docs/evals/*/programs/**",
+  ]),
 ]);

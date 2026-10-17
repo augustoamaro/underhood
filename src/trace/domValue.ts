@@ -38,3 +38,20 @@ export function domValue(node: DomNode): string {
         : "")
   );
 }
+
+/** Properties React sets as true or false, never as text. */
+const BOOLEAN_PROPS = new Set([
+  "checked",
+  "disabled",
+  "selected",
+  "readOnly",
+  "required",
+  "multiple",
+  "hidden",
+]);
+/** A committed attribute as the program wrote it: `checked` is a boolean. */
+export function attributeValue(name: string, value: string): string | boolean {
+  return BOOLEAN_PROPS.has(name) && (value === "true" || value === "false")
+    ? value === "true"
+    : value;
+}

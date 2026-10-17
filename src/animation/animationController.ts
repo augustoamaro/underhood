@@ -6,6 +6,7 @@ import {
   type Value,
   type RuntimeState,
 } from "../trace/events";
+import { attributeValue } from "../trace/domValue";
 
 export type Area =
   | "code"
@@ -230,7 +231,7 @@ function semanticTransfers(event: ExecutionEvent): Transfer[] {
             event.type === "dom-text"
               ? event.text
               : event.type === "dom-attribute"
-                ? event.value
+                ? attributeValue(event.name, event.value)
                 : `<${event.tag}>`,
           tone: event.type === "dom-remove" ? "rose" : "green",
         },

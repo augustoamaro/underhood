@@ -1,7 +1,8 @@
 // Checks four claims from the advanced review against real React 19 in jsdom.
-const path = require("path");
-const root = process.argv[2];
-const req = (m) => require(require.resolve(m, { paths: [root] }));
+// Run from the repository root: node docs/evals/2026-10-17-react-learning/react-facts.mjs "$PWD"
+import { createRequire } from "node:module";
+const root = process.argv[2] ?? process.cwd();
+const req = createRequire(`${root}/package.json`);
 const { JSDOM } = req("jsdom");
 const dom = new JSDOM("<!doctype html><div id=root></div>", { pretendToBeVisual: true });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, IS_REACT_ACT_ENVIRONMENT: true });

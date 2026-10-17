@@ -127,6 +127,9 @@ type Instance = {
     deps?: Value[];
     cleanup?: FunctionValue;
     due?: boolean;
+    /** Why the effect is due, told when it runs. */
+    reason?: "mount" | "every-render" | "changed";
+    changed?: { code: string; before: Value; after: Value };
   }[];
   cursor: number;
   dirty: boolean;
@@ -183,7 +186,7 @@ type ClassInfo = {
   fields: t.ClassProperty[];
   /** JavaScript's own: an error carries a message, a promise settles, a
       node of the page can take the focus. */
-  builtin?: "error" | "promise" | "dom" | Collection;
+  builtin?: "error" | "promise" | "dom" | "props" | Collection;
 };
 
 /** A key JavaScript treats as a whole number: an array index. */
@@ -867,14 +870,14 @@ export class Interpreter {
     }
     record.handled = true;
     const reaction = {
-      onFulfilled: this.makeNative("continua", ["valor"], (args) => {
+      onFulfilled: this.makeNative("resume", ["value"], (args) => {
         back(args[0]?.value, false);
         return {
           value: undefined,
           source: { kind: "code", line: this.line(node) },
         };
       }),
-      onRejected: this.makeNative("falha", ["motivo"], (args) => {
+      onRejected: this.makeNative("fail", ["reason"], (args) => {
         back(args[0]?.value, true);
         return {
           value: undefined,
@@ -1222,6 +1225,7 @@ export class Interpreter {
       environment: this.environment,
       methods: new Map(),
       fields: [],
+      builtin: "props",
     });
     const outer = this.rendering;
     this.rendering = instance;
@@ -1463,7 +1467,7 @@ export class Interpreter {
       };
       // Made once: the same function on every render, as React promises,
       // so a child given it sees the same prop.
-      slot.fn = this.makeNative("setState", ["valor"], (args, node) => {
+      slot.fn = this.makeNative("setState", ["value"], (args, node) => {
         if (this.rendering)
           throw new InterpreterError(
             `${instance.node.name} sets its state while it renders, which asks for another render, and another. Set state in a handler instead.`,
@@ -1490,6 +1494,9 @@ export class Interpreter {
             index,
             value: next,
             ...(same ? { same: true } : {}),
+            ...(same && isReference(next)
+              ? { sameBox: this.boxKind(next) }
+              : {}),
           },
           node,
         );
@@ -1612,8 +1619,10 @@ export class Interpreter {
     let batch = new Set<Instance>();
     for (let round = 0; this.instances.some((i) => i.dirty); round++) {
       if (round >= 25)
+        // A render cannot set state here (that throws), so what loops is
+        // an effect: React's own message for it.
         throw new ToolLimitError(
-          "Too many re-renders. A render keeps asking for another one.",
+          "Maximum update depth exceeded. An effect sets state after every render, so React renders again, and again. Give the effect a dependency list, or keep its dependencies from changing on every render.",
         );
       for (const dirty of this.instances.filter((i) => i.dirty))
         yield* this.eagerState(dirty);
@@ -1816,15 +1825,37 @@ export class Interpreter {
         fn,
         deps,
         due: true,
+        reason: "mount",
       });
     else {
       // Same dependencies as last render: nothing to do this time.
       const same = this.sameDeps(deps, slot.deps);
+      slot.changed = undefined;
+      slot.reason = deps ? "changed" : "every-render";
+      if (deps && slot.deps && !same) {
+        const at = deps.findIndex((d, i) => !sameValue(d, slot.deps![i]));
+        const list = call.arguments[1];
+        const written =
+          at >= 0 && t.isArrayExpression(list) ? list.elements[at] : null;
+        if (written)
+          slot.changed = {
+            code: this.text(written),
+            before: slot.deps[at],
+            after: deps[at],
+          };
+      }
       slot.fn = fn;
       slot.deps = deps;
       slot.due = !same;
     }
     return { value: undefined, source: { kind: "code", line } };
+  }
+  /** What kind of box a reference points to, to say how to make a new one. */
+  private boxKind(value: Reference): "array" | "object" | "map" | "set" {
+    const type = this.heap.get(value.id)?.type;
+    return type === "array" || type === "map" || type === "set"
+      ? type
+      : "object";
   }
   /** A dependency list's values; undefined when there is no array. */
   private depsOf(value: Value): Value[] | undefined {
@@ -1892,6 +1923,13 @@ export class Interpreter {
     );
     return { value: slot.value, source: { kind: "code", line } };
   }
+  /** Which effect of its component this hook is, counting effects only. */
+  private effectCount(instance: Instance, index: number) {
+    const effects = instance.hooks
+      .map((hook, i) => (hook.kind === "effect" ? i : -1))
+      .filter((i) => i >= 0);
+    return { ordinal: effects.indexOf(index) + 1, count: effects.length };
+  }
   private *cleanUp(instance: Instance, index: number): Run<void> {
     const hook = instance.hooks[index];
     const cleanup = hook.cleanup!;
@@ -1903,6 +1941,7 @@ export class Interpreter {
         line: this.line(node),
         name: instance.node.name,
         index,
+        ...this.effectCount(instance, index),
       },
       node,
     );
@@ -1927,6 +1966,9 @@ export class Interpreter {
             line: this.line(node),
             name: instance.node.name,
             index,
+            ...this.effectCount(instance, index),
+            reason: hook.reason ?? "mount",
+            ...(hook.changed ? { changed: hook.changed } : {}),
           },
           node,
         );
@@ -2486,7 +2528,7 @@ export class Interpreter {
   /** A new promise box, pending, with its record beside it. */
   private makePromise(node: t.Node): Reference {
     const info = this.classTable.get(this.promiseClass().id)!;
-    const made = this.allocate("object", [["estado", "pending"]], node, info);
+    const made = this.allocate("object", [["state", "pending"]], node, info);
     const ref = made.value as Reference;
     this.promises.set(ref.id, {
       state: "pending",
@@ -2516,13 +2558,13 @@ export class Interpreter {
     const box = this.heap.get(promise.id)!;
     this.setProperty(
       box,
-      "estado",
+      "state",
       { value: state, source: { kind: "code", line: this.line(node) } },
       node,
     );
     this.setProperty(
       box,
-      "valor",
+      "value",
       { value, source: { kind: "code", line: this.line(node) } },
       node,
     );
@@ -2539,7 +2581,7 @@ export class Interpreter {
     const record = this.promises.get(inner.id)!;
     record.handled = true;
     const reaction = {
-      onFulfilled: this.makeNative("resolve", ["valor"], (args) => {
+      onFulfilled: this.makeNative("resolve", ["value"], (args) => {
         this.settle(
           outer,
           preserved?.state ?? "fulfilled",
@@ -2551,7 +2593,7 @@ export class Interpreter {
           source: { kind: "code", line: this.line(node) },
         };
       }),
-      onRejected: this.makeNative("reject", ["motivo"], (args) => {
+      onRejected: this.makeNative("reject", ["reason"], (args) => {
         this.settle(outer, "rejected", args[0]?.value, node);
         return {
           value: undefined,
@@ -2920,7 +2962,7 @@ export class Interpreter {
       // two functions that settle this box whenever they are called.
       yield* this.callFunction(node as unknown as Call, executor, [
         {
-          value: this.makeNative("resolve", ["valor"], (given) => {
+          value: this.makeNative("resolve", ["value"], (given) => {
             this.settle(promise, "fulfilled", given[0]?.value, node);
             return {
               value: undefined,
@@ -2930,7 +2972,7 @@ export class Interpreter {
           source: { kind: "code", line: this.line(node) },
         },
         {
-          value: this.makeNative("reject", ["motivo"], (given) => {
+          value: this.makeNative("reject", ["reason"], (given) => {
             this.settle(promise, "rejected", given[0]?.value, node);
             return {
               value: undefined,
@@ -3092,6 +3134,15 @@ export class Interpreter {
         objectId: id,
         objectType: type,
         className: instanceOf?.name,
+        ...(instanceOf?.builtin === "props" ||
+        this.chainOf(instanceOf?.id).some((info) => info.builtin === "dom")
+          ? {
+              builtin:
+                instanceOf?.builtin === "props"
+                  ? ("props" as const)
+                  : ("dom" as const),
+            }
+          : {}),
         value,
       },
       node,
@@ -3882,14 +3933,14 @@ export class Interpreter {
           if (!record) return done("fulfilled", item);
           record.handled = true;
           const reaction = {
-            onFulfilled: this.makeNative("recebe", ["valor"], (given) => {
+            onFulfilled: this.makeNative("receive", ["value"], (given) => {
               done("fulfilled", given[0]?.value);
               return {
                 value: undefined,
                 source: { kind: "code" as const, line },
               };
             }),
-            onRejected: this.makeNative("falha", ["motivo"], (given) => {
+            onRejected: this.makeNative("fail", ["reason"], (given) => {
               done("rejected", given[0]?.value);
               return {
                 value: undefined,

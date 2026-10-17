@@ -79,8 +79,8 @@ describe("a promise is a box that settles", () => {
     );
     const promise = state.heap.find((o) => o.className === "Promise")!;
     expect(promise.entries).toEqual([
-      { key: "estado", value: "fulfilled" },
-      { key: "valor", value: 42 },
+      { key: "state", value: "fulfilled" },
+      { key: "value", value: 42 },
     ]);
   });
   it("runs the function it was given at once, and the reactions later", () => {

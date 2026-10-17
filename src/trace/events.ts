@@ -287,6 +287,8 @@ type EventPayload =
       type: "heap-allocate";
       /** The class of a new instance, when it has one. */
       className?: string;
+      /** A box React or the page makes, not an instance of the program's class. */
+      builtin?: "props" | "dom";
       objectId: string;
       objectType: HeapObject["type"];
       value: Reference;
@@ -408,6 +410,8 @@ type EventPayload =
       value: Value;
       /** The value it already has, by Object.is: React asks for no render. */
       same?: boolean;
+      /** What that same value is, when it is a box: how to make a new one. */
+      sameBox?: "array" | "object" | "map" | "set";
       /** useReducer's dispatch: the value is an action, not the new state. */
       dispatch?: boolean;
     }
@@ -419,8 +423,25 @@ type EventPayload =
       typed?: string;
       checked?: boolean;
     }
-  | { type: "effect-run"; name: string; index: number }
-  | { type: "effect-cleanup"; name: string; index: number }
+  | {
+      type: "effect-run";
+      name: string;
+      index: number;
+      /** Which effect of its component, counting effects only, and how many. */
+      ordinal: number;
+      count: number;
+      /** Why it is due: the first commit, no dependency list, or one changed. */
+      reason: "mount" | "every-render" | "changed";
+      /** The dependency that changed, as the program wrote it. */
+      changed?: { code: string; before: Value; after: Value };
+    }
+  | {
+      type: "effect-cleanup";
+      name: string;
+      index: number;
+      ordinal: number;
+      count: number;
+    }
   | { type: "dom-move"; nodeId: string; tag: string; to: number }
   | { type: "wait-interaction" }
   | { type: "submit-reload"; target: string }

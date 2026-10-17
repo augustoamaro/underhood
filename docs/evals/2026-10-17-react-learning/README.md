@@ -17,7 +17,7 @@ Nenhuma correção foi aplicada ao produto.
 1. **Percurso.** O Chrome dos agentes, controlado pelo browser-harness em `http://127.0.0.1:3117/` a 1440×900, percorreu os 12 exemplos React passo a passo, na ordem do seletor, e interagiu com a página como um aluno faria: cliques, digitação, checkbox, select e envio do formulário. Também percorreu seis programas com erros clássicos, que estão em [`programs/`](programs/). A cada passo foram guardados a linha, a explicação, os chips de mudança, o texto dos cards Components, DOM, Browser e Console, e uma captura (2.362 passos no total).
 2. **Corte do texto.** O quanto de cada explicação cabe na tela foi medido na própria caixa do app, com a largura real de cada passo (de 492 a 636 px a 1440). A medida bate com as capturas, com diferença de poucos caracteres.
 3. **Três revisores.** Cada um representava um leitor e recebeu só o percurso gravado e as capturas, sem acesso ao código. Os relatórios completos, em inglês, estão em [`reviews/`](reviews/).
-4. **Conferência.** Cada achado dos revisores foi conferido no app ou nos registros. As afirmações sobre o React real foram testadas com React 19.3 em jsdom ([`react-facts.cjs`](react-facts.cjs); rodar com `node docs/evals/2026-10-17-react-learning/react-facts.cjs "$PWD"` na raiz).
+4. **Conferência.** Cada achado dos revisores foi conferido no app ou nos registros. As afirmações sobre o React real foram testadas com React 19.3 em jsdom ([`react-facts.mjs`](react-facts.mjs); rodar com `node docs/evals/2026-10-17-react-learning/react-facts.mjs "$PWD"` na raiz).
 
 **Limites:**
 
@@ -118,7 +118,7 @@ Em `m2-effect-no-deps`, clicar em **other** faz o efeito rodar de novo (passo 12
 
 ### L4 — O commit afirma coisas que o React real contradiz
 
-Conferido com React 19.3 ([`react-facts.cjs`](react-facts.cjs)):
+Conferido com React 19.3 ([`react-facts.mjs`](react-facts.mjs)):
 
 1. **Quando o `ref` é ligado.** Em `Refs`, `field.current` recebe o `<input>` no passo 22, antes de "Commit: create `<input>`" (passo 23) e antes de o `<button>` existir (passo 24). No React, o ref é ligado depois de todas as mudanças do commit, quando os irmãos já estão na página (resultado do script: `button already in DOM: true`).
 2. **A página montada nó a nó.** No primeiro render, o Browser mostra "Hello, Ana" sozinho antes de o `<p>` existir. No React, os nós do primeiro render são criados fora da página e inseridos de uma vez, e o navegador só pinta depois do commit. Desacelerar o commit é legítimo, desde que esteja sinalizado.

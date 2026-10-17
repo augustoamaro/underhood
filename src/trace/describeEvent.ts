@@ -6,6 +6,7 @@ import {
   formatValue as f,
   type ExecutionEvent,
 } from "./events";
+import { attributeValue } from "./domValue";
 /** Code inside the words: `name`, `0 + 1`. The Rich component sets it in
     the code face; plain() takes the marks out for a title attribute. */
 const c = (code: string) => `\`${code}\``;
@@ -235,6 +236,15 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           };
     }
     case "heap-allocate":
+      if (event.builtin === "props")
+        return {
+          title: `Create the \`props\` object in the heap: \`${event.objectId}\`.`,
+          detail:
+            "React gathers every prop the component gets into one object, and hands it to the function as its first argument.",
+          label: "Create object",
+          tone: "violet",
+          route: ["Code", "Heap"],
+        };
       return {
         title: `Create ${
           event.className
@@ -248,9 +258,11 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
             ? "A Map keeps entries by key. Finding one by its key takes one step, however many there are."
             : event.objectType === "set"
               ? "A Set keeps each value once. Asking whether one is there takes one step."
-              : event.className
-                ? `A box of its own, shaped by \`${event.className}\`. The methods are not in it: they live with the class, and every box of that class shares them.`
-                : "Arrays and objects do not fit inside a variable. They live in the heap, and what gets passed around is a reference to them: the way to reach that box.",
+              : event.builtin === "dom"
+                ? "It stands for a node on the page, so the program can reach the real node: through the event's target, or a ref."
+                : event.className
+                  ? `A box of its own, shaped by \`${event.className}\`. The methods are not in it: they live with the class, and every box of that class shares them.`
+                  : "Arrays and objects do not fit inside a variable. They live in the heap, and what gets passed around is a reference to them: the way to reach that box.",
         label: "Create object",
         tone: "violet",
         route: ["Code", "Heap"],
@@ -552,13 +564,24 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           tone: "amber",
           route: ["Handler", "React"],
         };
-      if (event.same)
+      if (event.same) {
+        const box = SAME_BOX[event.sameBox ?? "object"];
         return {
           title: `\`${event.name}\` already has this same value: no new render.`,
           detail: isReference(event.value)
-            ? "React compares the new value with the old one using `Object.is`. An array or object changed in place is still the same box, so React sees nothing new. Make a new one instead: `[...items, next]`."
+            ? `React compares the new value with the old one using \`Object.is\`. ${box.what} changed in place is still the same box, so React sees nothing new. Make a new one instead: ${box.fix}.`
             : "React compares the new value with the old one using `Object.is`. Nothing changed, so nothing renders.",
           label: "Same state",
+          tone: "amber",
+          route: ["Handler", "React"],
+        };
+      }
+      if (isFunctionValue(event.value))
+        return {
+          title: `Ask React for a new render of \`${event.name}\`, with an updater function.`,
+          detail:
+            "React keeps the function in the queue and calls it during the next render, with the newest value. This render's value stays what it is.",
+          label: "Queue state",
           tone: "amber",
           route: ["Handler", "React"],
         };
@@ -611,16 +634,22 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       };
     case "effect-run":
       return {
-        title: `Run effect #${event.index + 1} of \`${event.name}\`, now that the page is up to date.`,
+        title: `Run ${effectName(event)}, now that the page is up to date.`,
         detail:
-          "An effect never runs during the render. React waits until the page matches the description, then runs the effects whose dependencies changed (all of them, the first time).",
+          event.reason === "mount"
+            ? "An effect never runs during the render. After the first commit, React runs every effect once."
+            : event.reason === "every-render"
+              ? "This effect has no dependency list, so React runs it after every render, whatever changed."
+              : event.changed
+                ? `React compared its dependencies with the last render's: \`${event.changed.code}\` went from \`${f(event.changed.before)}\` to \`${f(event.changed.after)}\`, so the effect runs again.`
+                : "One of its dependencies changed since the last render, so the effect runs again.",
         label: "Run effect",
         tone: "violet",
         route: ["React", "Effect"],
       };
     case "effect-cleanup":
       return {
-        title: `Clean up effect #${event.index + 1} of \`${event.name}\`.`,
+        title: `Clean up ${effectName(event)}.`,
         detail:
           "What the effect returned last time runs now: before the effect runs again, or because the component is leaving the page.",
         label: "Clean up effect",
@@ -640,14 +669,14 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title: `Commit: the text \`${JSON.stringify(event.previous)}\` becomes \`${JSON.stringify(event.text)}\`.`,
         detail:
-          "React compared the new description with the last one. Everything else matched, so this text is the only thing it touches on the page.",
+          "React compared the new description with the last one and changes only the nodes that differ. This text is one of them.",
         label: "Update text",
         tone: "green",
         route: ["Components", "Browser"],
       };
     case "dom-attribute":
       return {
-        title: `Commit: set \`${event.name}\` to \`${JSON.stringify(event.value)}\`.`,
+        title: `Commit: set \`${event.name}\` to \`${shownAttribute(event.name, event.value)}\`.`,
         detail:
           "The node stays; only this attribute differs from the last render.",
         label: "Update attribute",
@@ -797,4 +826,23 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         route: ["Code", "Complete"],
       };
   }
+}
+
+/** How to make a new box instead of changing the old one in place. */
+const SAME_BOX = {
+  array: { what: "An array", fix: "`[...items, next]`" },
+  object: { what: "An object", fix: "`{ ...item, key: value }`" },
+  map: { what: "A Map", fix: "`new Map(old)`, then change the copy" },
+  set: { what: "A Set", fix: "`new Set(old)`, then change the copy" },
+};
+/** An effect by its place among its component's effects: hooks are not counted. */
+function effectName(event: { name: string; ordinal: number; count: number }) {
+  return event.count === 1
+    ? `\`${event.name}\`'s effect`
+    : `effect ${event.ordinal} of ${event.count} in \`${event.name}\``;
+}
+/** `true`, not `"true"`: checked and disabled are booleans. */
+function shownAttribute(name: string, value: string) {
+  const shown = attributeValue(name, value);
+  return typeof shown === "boolean" ? String(shown) : JSON.stringify(shown);
 }
