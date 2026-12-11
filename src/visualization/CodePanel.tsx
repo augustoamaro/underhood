@@ -78,6 +78,21 @@ function FocusedLine({
     for (const s of substitutions) {
       if (s.start < from || s.end > to) continue;
       parts.push(...highlight(line.slice(at, s.start), at));
+      if (s.keep) {
+        // The name stays as written; the box it reaches is a mark beside it.
+        parts.push(
+          ...highlight(line.slice(s.start, s.end), s.start),
+          <mark
+            key={`r${s.start}`}
+            className="code-reaches"
+            title={`${line.slice(s.start, s.end)} leads to ${s.text}`}
+          >
+            {s.text}
+          </mark>,
+        );
+        at = s.end;
+        continue;
+      }
       parts.push(
         <mark
           key={`s${s.start}`}

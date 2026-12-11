@@ -1,4 +1,11 @@
-import { formatValue, type ExecutionEvent, type TraceStep } from "./events";
+import {
+  formatValue,
+  isClassValue,
+  isFunctionValue,
+  isReference,
+  type ExecutionEvent,
+  type TraceStep,
+} from "./events";
 
 /**
  * What the marked code turns into once this step is done: a name becomes its
@@ -21,7 +28,31 @@ export function substitution(event?: ExecutionEvent): string | undefined {
   }
 }
 
-export type LineSubstitution = { start: number; end: number; text: string };
+/**
+ * What a name the learner wrote becomes on the line. A value takes its place;
+ * a function keeps it (`setN(1)`, never `ƒ setState(value)(1)`); a name that
+ * reaches a box keeps it too, with the box's id beside it (`same` #1), so the
+ * line still reads as written while it says where the name leads.
+ */
+function rewrite(
+  event: ExecutionEvent,
+): { text: string; keep?: true } | undefined {
+  if (event.type === "read" || event.type === "property-read") {
+    const value = event.value;
+    if (isFunctionValue(value) || isClassValue(value)) return undefined;
+    if (isReference(value)) return { text: value.id, keep: true };
+  }
+  const text = substitution(event);
+  return text === undefined ? undefined : { text };
+}
+
+export type LineSubstitution = {
+  start: number;
+  end: number;
+  text: string;
+  /** The code stays as written, and `text` is a mark beside it. */
+  keep?: true;
+};
 
 /**
  * Everything the current visit to a line has worked out so far, as
@@ -60,8 +91,8 @@ export function lineSubstitutions(
       active = active.filter((s) => s.start !== span.start);
       continue;
     }
-    const text = i < index || settled ? substitution(event) : undefined;
-    if (text === undefined) continue;
+    const rewritten = i < index || settled ? rewrite(event) : undefined;
+    if (rewritten === undefined) continue;
     if (
       active.some(
         (s) =>
@@ -74,7 +105,7 @@ export function lineSubstitutions(
     active = active.filter(
       (s) => !(span.start <= s.start && s.end <= span.end),
     );
-    active.push({ ...span, text });
+    active.push({ ...span, ...rewritten });
   }
   return active.sort((a, b) => a.start - b.start);
 }
@@ -85,7 +116,8 @@ export function applySubstitutions(
   let out = "",
     at = 0;
   for (const s of substitutions) {
-    out += line.slice(at, s.start) + s.text;
+    out +=
+      line.slice(at, s.start) + (s.keep ? line.slice(s.start, s.end) : s.text);
     at = s.end;
   }
   return out + line.slice(at);

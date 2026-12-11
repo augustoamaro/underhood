@@ -239,6 +239,17 @@
   box-shadow: none;
   background: color-mix(in srgb, var(--amber) 15%, transparent);
 }
+/* A name that leads to a box keeps its place; the box's id rides beside it. */
+.code-reaches {
+  margin-left: 2px;
+  padding: 0 3px;
+  border-radius: var(--radius-sm);
+  background: var(--ref-surface);
+  color: var(--ref-text);
+  font-size: 0.8em;
+  vertical-align: 0.15em;
+  cursor: help;
+}
 
 /* The way back up a loop, drawn in the gutter of the code card itself. */
 .loop-rail {
