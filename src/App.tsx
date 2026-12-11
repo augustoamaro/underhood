@@ -663,7 +663,19 @@ export default function App() {
               </div>
             </div>
             {!editing && <ReferenceArrows revision={`${revision}-${index}`} />}
-            {!editing && <MovingValue key={`${revision}-${index}`} />}
+            {!editing && (
+              <MovingValue
+                key={`${revision}-${index}`}
+                step={
+                  event && {
+                    name: describeEvent(event).label,
+                    line: event.line
+                      ? code.split("\n")[event.line - 1]?.trim()
+                      : undefined,
+                  }
+                }
+              />
+            )}
           </main>
           <HelpDialog
             open={helpOpen}

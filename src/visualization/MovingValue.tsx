@@ -32,10 +32,12 @@ function RailPacket({
   connection,
   transfer,
   index,
+  step,
 }: {
   connection: Connection;
   transfer: Transfer;
   index: number;
+  step?: Caption;
 }) {
   const journey = useJourney();
   const progress = useTransform(journey.elapsed, (t) =>
@@ -122,18 +124,24 @@ function RailPacket({
             className={`rail-packet ${journey.phase === "source" ? "packet-docked" : ""} ${journey.phase === "receive" ? "packet-dissolving" : ""}`}
             style={{ x, y }}
           >
-            <span className="packet-grip" />
-            <span className="packet-label">{transfer.label}</span>
             <code>
               <Arrowed>{transferValue(transfer)}</Arrowed>
             </code>
-            <span className="packet-grip" />
+            {step && (
+              <span className="packet-caption">
+                <b>{step.name}</b>
+                {step.line && <span>{step.line}</span>}
+              </span>
+            )}
           </motion.div>
         )}
     </div>
   );
 }
-export function MovingValue() {
+/** What the moving value says about its step: the step's name, and the
+    line it is on. */
+type Caption = { name: string; line?: string };
+export function MovingValue({ step }: { step?: Caption }) {
   const journey = useJourney();
   const transfer = journey.transfers[journey.active];
   const [measured, setMeasured] = useState<{
@@ -394,6 +402,7 @@ export function MovingValue() {
         connection={measured.connection}
         transfer={transfer}
         index={journey.active}
+        step={step}
       />
     </div>
   );

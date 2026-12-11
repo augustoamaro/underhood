@@ -262,8 +262,8 @@
 .rail-current {
   fill: none;
   stroke: currentColor;
-  stroke-width: 2px;
-  stroke-linecap: square;
+  stroke-width: 3px;
+  stroke-linecap: round;
 }
 .rail-socket {
   fill: var(--card);
@@ -303,54 +303,59 @@
   border-color: currentColor;
   background: color-mix(in srgb, currentColor 10%, var(--raised));
 }
+/* The value on its way: the one thing on screen in full colour, with the
+   step's name under it. */
 .rail-packet {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
   position: absolute;
   top: 0;
   left: 0;
   translate: -50% -50%;
-  border: 1px solid currentColor;
-  border-radius: var(--radius-md);
-  background: var(--hover);
+  border-radius: 10px;
+  background: currentColor;
   box-shadow:
-    0 0 0 3px var(--card),
-    0 7px 22px #0008;
-  padding: 7px 5px;
+    0 0 0 6px color-mix(in srgb, currentColor 16%, transparent),
+    0 10px 24px #000a;
+  padding: 0 12px;
   white-space: nowrap;
-  min-width: 54px;
-  max-width: 220px;
-  height: 38px;
+  min-width: 46px;
+  max-width: 240px;
+  height: 42px;
   will-change: transform;
 }
 .rail-packet code {
-  font: 600 var(--size-body) var(--mono);
+  font: 600 22px var(--mono);
+  color: var(--on-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.packet-caption {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  font: 600 var(--size-caption) / 1.4 var(--sans);
   color: var(--text);
+  text-shadow:
+    0 0 3px var(--ground),
+    0 0 8px var(--ground);
+}
+.packet-caption span {
+  max-width: 260px;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.packet-label {
-  font: var(--size-caption) var(--mono);
-  max-width: 65px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.packet-grip {
-  width: 3px;
-  height: 13px;
-  background: repeating-linear-gradient(
-    to bottom,
-    currentColor 0 1px,
-    transparent 1px 4px
-  );
-  opacity: 0.6;
-  flex-shrink: 0;
+  font: 400 var(--size-caption) / 1.4 var(--mono);
+  color: var(--text-3);
 }
 .packet-docked {
   box-shadow:
-    0 0 0 3px var(--card),
-    0 0 18px color-mix(in srgb, currentColor 25%, transparent);
+    0 0 0 8px color-mix(in srgb, currentColor 22%, transparent),
+    0 10px 24px #000a;
 }
 @media (max-width: 720px) {
   .transfer-dock {
@@ -435,9 +440,14 @@
     z-index: 8;
   }
   .rail-packet {
-    max-width: 116px;
+    max-width: 140px;
+    height: 36px;
+    padding-inline: 10px;
   }
-  .packet-label {
+  .rail-packet code {
+    font-size: 18px;
+  }
+  .packet-caption span {
     display: none;
   }
 }
