@@ -1,0 +1,438 @@
+/* React mode's stage (UH-57): no pan, no zoom. The rail and the step on top,
+   what React does on the left, the page on the right, and every other card
+   in the strip at the side until it is opened or the step cites it. */
+
+.react-stage {
+  --strip: 62px;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) var(--strip);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas:
+    "rail rail strip"
+    "caption caption strip"
+    "left page strip";
+  gap: 12px;
+  padding: 12px 0 12px 12px;
+  background: var(--shell);
+}
+.stage-rail {
+  grid-area: rail;
+  min-width: 0;
+  padding: 2px 4px 0;
+}
+.stage-caption {
+  grid-area: caption;
+  min-width: 0;
+}
+.stage-left {
+  grid-area: left;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  /* The components take what they need, up to two fifths; the code the rest. */
+  grid-template-rows: fit-content(40%) minmax(0, 1fr);
+  gap: 12px;
+}
+.react-stage[data-editing="true"] .stage-left {
+  grid-template-rows: minmax(0, 1fr);
+}
+.react-stage[data-editing="true"] .stage-map {
+  display: none;
+}
+.stage-page {
+  grid-area: page;
+}
+/* Each card fills its place and scrolls inside it. */
+.stage-slot,
+.stage-drawer {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.stage-slot > .runtime-card,
+.stage-drawer > .runtime-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.stage-slot > .runtime-card > .panel,
+.stage-drawer > .runtime-card > .panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.stage-drawer > .runtime-card > .panel {
+  overflow: auto;
+  border-color: var(--line-strong);
+}
+/* A card the learner opened is read whole, on the path or not. */
+.stage-drawer > .runtime-card.card-dimmed {
+  opacity: 1;
+  filter: none;
+}
+.react-stage .code-panel {
+  min-height: 0;
+  border-color: var(--line-strong);
+}
+.react-stage .code-scroll {
+  min-height: 0;
+  max-height: none;
+}
+.react-stage .components-panel,
+.react-stage .browser-panel {
+  min-height: 0;
+}
+/* Origin and destination sit on the card's edge, as a legend does: the
+   stage has no room above a card. */
+.react-stage .card-role {
+  top: -10px;
+  left: 12px;
+  z-index: 3;
+  padding: 1px 7px;
+}
+
+/* The step, under the rail: the same card as at the bottom, in a frame. */
+.stage-caption .current-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 16px;
+  row-gap: 6px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+.stage-caption .step-changes,
+.stage-caption .event-route {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.stage-caption .step-changes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 46ch;
+  max-height: 53px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+/* Here the rest of a long explanation opens downwards, over the stage. */
+.stage-caption .step-words-whole {
+  top: -8px;
+  bottom: auto;
+  padding: 8px 64px 10px 10px;
+  box-shadow: 0 12px 32px #0008;
+}
+.stage-caption .step-words-box[data-open="true"] .step-words-more {
+  top: 0;
+  bottom: auto;
+}
+.hud-bottom[data-stage="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* The toolbar already counts the steps: the stage keeps only the track. */
+.hud-bottom[data-stage="true"] .timeline-head {
+  display: none;
+}
+.hud-bottom[data-stage="true"] .timeline-panel {
+  padding-block: 8px 10px;
+}
+
+/* The strip: a tab for each card that waits. */
+.stage-strip {
+  grid-area: strip;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 0 6px;
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.strip-tab {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 9px 2px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--text-3);
+  font: 500 var(--size-caption) / 1.15 var(--sans);
+  text-align: center;
+  transition:
+    background-color 0.18s,
+    color 0.18s;
+}
+.strip-tab:hover {
+  background: var(--hover);
+  color: var(--text-2);
+}
+.strip-tab[data-cited] {
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+  color: var(--text);
+}
+.strip-tab[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+.strip-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+/* A card the strip brought forward: over the page, never over the rail,
+   the step or the code. */
+.stage-drawer {
+  grid-area: page;
+  z-index: 20;
+  position: relative;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 18px 50px #000b;
+}
+.drawer-close {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--text-2);
+}
+.drawer-close:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+/* The rail: six stops, a line through them that fills up to where React is,
+   in the colour of that stop. */
+.phase-rail-wrap {
+  min-width: 0;
+}
+.phase-rail {
+  --rail-tone: var(--text-2);
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.phase-rail::before,
+.phase-rail::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: calc(100% / 12);
+  height: 2px;
+  border-radius: 1px;
+}
+.phase-rail::before {
+  right: calc(100% / 12);
+  background: var(--line);
+}
+.phase-rail::after {
+  width: calc((100% - 100% / 6) * var(--rail-fill, 0));
+  background: var(--rail-tone);
+  transition:
+    width 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 0.3s;
+}
+.phase-rail[data-tone="render"],
+.phase-rail[data-tone="compare"] {
+  --rail-tone: var(--blue);
+}
+.phase-rail[data-tone="commit"] {
+  --rail-tone: var(--green);
+}
+.phase-rail[data-tone="effects"] {
+  --rail-tone: var(--violet);
+}
+.phase-rail[data-active="false"] {
+  opacity: 0.55;
+}
+.rail-stop {
+  --stop: var(--text-2);
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+}
+.rail-stop[data-phase="render"],
+.rail-stop[data-phase="compare"] {
+  --stop: var(--blue);
+}
+.rail-stop[data-phase="commit"] {
+  --stop: var(--green);
+}
+.rail-stop[data-phase="effects"] {
+  --stop: var(--violet);
+}
+.rail-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--shell);
+  color: var(--text-3);
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    color 0.25s;
+}
+.rail-stop[data-state="done"] .rail-dot {
+  border-color: var(--stop);
+  color: var(--stop);
+}
+.rail-stop[data-state="current"] .rail-dot {
+  border-color: var(--stop);
+  background: var(--stop);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--stop) 22%, transparent);
+  animation: rail-arrive 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.rail-stop[data-state="skipped"] .rail-dot {
+  border-style: dashed;
+}
+.rail-name {
+  font: 600 var(--size-ui) / 1.3 var(--sans);
+  color: var(--text-3);
+}
+.rail-stop[data-state="done"] .rail-name,
+.rail-stop[data-state="current"] .rail-name {
+  color: var(--text);
+}
+.rail-meta {
+  max-width: 100%;
+  min-height: 1.3em;
+  overflow: hidden;
+  font: var(--size-caption) / 1.3 var(--sans);
+  color: var(--text-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rail-stop[data-state="current"] .rail-meta {
+  color: var(--stop);
+}
+.rail-now {
+  display: none;
+}
+@keyframes rail-arrive {
+  from {
+    transform: scale(0.8);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phase-rail::after,
+  .rail-dot,
+  .strip-tab {
+    transition: none;
+  }
+  .rail-stop[data-state="current"] .rail-dot {
+    animation: none;
+  }
+}
+
+/* Phones: one column that scrolls, the rail as dots with the stop named
+   under them, and the strip as a row. */
+@media (max-width: 720px) {
+  .react-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    overflow-y: auto;
+  }
+  .stage-left {
+    display: contents;
+  }
+  .stage-map {
+    order: 1;
+    min-height: 170px;
+  }
+  .stage-page {
+    order: 2;
+    min-height: 280px;
+  }
+  .stage-code {
+    order: 3;
+    min-height: 320px;
+  }
+  .stage-strip {
+    order: 4;
+    flex-direction: row;
+    flex-shrink: 0;
+    padding: 6px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    overflow-x: auto;
+  }
+  .strip-tab {
+    flex: 0 0 64px;
+  }
+  .stage-drawer {
+    position: fixed;
+    inset: auto 8px 8px;
+    height: 62dvh;
+    z-index: 60;
+  }
+  .drawer-close {
+    top: 8px;
+    right: 8px;
+  }
+  .stage-drawer .panel-heading {
+    padding-right: 44px;
+  }
+  .rail-name,
+  .rail-meta {
+    display: none;
+  }
+  .rail-dot {
+    width: 24px;
+    height: 24px;
+  }
+  .rail-dot svg {
+    width: 12px;
+    height: 12px;
+  }
+  .phase-rail::before,
+  .phase-rail::after {
+    top: 11px;
+  }
+  .rail-now {
+    display: block;
+    margin: 6px 0 0;
+    font: var(--size-caption) / 1.3 var(--sans);
+    color: var(--text-2);
+    text-align: center;
+  }
+  .rail-now b {
+    font-weight: 600;
+    color: var(--text);
+  }
+}

@@ -8,6 +8,7 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
+  type Ref,
 } from "react";
 import {
   Background,
@@ -65,6 +66,7 @@ import { CallStack } from "./CallStack";
 import { ConsolePanel } from "./ConsolePanel";
 
 type CardNode = Node<{ area: CardArea }, "runtime">;
+export type CanvasProps = Props;
 type Props = {
   state: RuntimeState;
   event?: ExecutionEvent;
@@ -162,25 +164,37 @@ function useScrollBeforeZoom() {
 
 function RuntimeCard({ data }: NodeProps<CardNode>) {
   const p = useContext(SceneContext)!;
+  const ref = useScrollBeforeZoom();
+  return <CardFrame area={data.area} p={p} frameRef={ref} />;
+}
+/** A card: what it shows, and its part in the step's journey. The canvas
+    places it as a node; the React stage places it in its own layout. */
+export function CardFrame({
+  area,
+  p,
+  frameRef,
+}: {
+  area: CardArea;
+  p: Props;
+  frameRef?: Ref<HTMLDivElement>;
+}) {
   const journey = useJourney();
   const transfer = journey.transfers[journey.active];
-  const source = transfer?.fromArea === data.area;
-  const destination = transfer?.toArea === data.area;
+  const source = transfer?.fromArea === area;
+  const destination = transfer?.toArea === area;
   // The steps and the trace table are records, never part of a journey:
   // they stay readable. A card the step's words name stays too, with only
   // what they name at full strength.
   const aside = p.focus && !!transfer && !source && !destination;
   const named =
-    (data.area === "memory" && p.cited.names.size > 0) ||
-    (data.area === "heap" && p.cited.refs.size > 0);
-  const dimmed =
-    aside && !named && data.area !== "steps" && data.area !== "table";
-  const ref = useScrollBeforeZoom();
+    (area === "memory" && p.cited.names.size > 0) ||
+    (area === "heap" && p.cited.refs.size > 0);
+  const dimmed = aside && !named && area !== "steps" && area !== "table";
   return (
     <div
-      ref={ref}
+      ref={frameRef}
       className={`runtime-card tone-${transfer?.tone ?? "blue"} ${dimmed ? "card-dimmed" : ""} ${aside && named ? "card-cited" : ""} ${source || destination ? "card-engaged" : ""}`}
-      data-card={data.area}
+      data-card={area}
       data-active={source || destination}
     >
       {(source || destination) && (
@@ -192,25 +206,25 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
               : "Destination"}
         </div>
       )}
-      {data.area === "code" ? (
+      {area === "code" ? (
         p.codePanel
-      ) : data.area === "steps" ? (
+      ) : area === "steps" ? (
         p.stepsPanel
-      ) : data.area === "table" ? (
+      ) : area === "table" ? (
         p.tablePanel
-      ) : data.area === "input" ? (
+      ) : area === "input" ? (
         p.inputPanel
-      ) : data.area === "heap" ? (
+      ) : area === "heap" ? (
         p.heapPanel
-      ) : data.area === "loop" ? (
+      ) : area === "loop" ? (
         p.loopPanel
-      ) : data.area === "components" ? (
+      ) : area === "components" ? (
         p.componentsPanel
-      ) : data.area === "browser" ? (
+      ) : area === "browser" ? (
         p.browserPanel
-      ) : data.area === "dom" ? (
+      ) : area === "dom" ? (
         p.domPanel
-      ) : data.area === "memory" ? (
+      ) : area === "memory" ? (
         <MemoryPanel
           state={p.state}
           event={p.event}
@@ -218,14 +232,14 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
           speed={p.speed}
           onExplain={p.onExplain}
         />
-      ) : data.area === "evaluation" ? (
+      ) : area === "evaluation" ? (
         <ExecutionFlow
           event={p.event}
           loop={p.loop}
           loopKind={p.loopKind}
           speed={p.speed}
         />
-      ) : data.area === "stack" ? (
+      ) : area === "stack" ? (
         <CallStack frames={p.state.stack} speed={p.speed} />
       ) : (
         <ConsolePanel entries={p.state.console} speed={p.speed} />
@@ -236,7 +250,7 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
 const nodeTypes = { runtime: RuntimeCard };
 
 /** The names the cards carry in their own headings. */
-const cardTitles: Record<CardArea, string> = {
+export const cardTitles: Record<CardArea, string> = {
   code: "Code",
   memory: "Execution context",
   evaluation: "Expression lab",

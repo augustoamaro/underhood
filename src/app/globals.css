@@ -21,6 +21,7 @@
 @import "./styles/16-steps.css";
 @import "./styles/17-trace-table.css";
 @import "./styles/18-dom.css";
+@import "./styles/19-stage.css";
 
 @theme inline {
   --font-sans: "IBM Plex Sans Variable", system-ui, sans-serif;

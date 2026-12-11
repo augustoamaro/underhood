@@ -31,19 +31,24 @@ goal is that the theory, read later, feels obvious.
 
 The stage has a fixed layout, with no pan and no zoom:
 
-| Where              | What                                                                                         |
-| ------------------ | -------------------------------------------------------------------------------------------- |
-| Top                | The phase rail, and under it the caption                                                     |
-| Left               | **What React does**: the component map, and under it the code of the component in focus      |
-| Right              | **What the user sees**: the page (today's Browser card), subtitled `Changes only at Commit.` |
-| Bottom             | History and **What you just saw**                                                            |
-| Strip, at the side | Steps, DOM, Memory, Heap, Event loop, Console, Trace table: one tab each                     |
+| Where              | What                                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| Top                | The phase rail, and under it the caption                                                       |
+| Left               | **What React does**: the component map, and under it the code of the component in focus        |
+| Right              | **What the user sees**: the page (today's Browser card), subtitled `Changes only at Commit.`   |
+| Bottom             | History and **What you just saw**                                                              |
+| Strip, at the side | Steps, Console, DOM, Memory, Heap, Event loop, Expression lab, Call stack, Input: one tab each |
 
 A strip card opens over the stage when the learner clicks its tab, and
 comes forward by itself when the current step cites it: the Console when an
 effect logs, the Event loop when an effect sets a timer, the Heap when a
 step names a box. It goes back to the strip when the step moves on, unless
-the learner opened it. JS·TS mode keeps the canvas as it is.
+the learner opened it; the close button or Escape puts that one back. A card
+the program does not have (no heap, no timers, no `prompt`) has no tab. The
+opened card covers the page, never the rail, the caption or the code. On a
+desktop the caption is the step card that sat at the bottom; the bottom keeps
+only the timeline. JS·TS mode keeps the canvas as it is, with the Trace
+table.
 
 ### The phase rail
 
@@ -187,7 +192,9 @@ value already does. No edge bars: a box in focus gets a background tone.
 ### Phones
 
 The rail shrinks to six dots with only the current stop's name and counter.
-The map and the page stack, map first, and a tap on the page jumps to it.
+The map, the page and the code stack in that order, the strip becomes a row
+under them, and an opened card rises from the bottom. The step card stays in
+the bottom toggle.
 History and the ideas fold under one toggle, as the step details do today.
 
 ## The model

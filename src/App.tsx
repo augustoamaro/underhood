@@ -45,7 +45,13 @@ import {
   INTERACTION_LIMIT,
   useExecutionSession,
 } from "./hooks/useExecutionSession";
-import { ExecutionCanvas } from "./visualization/ExecutionCanvas";
+import {
+  ExecutionCanvas,
+  type CanvasProps,
+} from "./visualization/ExecutionCanvas";
+import { ReactStage } from "./visualization/ReactStage";
+import { PhaseRail } from "./visualization/PhaseRail";
+import { useMediaQuery } from "./hooks/useMediaQuery";
 import { citedBy } from "./trace/cited";
 import { ExecutionTimeline } from "./components/ExecutionTimeline";
 
@@ -79,6 +85,8 @@ export default function App() {
   // React mode: Step goes from what React does to what React does next; the
   // JavaScript in between is one click away.
   const [reactSteps, setReactSteps] = useState(true);
+  // Phones keep the step at the bottom; wider screens put it under the rail.
+  const narrow = useMediaQuery("(max-width: 720px)");
   // A prompt the learner chose to answer later, from the Program input card.
   const [postponedPrompt, setPostponedPrompt] = useState<string>();
   const example = examples.find((e) => e.id === exampleId);
@@ -248,6 +256,115 @@ export default function App() {
       : shared === "in-address-bar"
         ? "Link is in the address bar"
         : "Share";
+  const canvasProps: CanvasProps = {
+    state,
+    event,
+    cited,
+    loop,
+    loopKind,
+    speed,
+    focus: focusPath && !editing,
+    editing,
+    onExplain: (id) => {
+      setPlaying(false);
+      setExplaining(id);
+    },
+    awaitingInput: !!pendingInput,
+    inputPanel: hasInput ? (
+      <InputPanel
+        entries={state.inputs}
+        pending={pendingInput}
+        hasRecorded={hasRecordedInputs}
+        editing={editing}
+        onAnswer={answerInput}
+        onClear={reset}
+      />
+    ) : undefined,
+    stepsPanel: <StepsPanel steps={trace.steps} index={index} onSeek={seek} />,
+    tablePanel: table ? (
+      <TraceTablePanel table={table} index={index} onSeek={seek} />
+    ) : undefined,
+    componentsPanel:
+      mode === "react" ? (
+        <ComponentsPanel
+          tree={state.react?.tree ?? []}
+          round={state.react?.round ?? 0}
+          heap={state.heap}
+        />
+      ) : undefined,
+    browserPanel:
+      mode === "react" ? (
+        <BrowserPanel
+          dom={state.react?.dom ?? []}
+          focused={state.react?.focused}
+          waiting={waitingForClick && journey.settled}
+          interactionLimitReached={interactionLimitReached}
+          onInteract={interact}
+        />
+      ) : undefined,
+    domPanel:
+      mode === "react" ? (
+        <DomPanel
+          dom={state.react?.dom ?? []}
+          touched={state.react?.touched ?? { nodes: [], removed: [] }}
+          refs={state.react?.refs ?? []}
+          focused={state.react?.focused}
+        />
+      ) : undefined,
+    loopPanel: trace.steps.some(
+      (s) => s.state.clock.timers.length || s.state.clock.microtasks.length,
+    ) ? (
+      <EventLoopPanel clock={state.clock} />
+    ) : undefined,
+    heapPanel: trace.steps.some((s) => s.state.heap.length > 0) ? (
+      <HeapPanel heap={state.heap} cited={cited.refs} />
+    ) : undefined,
+    codePanel: (
+      <CodePanel
+        code={code}
+        draft={draft}
+        filename={
+          example?.filename ??
+          (mode === "react"
+            ? "playground.jsx"
+            : /\b(number|string|boolean)\b/.test(code)
+              ? "playground.ts"
+              : "playground.js")
+        }
+        editing={editing}
+        event={event}
+        speed={speed}
+        errorLine={
+          blocked || event?.type === "error" ? trace.error?.line : undefined
+        }
+        breakpoints={breakpoints}
+        steps={trace.steps}
+        index={index}
+        onToggleBreakpoint={toggleBreakpoint}
+        onEdit={startEditing}
+        onDraft={setDraft}
+        onApply={applyCode}
+        onCancel={() => setEditing(false)}
+      />
+    ),
+  };
+  const stepCard = (
+    <CurrentStep
+      event={event}
+      source={event?.line ? code.split("\n")[event.line - 1] : undefined}
+      interactionLimitReached={interactionLimitReached}
+      skipped={skipped?.count}
+      onShowSkipped={() => {
+        if (!skipped) return;
+        setReactSteps(false);
+        seek(skipped.from);
+      }}
+      changes={describeChanges(
+        trace.steps[index - 1]?.state ?? initialState,
+        state,
+      )}
+    />
+  );
   return (
     <MotionConfig reducedMotion="user">
       <JourneyContext.Provider value={journey}>
@@ -497,116 +614,20 @@ export default function App() {
                 </div>
               )}
             </div>
-            <ExecutionCanvas
-              state={state}
-              event={event}
-              cited={cited}
-              loop={loop}
-              loopKind={loopKind}
-              speed={speed}
-              focus={focusPath && !editing}
-              editing={editing}
-              onExplain={(id) => {
-                setPlaying(false);
-                setExplaining(id);
-              }}
-              awaitingInput={!!pendingInput}
-              inputPanel={
-                hasInput ? (
-                  <InputPanel
-                    entries={state.inputs}
-                    pending={pendingInput}
-                    hasRecorded={hasRecordedInputs}
-                    editing={editing}
-                    onAnswer={answerInput}
-                    onClear={reset}
-                  />
-                ) : undefined
-              }
-              stepsPanel={
-                <StepsPanel steps={trace.steps} index={index} onSeek={seek} />
-              }
-              tablePanel={
-                table ? (
-                  <TraceTablePanel table={table} index={index} onSeek={seek} />
-                ) : undefined
-              }
-              componentsPanel={
-                mode === "react" ? (
-                  <ComponentsPanel
-                    tree={state.react?.tree ?? []}
-                    round={state.react?.round ?? 0}
-                    heap={state.heap}
-                  />
-                ) : undefined
-              }
-              browserPanel={
-                mode === "react" ? (
-                  <BrowserPanel
-                    dom={state.react?.dom ?? []}
-                    focused={state.react?.focused}
-                    waiting={waitingForClick && journey.settled}
-                    interactionLimitReached={interactionLimitReached}
-                    onInteract={interact}
-                  />
-                ) : undefined
-              }
-              domPanel={
-                mode === "react" ? (
-                  <DomPanel
-                    dom={state.react?.dom ?? []}
-                    touched={state.react?.touched ?? { nodes: [], removed: [] }}
-                    refs={state.react?.refs ?? []}
-                    focused={state.react?.focused}
-                  />
-                ) : undefined
-              }
-              loopPanel={
-                trace.steps.some(
-                  (s) =>
-                    s.state.clock.timers.length ||
-                    s.state.clock.microtasks.length,
-                ) ? (
-                  <EventLoopPanel clock={state.clock} />
-                ) : undefined
-              }
-              heapPanel={
-                trace.steps.some((s) => s.state.heap.length > 0) ? (
-                  <HeapPanel heap={state.heap} cited={cited.refs} />
-                ) : undefined
-              }
-              codePanel={
-                <CodePanel
-                  code={code}
-                  draft={draft}
-                  filename={
-                    example?.filename ??
-                    (mode === "react"
-                      ? "playground.jsx"
-                      : /\b(number|string|boolean)\b/.test(code)
-                        ? "playground.ts"
-                        : "playground.js")
-                  }
-                  editing={editing}
-                  event={event}
-                  speed={speed}
-                  errorLine={
-                    blocked || event?.type === "error"
-                      ? trace.error?.line
-                      : undefined
-                  }
-                  breakpoints={breakpoints}
-                  steps={trace.steps}
-                  index={index}
-                  onToggleBreakpoint={toggleBreakpoint}
-                  onEdit={startEditing}
-                  onDraft={setDraft}
-                  onApply={applyCode}
-                  onCancel={() => setEditing(false)}
-                />
-              }
-            />
-            <div className="hud hud-bottom" data-expanded={detailsOpen}>
+            {mode === "react" ? (
+              <ReactStage
+                {...canvasProps}
+                rail={<PhaseRail steps={trace.steps} index={index} />}
+                caption={narrow ? undefined : stepCard}
+              />
+            ) : (
+              <ExecutionCanvas {...canvasProps} />
+            )}
+            <div
+              className="hud hud-bottom"
+              data-expanded={detailsOpen}
+              data-stage={mode === "react" && !narrow}
+            >
               <span
                 id="compact-step-summary"
                 className="visually-hidden mobile-step-status"
@@ -637,23 +658,7 @@ export default function App() {
                 <ChevronDown size={17} />
               </button>
               <div className="execution-details" id="execution-details">
-                <CurrentStep
-                  event={event}
-                  source={
-                    event?.line ? code.split("\n")[event.line - 1] : undefined
-                  }
-                  interactionLimitReached={interactionLimitReached}
-                  skipped={skipped?.count}
-                  onShowSkipped={() => {
-                    if (!skipped) return;
-                    setReactSteps(false);
-                    seek(skipped.from);
-                  }}
-                  changes={describeChanges(
-                    trace.steps[index - 1]?.state ?? initialState,
-                    state,
-                  )}
-                />
+                {(mode !== "react" || narrow) && stepCard}
                 <ExecutionTimeline
                   trace={trace}
                   index={index}
