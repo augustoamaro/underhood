@@ -1,4 +1,5 @@
 "use client";
+import { CardHelp } from "../components/CardHelp";
 import type { CSSProperties } from "react";
 import { ListTree } from "lucide-react";
 import type { DomNode, DomTouch } from "../trace/events";
@@ -42,13 +43,15 @@ export function DomPanel({
         <h2>
           <ListTree size={15} /> DOM
         </h2>
+        <CardHelp card="DOM">
+          The page is a tree of nodes. A commit changes only what differs. The
+          page&apos;s nodes appear here after the first commit.
+        </CardHelp>
         <span className="count-badge">{rows.length}</span>
       </div>
       <div className="dom-body">
         {rows.length === 0 ? (
-          <p className="heap-empty">
-            The page&apos;s nodes appear here after the first commit.
-          </p>
+          <p className="card-empty">no page yet</p>
         ) : (
           <ol className="dom-tree">
             {rows.map(({ node, depth, mark }) => {
@@ -107,9 +110,6 @@ export function DomPanel({
           </p>
         )}
       </div>
-      <p className="panel-note">
-        The page is a tree of nodes. A commit changes only what differs.
-      </p>
     </section>
   );
 }

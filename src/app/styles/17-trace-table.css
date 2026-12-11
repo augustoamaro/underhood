@@ -7,13 +7,7 @@
 .runtime-card[data-card="table"] {
   height: 100%;
 }
-.table-empty {
-  margin: auto;
-  max-width: 26ch;
-  text-align: center;
-  font-size: var(--size-caption);
-  color: var(--text-3);
-}
+
 .table-scroll {
   /* The table's offsets are measured from here when following the run. */
   position: relative;

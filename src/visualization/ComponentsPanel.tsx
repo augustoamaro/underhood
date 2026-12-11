@@ -1,4 +1,5 @@
 "use client";
+import { CardHelp } from "../components/CardHelp";
 import { Component } from "lucide-react";
 import { Arrowed } from "../components/Arrowed";
 import { formatValue, hookNames, type TreeNode } from "../trace/events";
@@ -75,21 +76,20 @@ export function ComponentsPanel({
         <h2>
           <Component size={15} /> Components
         </h2>
+        <CardHelp card="Components">
+          A component is a function React calls. It keeps its hooks in a list,
+          in call order. Each component that renders appears here, with its
+          props.
+        </CardHelp>
         <span className="count-badge">{count(tree)}</span>
       </div>
       <div className="components-body">
         {tree.length === 0 ? (
-          <p className="heap-empty">
-            Each component that renders appears here, with its props.
-          </p>
+          <p className="card-empty">no components yet</p>
         ) : (
           branch(tree)
         )}
       </div>
-      <p className="panel-note">
-        A component is a function React calls. It keeps its hooks in a list, in
-        call order.
-      </p>
     </section>
   );
 }

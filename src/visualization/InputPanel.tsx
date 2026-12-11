@@ -1,4 +1,5 @@
 "use client";
+import { CardHelp } from "../components/CardHelp";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight, MessageSquare, RotateCcw } from "lucide-react";
 import { useJourney } from "../animation/useJourney";
@@ -95,6 +96,9 @@ export function InputPanel({
         <h2>
           <MessageSquare size={15} /> Program input
         </h2>
+        <CardHelp card="Program input">
+          Questions appear here when prompt(), confirm() or alert() is reached.
+        </CardHelp>
         {hasRecorded && (
           <button className="input-clear" disabled={editing} onClick={onClear}>
             <RotateCcw size={12} /> Change inputs
@@ -130,10 +134,7 @@ export function InputPanel({
             </div>
           ))
         ) : (
-          <p className="input-empty">
-            Step through the code. Questions will appear here when prompt(),
-            confirm() or alert() is reached.
-          </p>
+          <p className="card-empty">no questions yet</p>
         )}
       </div>
       {pending && (

@@ -1,4 +1,5 @@
 "use client";
+import { CardHelp } from "../components/CardHelp";
 import { Arrowed } from "../components/Arrowed";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Dust, turnToDust } from "./Dust";
@@ -73,6 +74,9 @@ export function MemoryPanel({
           <Database size={15} /> Execution context{" "}
           <span className="heading-muted">/ memory</span>
         </h2>
+        <CardHelp card="Execution context">
+          Each scope keeps its names. A name stays put; its value can change.
+        </CardHelp>
         <span className="count-badge">{total}</span>
       </div>
       <div className="memory-scroll" ref={scroll}>
@@ -122,13 +126,7 @@ export function MemoryPanel({
                 </span>
               </div>
               {context.variables.length === 0 ? (
-                <div className="memory-empty">
-                  <div className="empty-memory-slot">
-                    <span>name</span>
-                    <span className="empty-value">value</span>
-                  </div>
-                  <p>Variables will find a home here.</p>
-                </div>
+                <p className="card-empty">no variables yet</p>
               ) : (
                 <div className="variables">
                   {/* A row that arrives, moves or leaves carries its arrow
@@ -187,7 +185,7 @@ export function MemoryPanel({
                             </motion.span>
                           )}
                           <motion.div
-                            className={`value-chip value-${variable.kind === "function" ? "function" : valueType(variable.value, state.heap)} ${!arrived ? "value-awaiting" : ""}`}
+                            className={`value-chip value-${variable.kind === "function" ? "function" : valueType(variable.value, state.heap)} ${!arrived ? "value-awaiting" : ""} ${changed ? "value-landing" : ""}`}
                             data-anchor={`memory-${variable.id}`}
                             data-ref-to={
                               isReference(variable.value)
@@ -248,10 +246,6 @@ export function MemoryPanel({
             </motion.div>
           ))}
         </AnimatePresence>
-      </div>
-      <div className="panel-note">
-        <span className="mini-dot violet-dot" /> A name stays put. Its value can
-        change.
       </div>
     </section>
   );

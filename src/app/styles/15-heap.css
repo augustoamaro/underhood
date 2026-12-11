@@ -16,13 +16,7 @@
   padding: 14px;
   scrollbar-width: thin;
 }
-.heap-empty {
-  margin: auto;
-  max-width: 26ch;
-  text-align: center;
-  font-size: var(--size-caption);
-  color: var(--text-3);
-}
+
 .heap-object {
   border: 1px solid var(--ref-line);
   border-radius: var(--radius-md);

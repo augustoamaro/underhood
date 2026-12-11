@@ -1,4 +1,5 @@
 "use client";
+import { CardHelp } from "../components/CardHelp";
 import { useEffect, useMemo, useRef } from "react";
 import { Table2 } from "lucide-react";
 import type { TraceCell, TraceTable } from "../trace/traceTable";
@@ -69,12 +70,13 @@ export function TraceTablePanel({
         <h2>
           <Table2 size={15} /> Trace table
         </h2>
+        <CardHelp card="Trace table">
+          Each line the program runs becomes a row here.
+        </CardHelp>
         <span className="count-badge">{reached}</span>
       </div>
       {reached === 0 ? (
-        <p className="table-empty">
-          Each line the program runs becomes a row here.
-        </p>
+        <p className="card-empty">no rows yet</p>
       ) : (
         <div className="table-scroll" ref={scroller}>
           {first > 0 && <p className="table-earlier">{first} earlier rows</p>}

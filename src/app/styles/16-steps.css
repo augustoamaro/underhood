@@ -7,13 +7,7 @@
 .runtime-card[data-card="steps"] {
   height: 100%;
 }
-.steps-empty {
-  margin: auto;
-  max-width: 24ch;
-  text-align: center;
-  font-size: var(--size-caption);
-  color: var(--text-3);
-}
+
 .steps-list {
   flex: 1;
   min-height: 0;

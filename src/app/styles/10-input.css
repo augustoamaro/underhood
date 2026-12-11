@@ -59,11 +59,7 @@
   white-space: nowrap;
   font-size: var(--size-ui);
 }
-.input-empty {
-  color: var(--text-3);
-  font-size: var(--size-caption);
-  padding: 8px 0;
-}
+
 .program-input-form {
   padding: 10px 14px 15px;
   border-top: 1px solid var(--line-strong);

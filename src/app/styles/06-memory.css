@@ -67,23 +67,7 @@
 .function-context .context-kind {
   color: var(--text-3);
 }
-.memory-empty {
-  text-align: center;
-  padding: 21px 12px 20px;
-}
-.empty-memory-slot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 25px;
-  font-family: var(--mono);
-  font-size: var(--size-caption);
-  color: var(--text-3);
-}
-.memory-empty p {
-  color: var(--text-3);
-  margin: 13px 0 0;
-}
+
 .variables {
   padding: 9px 10px;
 }
@@ -174,9 +158,7 @@
 .variable-type {
   font-size: var(--size-caption);
 }
-.memory-empty p {
-  font-size: var(--size-caption);
-}
+
 .context-kind,
 .variable-type {
   color: var(--text-3);

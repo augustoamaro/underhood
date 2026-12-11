@@ -1,4 +1,5 @@
 "use client";
+import { CardHelp } from "../components/CardHelp";
 import { Arrowed } from "../components/Arrowed";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Boxes } from "lucide-react";
@@ -18,12 +19,17 @@ import {
 export function HeapPanel({ heap }: { heap: HeapObject[] }) {
   const journey = useJourney();
   const reduced = useReducedMotion();
+  /** Where this step's values land: those keep their box; the rest read as
+   * text, so the one that just changed is the one that stands out. */
+  const landing = new Set(journey.transfers.map((t) => t.to));
+  const lands = (anchor: string) =>
+    landing.has(anchor) ? "value-landing" : "";
   /** A value in a box: shown once it has arrived, with the arrow it holds. */
   const chip = (anchor: string, value: Value) => {
     const arrived = journey.received(anchor);
     return (
       <div
-        className={`value-chip value-${valueType(value)} ${arrived ? "" : "value-awaiting"}`}
+        className={`value-chip value-${valueType(value)} ${arrived ? "" : "value-awaiting"} ${lands(anchor)}`}
         data-anchor={anchor}
         data-ref-to={isReference(value) ? value.id : undefined}
       >
@@ -41,14 +47,13 @@ export function HeapPanel({ heap }: { heap: HeapObject[] }) {
         <h2>
           <Boxes size={15} /> Heap
         </h2>
+        <CardHelp card="Heap">
+          Arrays and objects live here. Variables only hold the way to them.
+        </CardHelp>
         <span className="count-badge">{heap.length}</span>
       </div>
       <div className="heap-body">
-        {heap.length === 0 && (
-          <p className="heap-empty">
-            Arrays and objects live here. Variables only hold the way to them.
-          </p>
-        )}
+        {heap.length === 0 && <p className="card-empty">empty</p>}
         {/* A box that leaves, or grows, moves the ones below it without
           resizing the card: the arrows into them have to be told. */}
         <AnimatePresence initial={false} onExitComplete={notifyLayout}>
@@ -137,7 +142,7 @@ export function HeapPanel({ heap }: { heap: HeapObject[] }) {
                             <span className="variable-connector" />
                           )}
                           <div
-                            className={`value-chip value-${valueType(entry.value)} ${arrived ? "" : "value-awaiting"}`}
+                            className={`value-chip value-${valueType(entry.value)} ${arrived ? "" : "value-awaiting"} ${lands(anchor)}`}
                             data-anchor={anchor}
                             data-ref-to={
                               isReference(entry.value)

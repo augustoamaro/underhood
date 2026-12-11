@@ -1,4 +1,5 @@
 "use client";
+import { CardHelp } from "../components/CardHelp";
 import { Rich } from "../components/Rich";
 import { useEffect, useRef } from "react";
 import { ListChecks } from "lucide-react";
@@ -30,12 +31,13 @@ export function StepsPanel({
         <h2>
           <ListChecks size={15} /> Steps
         </h2>
+        <CardHelp card="Steps">
+          Each step you run is written down here, in order.
+        </CardHelp>
         <span className="count-badge">{index + 1}</span>
       </div>
       {shown.length === 0 ? (
-        <p className="steps-empty">
-          Each step you run is written down here, in order.
-        </p>
+        <p className="card-empty">no steps yet</p>
       ) : (
         <ol className="steps-list" ref={list}>
           {first > 0 && (

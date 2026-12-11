@@ -1,4 +1,5 @@
 "use client";
+import { CardHelp } from "../components/CardHelp";
 import { Arrowed } from "../components/Arrowed";
 import { useJourney } from "../animation/useJourney";
 import { useEffect, useRef } from "react";
@@ -40,6 +41,10 @@ export function ConsolePanel({
         <h2>
           <Terminal size={15} /> Console
         </h2>
+        <CardHelp card="Console">
+          What console.log writes appears here. Output stays until you go back
+          or reset.
+        </CardHelp>
         <span className="count-badge">{entries.length}</span>
       </div>
       <div
@@ -48,13 +53,7 @@ export function ConsolePanel({
         role="log"
         aria-live="polite"
       >
-        {entries.length === 0 && (
-          <div className="console-empty">
-            <Terminal size={26} strokeWidth={1.3} />
-            <p>Quiet, for now.</p>
-            <span>Logs will appear here.</span>
-          </div>
-        )}
+        {entries.length === 0 && <p className="card-empty">no output</p>}
         <AnimatePresence initial={false}>
           {entries.map((entry, i) => (
             <motion.div
@@ -112,7 +111,6 @@ export function ConsolePanel({
           </div>
         )}
       </div>
-      <div className="panel-note">Output stays until you go back or reset.</div>
     </section>
   );
 }

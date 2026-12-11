@@ -269,6 +269,17 @@ h1 {
   font-size: var(--size-caption);
   min-width: 50px;
 }
+/* A value in a row reads as text. It keeps its box only while it lands, so
+   the one that just changed is the one that stands out. Array, set and map
+   cells keep theirs: there the cell is the idea. */
+.variables .value-chip:not(.value-landing),
+.heap-entries .value-chip:not(.value-landing) {
+  border-color: transparent;
+  background: transparent;
+}
+.variables .value-chip:not(.value-landing):hover {
+  border-color: var(--line-strong);
+}
 /* A class is a value of its own kind: neither data nor a plain function. */
 .value-class {
   color: var(--violet-soft);
@@ -283,15 +294,7 @@ h1 {
   border-top: 1px solid var(--line-soft);
   line-height: 1.4;
 }
-.mini-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.violet-dot {
-  background: var(--violet);
-}
+
 .evaluation-panel > .panel-heading {
   background: var(--card);
 }
@@ -585,4 +588,61 @@ textarea,
     "calt" 0;
   color: var(--text);
   white-space: nowrap;
+}
+
+/* What a card is for, behind a "?" in its heading, and an empty card that
+   says only that it is empty. */
+.panel-heading > .card-help {
+  margin-right: auto;
+}
+.card-help {
+  position: relative;
+  display: inline-flex;
+}
+.card-help-button {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: none;
+  color: var(--text-3);
+  font: 500 var(--size-caption) / 1 var(--sans);
+}
+.card-help-button:hover,
+.card-help[data-open="true"] .card-help-button {
+  color: var(--text);
+  border-color: var(--text-3);
+}
+.card-help-text {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: -8px;
+  z-index: 20;
+  width: max-content;
+  max-width: 250px;
+  padding: 9px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  box-shadow: 0 10px 28px #0009;
+  color: var(--text-2);
+  font: var(--size-ui) / 1.5 var(--sans);
+  white-space: normal;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.card-help:hover .card-help-text,
+.card-help[data-open="true"] .card-help-text {
+  visibility: visible;
+  opacity: 1;
+}
+.card-empty {
+  margin: 0;
+  padding: 14px;
+  color: var(--text-3);
+  font-size: var(--size-ui);
 }

@@ -67,9 +67,9 @@ describe("the structures underneath", () => {
       "List",
     ]);
   });
-  it("says in the Components card that hooks are a list in call order", async () => {
+  it("says in the Components card's help that hooks are a list in call order", async () => {
     await render(createElement(ComponentsPanel, { tree: [], round: 0 }));
-    expect(host.querySelector(".panel-note")!.textContent).toMatch(
+    expect(host.querySelector(".card-help-text")!.textContent).toMatch(
       /hooks in a list.*order/,
     );
   });
@@ -82,5 +82,18 @@ describe("the structures underneath", () => {
     expect(host.querySelector(".panel-note")!.textContent).toMatch(
       /order they came/,
     );
+  });
+});
+
+describe("an empty card says only that it is empty", () => {
+  it("keeps what the card is for behind its ?, out of the body", async () => {
+    await render(createElement(ComponentsPanel, { tree: [], round: 0 }));
+    expect(host.querySelector(".card-empty")!.textContent).toBe(
+      "no components yet",
+    );
+    expect(host.querySelector(".panel-note")).toBeNull();
+    const help = host.querySelector(".card-help-button")!;
+    expect(help.getAttribute("aria-label")).toBe("About Components");
+    expect(help.getAttribute("aria-expanded")).toBe("false");
   });
 });

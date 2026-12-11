@@ -1,4 +1,5 @@
 "use client";
+import { CardHelp } from "../components/CardHelp";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Timer } from "lucide-react";
 import { notifyLayout } from "../animation/canvasLayout";
@@ -54,23 +55,17 @@ export function EventLoopPanel({ clock }: { clock: RuntimeState["clock"] }) {
         <h2>
           <Timer size={15} /> Event loop
         </h2>
+        <CardHelp card="Event loop">
+          What a settled promise lines up waits in Microtasks; what setTimeout
+          leaves for later waits in Timers.
+        </CardHelp>
         <span className="loop-clock">
           <b>{clock.now}</b> ms
         </span>
       </div>
       <div className="loop-body">
-        {queue(
-          "microtask",
-          "Microtasks",
-          clock.microtasks,
-          "What a settled promise lines up waits here.",
-        )}
-        {queue(
-          "timer",
-          "Timers",
-          clock.timers,
-          "What setTimeout leaves for later waits here.",
-        )}
+        {queue("microtask", "Microtasks", clock.microtasks, "empty")}
+        {queue("timer", "Timers", clock.timers, "empty")}
       </div>
       <p className="panel-note">
         {waiting === 0

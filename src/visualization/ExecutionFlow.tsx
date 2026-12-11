@@ -1,4 +1,5 @@
 "use client";
+import { CardHelp } from "../components/CardHelp";
 import { Arrowed } from "../components/Arrowed";
 import type { CSSProperties } from "react";
 import { useJourney } from "../animation/useJourney";
@@ -102,6 +103,9 @@ export function ExecutionFlow({
         <h2>
           <Workflow size={15} /> Expression lab
         </h2>
+        <CardHelp card="Expression lab">
+          See expressions come together: the values go in, the result comes out.
+        </CardHelp>
         <span className="subtle-label">Live evaluation</span>
       </div>
       {registers.length > 0 && (
@@ -132,17 +136,7 @@ export function ExecutionFlow({
         >
           {!event ? (
             <>
-              <div className="waiting-expression">
-                <span className="operand-placeholder">a</span>
-                <span className="operator-placeholder">+</span>
-                <span className="operand-placeholder">b</span>
-                <ArrowRight size={19} />
-                <span className="result-placeholder">?</span>
-              </div>
-              <p>See expressions come together.</p>
-              <span className="evaluation-hint">
-                Values in. Understanding out.
-              </span>
+              <p className="card-empty">no expression yet</p>
             </>
           ) : event.type === "interpolate" ? (
             <TemplateAssembly event={event} />
@@ -356,19 +350,24 @@ export function ExecutionFlow({
             </>
           ) : (
             <>
-              <div className={`semantic-icon tone-${description.tone}`}>
-                {event.type === "loop-back" ? (
-                  <RotateCcw size={29} />
-                ) : event.type === "branch" ? (
-                  <GitBranch size={29} />
-                ) : event.type === "complete" ? (
-                  <span>✓</span>
-                ) : event.type === "error" ? (
-                  <OctagonX size={29} />
-                ) : (
-                  <Workflow size={29} />
-                )}
-              </div>
+              {/* An icon only where it says something the heading does not:
+                a loop going back, a branch, the end, an error. */}
+              {(event.type === "loop-back" ||
+                event.type === "branch" ||
+                event.type === "complete" ||
+                event.type === "error") && (
+                <div className={`semantic-icon tone-${description.tone}`}>
+                  {event.type === "loop-back" ? (
+                    <RotateCcw size={29} />
+                  ) : event.type === "branch" ? (
+                    <GitBranch size={29} />
+                  ) : event.type === "complete" ? (
+                    <span>✓</span>
+                  ) : (
+                    <OctagonX size={29} />
+                  )}
+                </div>
+              )}
               <div className="semantic-label">{description.label}</div>
               <span className="evaluation-hint">
                 {event.type === "loop-body-enter" ? (
