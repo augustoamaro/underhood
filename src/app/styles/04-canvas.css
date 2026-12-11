@@ -265,3 +265,40 @@
     min-width: 32px;
   }
 }
+
+/* A card the view leaves out: its name on the edge it lies beyond. */
+.edge-sign {
+  position: absolute;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  color: var(--text-2);
+  font: var(--size-caption) / 1.4 var(--sans);
+  white-space: nowrap;
+  box-shadow: 0 4px 14px #0007;
+}
+.edge-sign:hover {
+  color: var(--text);
+  border-color: var(--text-3);
+}
+.edge-sign[data-side="right"] {
+  right: 8px;
+  transform: translateY(-50%);
+}
+.edge-sign[data-side="left"] {
+  left: 8px;
+  transform: translateY(-50%);
+}
+.edge-sign[data-side="top"] {
+  top: 8px;
+  transform: translateX(-50%);
+}
+.edge-sign[data-side="bottom"] {
+  bottom: 8px;
+  transform: translateX(-50%);
+}

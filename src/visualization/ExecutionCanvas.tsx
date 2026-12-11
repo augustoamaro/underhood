@@ -20,6 +20,10 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
   Focus,
   ListChecks,
   LocateFixed,
@@ -31,6 +35,7 @@ import {
   Ellipsis,
 } from "lucide-react";
 import { useJourney } from "../animation/useJourney";
+import { edgeSigns, type Placed, type Side } from "../animation/edgeSigns";
 import type { ExecutionEvent, LoopKind, RuntimeState } from "../trace/events";
 import {
   CARD_WIDTH,
@@ -229,6 +234,69 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
   );
 }
 const nodeTypes = { runtime: RuntimeCard };
+
+/** The names the cards carry in their own headings. */
+const cardTitles: Record<CardArea, string> = {
+  code: "Code",
+  memory: "Execution context",
+  evaluation: "Expression lab",
+  stack: "Call stack",
+  console: "Console",
+  heap: "Heap",
+  loop: "Event loop",
+  input: "Program input",
+  components: "Components",
+  browser: "Browser",
+  dom: "DOM",
+  steps: "Steps",
+  table: "Trace table",
+};
+const beyond: Record<Side, string> = {
+  left: "off to the left",
+  right: "off to the right",
+  top: "above the view",
+  bottom: "below the view",
+};
+const towards: Record<Side, typeof ChevronRight> = {
+  left: ChevronLeft,
+  right: ChevronRight,
+  top: ChevronUp,
+  bottom: ChevronDown,
+};
+
+/** A sign on the edge for each card the view leaves out: its name, pointing
+    the way, and a click brings it in. Its own component, so a pan redraws
+    only the signs. */
+function EdgeSigns({
+  cards,
+  size,
+  onGo,
+}: {
+  cards: Placed[];
+  size: { width: number; height: number };
+  onGo: (area: CardArea) => void;
+}) {
+  const view = useViewport();
+  return edgeSigns(cards, view, size).map(({ id, side, at }) => {
+    const Arrow = towards[side];
+    const title = cardTitles[id as CardArea];
+    return (
+      <button
+        key={id}
+        type="button"
+        className="edge-sign"
+        data-side={side}
+        style={side === "left" || side === "right" ? { top: at } : { left: at }}
+        aria-label={`Show ${title}, ${beyond[side]}`}
+        onClick={() => onGo(id as CardArea)}
+      >
+        {side === "left" && <Arrow size={13} />}
+        {title}
+        {side !== "left" && <Arrow size={13} />}
+      </button>
+    );
+  });
+}
 
 function CanvasTools({
   resetLayout,
@@ -724,6 +792,21 @@ function CanvasScene(p: Props) {
     layout,
     size,
   ]);
+  // Where each card sits, for the signs on the canvas edge.
+  const placed = useMemo(
+    () =>
+      shown
+        .filter((n) => !n.hidden)
+        .map((n) => ({
+          id: n.id,
+          ...n.position,
+          width:
+            n.measured?.width ??
+            (n.data.area === "code" ? CODE_WIDTH : CARD_WIDTH),
+          height: n.measured?.height ?? 0,
+        })),
+    [shown],
+  );
   // Rails follow cards that were moved out of the way.
   const settled = shown.map((n) => n.position.y).join();
   useEffect(() => {
@@ -796,6 +879,14 @@ function CanvasScene(p: Props) {
         >
           <Background color="var(--line-strong)" gap={22} size={1} />
         </ReactFlow>
+        <EdgeSigns
+          cards={placed}
+          size={size}
+          onGo={(area) => {
+            setFollowChoice(false);
+            frameCards(area, [area], false, journey.reduced ? 0 : 180);
+          }}
+        />
         {/* Overlays, so the canvas keeps the whole height. */}
         <CanvasTools
           resetLayout={arrange}
