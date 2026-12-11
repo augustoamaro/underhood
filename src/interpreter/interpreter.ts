@@ -26,6 +26,7 @@ import {
   consoleText,
   formatValue,
   previewValue,
+  shortText,
   entryLabel,
   hookNames,
   isClassValue,
@@ -44,6 +45,7 @@ import {
   type Reference,
   type RenderAsk,
   type RenderCause,
+  type StaleRead,
   chipOf,
   type Evaluated,
   type EventInput,
@@ -93,6 +95,10 @@ type ElementRecord = {
   type: string | FunctionValue;
   tag: string;
   key?: string;
+  /** The key is written as one name: `key={i}`. */
+  bareKey?: true;
+  /** Each key in its list is its place, 0, 1, 2: what `key={i}` gives. */
+  indexKey?: true;
   props: [string, Value][];
   children: (ElementValue | string | number)[];
   node: t.Node;
@@ -131,12 +137,19 @@ type Instance = {
     /** Why the effect is due, told when it runs. */
     reason?: "mount" | "every-render" | "changed";
     changed?: { code: string; before: Value; after: Value };
+    /** State: the name the last request since the render worked from. */
+    readName?: string;
   }[];
   cursor: number;
   dirty: boolean;
   /** What its own setters and dispatches asked for since it last rendered. */
   asked: RenderAsk[];
   rendered: Rendered[];
+  /** The scopes each render called its hooks from, oldest render first: a
+      function made in one still sees that render's values. */
+  scopes: Environment[][];
+  /** What each state box held when the page last showed it, as text. */
+  shown: (string | undefined)[];
 };
 /** What may appear on the simulated page; everything else is refused by name. */
 const TAGS = new Set(
@@ -206,6 +219,24 @@ const operatorOf = (assignment: string) => assignment.slice(0, -1);
 const logical = (assignment: string) =>
   ["??=", "||=", "&&="].includes(assignment);
 /** The same value, as a box sees it: references and functions by identity. */
+/** The names an expression reads now; a function inside it reads later. */
+function readNames(node: t.Node, out: string[] = []): string[] {
+  if (t.isIdentifier(node)) out.push(node.name);
+  else if (t.isMemberExpression(node)) {
+    readNames(node.object, out);
+    if (node.computed) readNames(node.property, out);
+  } else if (t.isObjectProperty(node)) {
+    if (node.computed) readNames(node.key, out);
+    readNames(node.value, out);
+  } else if (!t.isFunction(node))
+    for (const key of t.VISITOR_KEYS[node.type] ?? []) {
+      const child = (node as unknown as Record<string, unknown>)[key];
+      for (const one of Array.isArray(child) ? child : [child])
+        if (one && typeof one === "object" && "type" in one)
+          readNames(one as t.Node, out);
+    }
+  return out;
+}
 const sameValue = (a: Value, b: Value) =>
   (isReference(a) && isReference(b)) ||
   (isFunctionValue(a) && isFunctionValue(b)) ||
@@ -906,6 +937,7 @@ export class Interpreter {
     let type: ElementRecord["type"] = "fragment";
     let tag = "";
     let key: string | undefined;
+    let bareKey = false;
     const props: [string, Value][] = [];
     if (t.isJSXElement(node)) {
       const name = node.openingElement.name as t.JSXIdentifier;
@@ -957,7 +989,12 @@ export class Interpreter {
                 !t.isJSXEmptyExpression(attribute.value.expression)
               ? (yield* this.evaluate(attribute.value.expression)).value
               : undefined;
-        set((attribute.name as t.JSXIdentifier).name, value);
+        const name = (attribute.name as t.JSXIdentifier).name;
+        if (name === "key")
+          bareKey =
+            t.isJSXExpressionContainer(attribute.value) &&
+            t.isIdentifier(attribute.value.expression);
+        set(name, value);
       }
     }
     const children: ElementRecord["children"] = [];
@@ -969,8 +1006,16 @@ export class Interpreter {
       else {
         const box = isReference(value) ? this.heap.get(value.id) : undefined;
         // An array of elements, as .map() gives, is each of them in turn.
-        if (box?.type === "array")
-          return [...box.entries.values()].forEach(add);
+        if (box?.type === "array") {
+          const items = [...box.entries.values()];
+          const records = items.map((item) =>
+            isElementValue(item) ? this.elements.get(item.id) : undefined,
+          );
+          // key={i} from .map((item, i) => …): each key is only a place.
+          if (records.every((r, i) => r?.bareKey && r.key === String(i)))
+            for (const r of records) r!.indexKey = true;
+          return items.forEach(add);
+        }
         throw new InterpreterError(
           `${formatValue(value, this.heapSnapshot())} is not valid as a React child. Show one of its values instead.`,
           line,
@@ -992,7 +1037,15 @@ export class Interpreter {
       id: `element-${this.serial++}`,
       tag: tag || "fragment",
     };
-    this.elements.set(value.id, { type, tag, key, props, children, node });
+    this.elements.set(value.id, {
+      type,
+      tag,
+      key,
+      props,
+      children,
+      node,
+      ...(bareKey ? { bareKey: true as const } : {}),
+    });
     if (tag) this.emit({ type: "element", line, tag, value }, node);
     return { value, source: { kind: "evaluation" } };
   }
@@ -1182,6 +1235,8 @@ export class Interpreter {
       dirty: false,
       asked: [],
       rendered: [],
+      scopes: [],
+      shown: [],
     };
     if (!kept) {
       if (this.instances.length >= 25)
@@ -1206,6 +1261,16 @@ export class Interpreter {
             parent: parent ?? "render()",
             changed: this.changedProps(kept.node.props, props),
           };
+    // key={i}: new props came to the component at that place, and the state
+    // it kept stays with the place, not with the item.
+    const placeKey =
+      kept &&
+      cause.kind === "parent" &&
+      cause.changed.length > 0 &&
+      record.indexKey &&
+      kept.hooks.some((h) => h.kind === "state" || h.kind === "reducer")
+        ? record.key
+        : undefined;
     instance.record = record;
     instance.node.renders++;
     instance.node.cause = chipOf(cause);
@@ -1225,6 +1290,7 @@ export class Interpreter {
         instanceId: instance.node.id,
         name: record.tag,
         cause,
+        ...(placeKey !== undefined ? { placeKey } : {}),
       },
       record.node,
     );
@@ -1238,6 +1304,7 @@ export class Interpreter {
     });
     const outer = this.rendering;
     this.rendering = instance;
+    instance.scopes.push([]);
     let answer: Evaluated;
     try {
       answer = yield* this.callFunction(
@@ -1291,6 +1358,18 @@ export class Interpreter {
         record.node,
       );
       return { kind: "component", instance };
+    }
+    // What the page will show of each state box, to tell later whether one
+    // was changed in place without a render.
+    if (
+      instance.hooks.some((h) => h.kind === "state" && isReference(h.value))
+    ) {
+      const heap = this.heapSnapshot();
+      instance.shown = instance.hooks.map((h) =>
+        h.kind === "state" && isReference(h.value)
+          ? consoleText(h.value, heap)
+          : undefined,
+      );
     }
     const shown = answer.value;
     const children =
@@ -1394,6 +1473,81 @@ export class Interpreter {
     }));
   }
   /** A setter call as the step names it: short enough to read in a title. */
+  /** Where a name comes from among the component's renders, walking out
+      from a scope: which render, counted from the oldest, and its value. */
+  private renderRead(instance: Instance, from: Environment, name: string) {
+    for (let e: Environment | undefined = from; e; e = e.parent) {
+      const binding = e.bindings.get(name);
+      if (!binding) continue;
+      const at = instance.scopes.findIndex((list) => list.includes(e));
+      return at < 0 || !binding.initialized
+        ? undefined
+        : { at, value: binding.value };
+    }
+  }
+  /** A name of a render that is not the latest, with what the latest has,
+      when the two differ: what a function made back then still sees. */
+  private staleRead(
+    instance: Instance,
+    name: string,
+    read: { at: number; value: Value },
+  ): StaleRead | undefined {
+    if (read.at === instance.scopes.length - 1) return;
+    const now = instance.scopes
+      .at(-1)!
+      .find((e) => e.bindings.get(name)?.initialized)
+      ?.bindings.get(name)!.value;
+    const was = read.value;
+    if (now === undefined && was !== undefined) return;
+    if (isFunctionValue(was) || isFunctionValue(now)) return;
+    const differs =
+      isReference(was) && isReference(now)
+        ? was.id !== now.id &&
+          consoleText(was, this.heapSnapshot()) !==
+            consoleText(now, this.heapSnapshot())
+        : !sameValue(was, now);
+    return differs ? { name, was, now } : undefined;
+  }
+  /** What a setter call's argument read of the component's renders. */
+  private requestRead(instance: Instance, node: t.Node) {
+    const call = t.isCallExpression(node) ? node : undefined;
+    const argument = call?.arguments[0];
+    if (!call || !argument || !t.isExpression(argument)) return;
+    if (t.isFunction(argument)) return;
+    for (const name of readNames(argument)) {
+      const read = this.renderRead(instance, this.environment, name);
+      if (!read) continue;
+      const text = this.text(argument);
+      return {
+        name,
+        was: read.value,
+        latest: read.at === instance.scopes.length - 1,
+        stale: this.staleRead(instance, name, read),
+        updater:
+          text.length <= 24 && !text.includes("\n")
+            ? `${this.text(call.callee)}(${name} => ${text})`
+            : undefined,
+      };
+    }
+  }
+  /** A copy asked for while the old box holds more than the page shows: it
+      was changed in place, and the copy takes that change along. */
+  private carried(
+    instance: Instance,
+    index: number,
+    next: Value,
+    same: boolean,
+  ) {
+    const slot = instance.hooks[index];
+    const before = instance.shown[index];
+    if (same || slot.pending.length || before === undefined) return;
+    if (!isReference(next) || !isReference(slot.value)) return;
+    if (next.id === slot.value.id) return;
+    const holds = consoleText(slot.value, this.heapSnapshot());
+    return holds === before
+      ? undefined
+      : { shown: shortText(before), holds: shortText(holds) };
+  }
   private asking(
     hook: HookKind,
     index: number,
@@ -1422,6 +1576,11 @@ export class Interpreter {
    */
   private nextHook(instance: Instance, kind: HookKind, call: t.Node) {
     const index = instance.cursor++;
+    // Keep the scope it runs in, so a function made in this render can later
+    // be told apart from one made by another.
+    const scopes = instance.scopes.at(-1);
+    if (scopes && !scopes.includes(this.environment))
+      scopes.push(this.environment);
     const first = index >= instance.hooks.length;
     const name = instance.node.name;
     if (first && instance.node.renders > 1)
@@ -1490,8 +1649,25 @@ export class Interpreter {
           !slot.pending.length &&
           !isFunctionValue(next) &&
           sameValue(next, slot.value);
+        // What the request was worked out from, and whether it went wrong
+        // the classic ways: a value from an earlier render, the same value
+        // asked twice, a box changed in place before the copy.
+        const read = this.requestRead(instance, node);
+        const last = slot.pending.at(-1);
+        const repeat =
+          !same &&
+          read?.latest &&
+          slot.readName === read.name &&
+          slot.pending.length > 0 &&
+          !isFunctionValue(next) &&
+          !isFunctionValue(last) &&
+          sameValue(next, last as Value)
+            ? { name: read.name, value: read.was }
+            : undefined;
+        const carried = this.carried(instance, index, next, same);
         if (!same) {
           slot.pending.push(next);
+          slot.readName = read?.name;
           instance.dirty = true;
           instance.asked.push(this.asking("state", index, node, "setState"));
         }
@@ -1506,6 +1682,12 @@ export class Interpreter {
             ...(same && isReference(next)
               ? { sameBox: this.boxKind(next) }
               : {}),
+            ...(repeat ? { repeat } : {}),
+            ...(read?.stale ? { stale: read.stale } : {}),
+            ...((repeat || read?.stale) && read?.updater
+              ? { updater: read.updater }
+              : {}),
+            ...(carried ? { carried } : {}),
           },
           node,
         );
@@ -1518,6 +1700,7 @@ export class Interpreter {
     }
     const slot = instance.hooks[index];
     // What was asked for since the last render, one after the other.
+    slot.readName = undefined;
     for (const next of slot.pending.splice(0))
       slot.value = isFunctionValue(next)
         ? (yield* this.callFunction(call, next, [
@@ -1944,6 +2127,15 @@ export class Interpreter {
     const cleanup = hook.cleanup!;
     hook.cleanup = undefined;
     const node = instance.record.node;
+    // Made by an earlier render, it still sees that render's values.
+    const made = this.functionTable.get(cleanup.id);
+    const stale: StaleRead[] = [];
+    if (made?.node && made.environment)
+      for (const name of new Set(readNames(made.node.body))) {
+        const read = this.renderRead(instance, made.environment, name);
+        const old = read && this.staleRead(instance, name, read);
+        if (old) stale.push(old);
+      }
     this.emit(
       {
         type: "effect-cleanup",
@@ -1951,6 +2143,7 @@ export class Interpreter {
         name: instance.node.name,
         index,
         ...this.effectCount(instance, index),
+        ...(stale.length ? { stale } : {}),
       },
       node,
     );

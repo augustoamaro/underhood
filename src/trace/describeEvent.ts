@@ -568,6 +568,21 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           tone: "amber",
           route: ["Handler", "React"],
         };
+      const fix = event.updater
+        ? ` A function reads the newest value: ${c(event.updater)}.`
+        : "";
+      const old = event.stale;
+      const made = old
+        ? `This function was made by a render where \`${old.name}\` was \`${f(old.was)}\`; the latest has \`${f(old.now)}\`.`
+        : "";
+      if (event.same && old)
+        return {
+          title: `\`${old.name}\` here is \`${f(old.was)}\`, from an earlier render: no new render.`,
+          detail: `${made} So it asks for \`${shown(event)}\`, the value \`${event.name}\` already has.${fix}`,
+          label: "Same state",
+          tone: "amber",
+          route: ["Handler", "React"],
+        };
       if (event.same) {
         const box = SAME_BOX[event.sameBox ?? "object"];
         return {
@@ -589,10 +604,23 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           tone: "amber",
           route: ["Handler", "React"],
         };
+      if (event.repeat)
+        return {
+          title: `Ask React for a new render of \`${event.name}\`, with \`${shown(event)}\` again.`,
+          detail: `Both calls read \`${event.repeat.name}\` from this render, where it stays \`${f(event.repeat.value)}\`, so both ask for \`${shown(event)}\` and the second adds nothing.${fix}`,
+          label: "Queue state",
+          tone: "amber",
+          route: ["Handler", "React"],
+        };
       return {
-        title: `Ask React for a new render of \`${event.name}\`, with \`${shown(event)}\`.`,
-        detail:
-          "Setting state does not change the variable: this render keeps its value. React renders the component again once this handler is done.",
+        title: old
+          ? `Ask React for a new render of \`${event.name}\`, with \`${shown(event)}\`, worked out from an old \`${old.name}\`.`
+          : `Ask React for a new render of \`${event.name}\`, with \`${shown(event)}\`.`,
+        detail: old
+          ? `${made}${fix}`
+          : event.carried
+            ? `The page shows \`${event.carried.shown}\`, but the old box already holds \`${event.carried.holds}\`: the change in place happened, it just never rendered. The copy starts from it, so the page jumps.`
+            : "Setting state does not change the variable: this render keeps its value. React renders the component again once this handler is done.",
         label: "Queue state",
         tone: "amber",
         route: ["Handler", "React"],
@@ -651,7 +679,16 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         tone: "violet",
         route: ["React", "Effect"],
       };
-    case "effect-cleanup":
+    case "effect-cleanup": {
+      const [old] = event.stale ?? [];
+      if (old)
+        return {
+          title: `Clean up ${effectName(event)}, made when \`${old.name}\` was \`${f(old.was)}\`.`,
+          detail: `Each render has its own \`${old.name}\`. This cleanup belongs to the render where it was \`${f(old.was)}\`, so it reads that, though the latest render has \`${f(old.now)}\`: it undoes what that render's effect did.`,
+          label: "Clean up effect",
+          tone: "rose",
+          route: ["React", "Cleanup"],
+        };
       return {
         title: `Clean up ${effectName(event)}.`,
         detail:
@@ -660,6 +697,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         tone: "rose",
         route: ["React", "Cleanup"],
       };
+    }
     case "dom-move":
       return {
         title: `Commit: move \`<${event.tag}>\` to position ${event.to + 1}.`,
@@ -750,7 +788,9 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
             : `${names(cause.changed.map((p) => c(p.name)))} changed`;
         title = `Render \`${name}\` again: ${parentSaid(cause.parent)}, and ${what}.`;
         detail =
-          "When a component renders, React renders every component in what it returned. This time a prop is different, so there is something new to show.";
+          event.placeKey !== undefined
+            ? `Its key, \`${event.placeKey}\`, is its place in the list. React keeps the \`${name}\` at that place, with its state, and hands it the new props: the state stayed with the place, not with the item. A key from the data, such as an id, keeps each state with its item.`
+            : "When a component renders, React renders every component in what it returned. This time a prop is different, so there is something new to show.";
       } else if (cause.kind === "parent" || cause.kind === "memo-skip") {
         title = `Render \`${name}\` again: ${parentSaid(cause.parent)}. Its props are the same as before.`;
         detail = `A child renders when its parent does, even with the same props. \`React.memo(${name})\` would skip this render.`;

@@ -375,6 +375,9 @@ type EventPayload =
       instanceId: string;
       name: string;
       cause: RenderCause;
+      /** Its key is its place in the list, and new props came to the state
+          that stayed at that place. */
+      placeKey?: string;
     }
   | {
       /** React found the state the same: before rendering (early), or after,
@@ -418,6 +421,17 @@ type EventPayload =
       sameBox?: "array" | "object" | "map" | "set";
       /** useReducer's dispatch: the value is an action, not the new state. */
       dispatch?: boolean;
+      /** The same value as the request before it, both worked out from this
+          render's `name`, which holds `value`. */
+      repeat?: { name: string; value: Value };
+      /** A function made in an earlier render: it read an old value. */
+      stale?: StaleRead;
+      /** The request again as an updater, which reads the newest value:
+          `setN(n => n + 1)`. */
+      updater?: string;
+      /** The box was changed in place after the page last showed it: what the
+          page shows, and what the box already holds. */
+      carried?: { shown: string; holds: string };
     }
   | {
       type: "interaction";
@@ -445,6 +459,8 @@ type EventPayload =
       index: number;
       ordinal: number;
       count: number;
+      /** Made by an earlier render: the values it still sees. */
+      stale?: StaleRead[];
     }
   | { type: "dom-move"; nodeId: string; tag: string; to: number }
   | { type: "wait-interaction" }
@@ -631,6 +647,9 @@ function collectionText(object: HeapObject, inner: (v: Value) => string) {
   );
   return `${object.className}(${object.entries.length}) {${parts.join(", ")}}`;
 }
+/** A name a function from an earlier render still sees: its value then,
+    and the latest render's. */
+export type StaleRead = { name: string; was: Value; now: Value };
 /** A box as a short line of what it holds, boxes inside included, as the
     console prints it: `[{id: 1, text: "milk"}]`, not `→ #17`. Past a few
     dozen characters it is cut, since the Heap card has the rest. */
