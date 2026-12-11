@@ -76,6 +76,9 @@ export default function App() {
     new Set(),
   );
   const [focusPath, setFocusPath] = useState(true);
+  // React mode: Step goes from what React does to what React does next; the
+  // JavaScript in between is one click away.
+  const [reactSteps, setReactSteps] = useState(true);
   // A prompt the learner chose to answer later, from the Program input card.
   const [postponedPrompt, setPostponedPrompt] = useState<string>();
   const example = examples.find((e) => e.id === exampleId);
@@ -98,6 +101,7 @@ export default function App() {
     done,
     loop,
     loopKind,
+    skipped,
     next,
     previous,
     reset,
@@ -123,6 +127,7 @@ export default function App() {
     breakpoints,
     predicting,
     mode,
+    reactSteps,
   );
   // What the step's words name stays readable when Focus path fades the rest.
   const cited = useMemo(() => citedBy(event, state), [event, state]);
@@ -414,6 +419,8 @@ export default function App() {
                     onPredict={() => setPredicting((on) => !on)}
                     score={score}
                     onSpeed={setSpeed}
+                    reactSteps={mode === "react" ? reactSteps : undefined}
+                    onReactSteps={() => setReactSteps((on) => !on)}
                     disabled={blocked || editing}
                     done={done}
                     waitingForInput={
@@ -636,6 +643,12 @@ export default function App() {
                     event?.line ? code.split("\n")[event.line - 1] : undefined
                   }
                   interactionLimitReached={interactionLimitReached}
+                  skipped={skipped?.count}
+                  onShowSkipped={() => {
+                    if (!skipped) return;
+                    setReactSteps(false);
+                    seek(skipped.from);
+                  }}
                   changes={describeChanges(
                     trace.steps[index - 1]?.state ?? initialState,
                     state,

@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  Atom,
   ArrowRight,
   ArrowRightToLine,
   Pause,
@@ -24,6 +25,9 @@ type Props = {
   onPredict: () => void;
   score: { right: number; total: number };
   onSpeed: (speed: number) => void;
+  /** React mode: whether Step stops only at React's steps. */
+  reactSteps?: boolean;
+  onReactSteps?: () => void;
   disabled?: boolean;
   done: boolean;
   waitingForInput?: boolean;
@@ -97,6 +101,23 @@ export function Controls(p: Props) {
           <span className="step-name">Next stop</span>
           <ArrowRightToLine size={15} />
         </button>
+        {p.reactSteps !== undefined && (
+          <button
+            type="button"
+            className="button step-scope"
+            aria-label="React steps"
+            aria-pressed={p.reactSteps}
+            onClick={p.onReactSteps}
+            title={
+              p.reactSteps
+                ? "Step stops only where React does something. Click to stop at every JavaScript step too."
+                : "Step stops at every JavaScript step. Click to stop only where React does something."
+            }
+          >
+            <Atom size={15} />
+            <span className="step-name">React steps</span>
+          </button>
+        )}
       </div>
       <div className="control-divider" />
       <SpeedMenu speed={p.speed} onSpeed={p.onSpeed} />

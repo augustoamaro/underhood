@@ -8,6 +8,11 @@ import {
   nextLine,
 } from "../trace/breakpoints";
 import { predictionFor } from "../trace/prediction";
+import {
+  nextReactStep,
+  previousReactStep,
+  skippedBefore,
+} from "../trace/reactSteps";
 import { activeLoop } from "../trace/loops";
 import { useJourneyClock } from "../animation/useJourney";
 
@@ -21,6 +26,8 @@ export function useExecutionSession(
   breakpoints: ReadonlySet<number>,
   predicting: boolean,
   mode: "js" | "react" = "js",
+  /** React mode: Step, Back and Play stop only where React does something. */
+  reactSteps = false,
 ) {
   const [inputs, setInputs] = useState<(string | null)[]>([]);
   // React mode: the learner's clicks, recorded so a replay repeats them.
@@ -68,6 +75,13 @@ export function useExecutionSession(
     [trace.steps, index],
   );
   const loopKind = loop && "loopKind" in loop ? loop.loopKind : undefined;
+  const onlyReact = mode === "react" && reactSteps;
+  // Where Step goes, and Back: the next step, or the next React step.
+  const ahead = useCallback(
+    (from: number) => (onlyReact ? nextReactStep(trace.steps, from) : from + 1),
+    [onlyReact, trace.steps],
+  );
+  const skipped = onlyReact ? skippedBefore(trace.steps, index) : undefined;
 
   const mustAsk = useCallback(
     (to: number) =>
@@ -78,15 +92,15 @@ export function useExecutionSession(
     setMotionPaused(false);
     setRestoring(false);
     setPlaying(false);
-    if (canNext && mustAsk(index + 1)) {
-      setAsking(index + 1);
+    const to = canNext ? ahead(index) : undefined;
+    if (to === undefined) return;
+    if (mustAsk(to)) {
+      setAsking(to);
       return;
     }
-    if (canNext) {
-      setIndex((i) => Math.min(trace.steps.length - 1, i + 1));
-      setRevision((r) => r + 1);
-    }
-  }, [canNext, trace.steps.length, mustAsk, index]);
+    setIndex(Math.min(trace.steps.length - 1, to));
+    setRevision((r) => r + 1);
+  }, [canNext, trace.steps.length, mustAsk, index, ahead]);
   const seek = useCallback((to: number) => {
     setRestoring(true);
     setMotionPaused(false);
@@ -95,8 +109,13 @@ export function useExecutionSession(
     setRevision((r) => r + 1);
   }, []);
   const previous = useCallback(
-    () => seek(Math.max(-1, index - 1)),
-    [seek, index],
+    () =>
+      seek(
+        onlyReact
+          ? previousReactStep(trace.steps, index)
+          : Math.max(-1, index - 1),
+      ),
+    [seek, index, onlyReact, trace.steps],
   );
   const reset = useCallback(() => {
     setMotionPaused(false);
@@ -141,19 +160,19 @@ export function useExecutionSession(
   useEffect(() => {
     if (!playing || !journey.settled || asking !== undefined) return;
     const timer = window.setTimeout(() => {
-      if (index >= trace.steps.length - 1) {
+      const to = ahead(index);
+      if (index >= trace.steps.length - 1 || to === undefined) {
         // A waiting prompt only suspends playback; answering it resumes.
         if (!trace.pendingInput) setPlaying(false);
-      } else if (mustAsk(index + 1)) {
+      } else if (mustAsk(to)) {
         // Playback waits for the guess and carries on afterwards.
-        setAsking(index + 1);
+        setAsking(to);
       } else {
         setRestoring(false);
-        setIndex(index + 1);
+        setIndex(to);
         setRevision((r) => r + 1);
         // Arriving at a marked line is where the learner asked to stop.
-        if (entersBreakpoint(trace.steps, index + 1, breakpoints))
-          setPlaying(false);
+        if (entersBreakpoint(trace.steps, to, breakpoints)) setPlaying(false);
       }
     }, 450 / speed);
     return () => window.clearTimeout(timer);
@@ -167,6 +186,7 @@ export function useExecutionSession(
     breakpoints,
     mustAsk,
     asking,
+    ahead,
   ]);
   const breakpointAhead = nextBreakpoint(trace.steps, index, breakpoints);
   function runToBreakpoint() {
@@ -301,6 +321,7 @@ export function useExecutionSession(
     done,
     loop,
     loopKind,
+    skipped,
     next,
     previous,
     reset,

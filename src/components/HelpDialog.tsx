@@ -118,6 +118,10 @@ const reactWords: [string, string][] = [
     "When nothing is left to do, the page waits. Click or type in the Browser card: what you did reaches the handler and becomes the next steps. Text inputs send target.value, checkboxes target.checked.",
   ],
   [
+    "React steps",
+    "While it is pressed, Step and Back stop only where React does something: a click, a request for a render, a render, a hook, a commit, an effect. The step says how many JavaScript steps it went past; Show opens them.",
+  ],
+  [
     "Replay",
     "Back and Replay repeat what you did. A run records up to 60 interactions; Reset starts a fresh one, and Share opens the program from the beginning.",
   ],

@@ -86,3 +86,33 @@ describe("a long explanation", () => {
     expect(more()!.textContent).toBe("More");
   });
 });
+
+// React steps: the JavaScript Step went past is one click away (UH-54).
+describe("the JavaScript steps went past", () => {
+  const render = (props: object) =>
+    act(async () =>
+      root.render(
+        createElement(
+          JourneyContext.Provider,
+          { value: settled },
+          createElement(CurrentStep, {
+            event: steps[0].event,
+            changes: [],
+            ...props,
+          }),
+        ),
+      ),
+    );
+  it("says how many, and Show opens them", async () => {
+    const onShowSkipped = vi.fn();
+    await render({ skipped: 10, onShowSkipped });
+    const line = host.querySelector(".step-skipped")!;
+    expect(line.textContent).toBe("10 JavaScript steps before this oneShow");
+    await act(async () => line.querySelector("button")!.click());
+    expect(onShowSkipped).toHaveBeenCalledOnce();
+  });
+  it("says nothing when none were", async () => {
+    await render({});
+    expect(host.querySelector(".step-skipped")).toBeNull();
+  });
+});

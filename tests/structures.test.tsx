@@ -120,7 +120,13 @@ describe("React mode's help and examples", () => {
       expect.arrayContaining(["Components", "Browser", "DOM"]),
     );
     expect(terms("React mode")).toEqual(
-      expect.arrayContaining(["Props", "Hook", "Dependencies", "Key"]),
+      expect.arrayContaining([
+        "Props",
+        "Hook",
+        "Dependencies",
+        "Key",
+        "React steps",
+      ]),
     );
   });
   it("keeps the React cards out of the JavaScript help", async () => {

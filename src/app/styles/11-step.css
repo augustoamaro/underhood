@@ -29,6 +29,45 @@
 .current-step.tone-rose {
   --tone: var(--rose);
 }
+/* The line, and what React steps went past to arrive at it. */
+.step-head {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.step-head .step-source {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.step-skipped {
+  flex-shrink: 0;
+  font-size: var(--size-caption);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.step-skipped button {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: 550 var(--size-caption) var(--sans);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.step-skipped button:hover {
+  color: var(--text);
+}
+@media (max-width: 720px) {
+  .step-skipped-where {
+    display: none;
+  }
+}
 /* The program's own line, as the code card prints it. */
 .step-source {
   grid-column: 1;

@@ -34,6 +34,26 @@
 .step-move:not(:disabled):hover {
   color: var(--text);
 }
+/* React mode: while pressed, Step stops only where React does something. */
+.step-scope {
+  gap: 6px;
+  padding-inline: 10px;
+  color: var(--text-3);
+}
+.step-scope[aria-pressed="true"] {
+  color: var(--text);
+  border-color: var(--line-strong);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+/* Short of room, its name goes first, so the path panel keeps the row. */
+@media (max-width: 1400px) {
+  .step-scope .step-name {
+    display: none;
+  }
+  .step-scope {
+    padding-inline: 9px;
+  }
+}
 .step-button {
   background: var(--control);
   padding-right: 11px;

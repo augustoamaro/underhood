@@ -11,6 +11,8 @@ export function CurrentStep({
   source,
   changes,
   interactionLimitReached = false,
+  skipped,
+  onShowSkipped,
 }: {
   event?: ExecutionEvent;
   /** The program's own line, as the code card shows it. */
@@ -18,6 +20,9 @@ export function CurrentStep({
   /** What this step changed, shown once its values have arrived. */
   changes: Change[];
   interactionLimitReached?: boolean;
+  /** React steps: how many JavaScript steps Step went past to arrive here. */
+  skipped?: number;
+  onShowSkipped?: () => void;
 }) {
   const detail = interactionLimitReached
     ? {
@@ -68,19 +73,32 @@ export function CurrentStep({
       aria-label="Current step"
       aria-live="polite"
     >
-      {/* The line the step is about, numbered as the code card numbers it. */}
-      <code className="step-source">
-        <span className="step-source-number">
-          {line ? event!.line : event ? "–" : "?"}
-        </span>
-        {line ? (
-          <Rich>{`\`${line}\``}</Rich>
-        ) : (
-          <span className="step-source-none">
-            {event ? "end of program" : "not started"}
+      <div className="step-head">
+        {/* The line the step is about, numbered as the code card numbers it. */}
+        <code className="step-source">
+          <span className="step-source-number">
+            {line ? event!.line : event ? "–" : "?"}
+          </span>
+          {line ? (
+            <Rich>{`\`${line}\``}</Rich>
+          ) : (
+            <span className="step-source-none">
+              {event ? "end of program" : "not started"}
+            </span>
+          )}
+        </code>
+        {!!skipped && (
+          <span className="step-skipped">
+            {skipped === 1
+              ? "1 JavaScript step"
+              : `${skipped} JavaScript steps`}
+            <span className="step-skipped-where"> before this one</span>
+            <button type="button" onClick={onShowSkipped}>
+              Show
+            </button>
           </span>
         )}
-      </code>
+      </div>
       {/* One paragraph: the title opens it, the explanation follows. */}
       <div
         className="step-words-box"
