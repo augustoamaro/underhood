@@ -8,12 +8,13 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) var(--strip);
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
     "rail rail strip"
     "caption caption strip"
-    "left page strip";
-  gap: 12px;
+    "left page strip"
+    "recap recap strip";
+  gap: 10px;
   padding: 12px 0 12px 12px;
   background: var(--shell);
 }
@@ -31,10 +32,11 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  /* The components take what they need, up to two thirds; the code the
-     rest. A large app needs the map more than five more lines of code. */
-  grid-template-rows: fit-content(65%) minmax(0, 1fr);
-  gap: 12px;
+  /* The components take what they need, up to nearly three quarters; the
+     code the rest. A large app needs the map more than a few more lines of
+     code, and a small one leaves the code most of the room. */
+  grid-template-rows: fit-content(72%) minmax(0, 1fr);
+  gap: 10px;
 }
 .react-stage[data-editing="true"] .stage-left {
   grid-template-rows: minmax(0, 1fr);
@@ -44,6 +46,10 @@
 }
 .stage-page {
   grid-area: page;
+}
+/* The code's footer (encoding, line count) says nothing on the stage. */
+.stage-code .code-footer {
+  display: none;
 }
 /* Each card fills its place and scrolls inside it. */
 .stage-slot,
@@ -384,8 +390,11 @@
     order: 3;
     min-height: 320px;
   }
-  .stage-strip {
+  .stage-recap {
     order: 4;
+  }
+  .stage-strip {
+    order: 5;
     flex-direction: row;
     flex-shrink: 0;
     padding: 6px 0 0;

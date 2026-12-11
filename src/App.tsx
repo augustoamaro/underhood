@@ -50,6 +50,7 @@ import {
   type CanvasProps,
 } from "./visualization/ExecutionCanvas";
 import { ReactStage } from "./visualization/ReactStage";
+import { ReactRecap } from "./visualization/ReactRecap";
 import { PhaseRail } from "./visualization/PhaseRail";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { citedBy } from "./trace/cited";
@@ -623,6 +624,9 @@ export default function App() {
                 {...canvasProps}
                 rail={<PhaseRail steps={trace.steps} index={index} />}
                 caption={narrow ? undefined : stepCard}
+                recap={
+                  <ReactRecap steps={trace.steps} index={index} onSeek={seek} />
+                }
               />
             ) : (
               <ExecutionCanvas {...canvasProps} />

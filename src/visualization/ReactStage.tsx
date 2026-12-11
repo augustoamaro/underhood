@@ -46,6 +46,8 @@ export function ReactStage(
     rail: ReactNode;
     /** The current step, under the rail; phones keep it at the bottom. */
     caption?: ReactNode;
+    /** Under the stage: the commits so far, and the ideas seen. */
+    recap?: ReactNode;
   },
 ) {
   const journey = useJourney();
@@ -116,6 +118,7 @@ export function ReactStage(
         <div className="stage-slot stage-page">
           <CardFrame area="browser" p={p} />
         </div>
+        {p.recap && !p.editing && p.recap}
         <nav className="stage-strip" aria-label="More cards">
           {strip.map(({ area, name, icon: Icon }) => (
             <button

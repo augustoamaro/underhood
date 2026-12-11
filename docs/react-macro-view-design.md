@@ -188,23 +188,34 @@ Before React reaches the box in the current commit, the lens says so:
 
 ### History
 
+History and **What you just saw** share one line under the stage, about 30
+pixels tall, so a 40-component map still fits at 1280×800.
+
 One bar per commit, as tall as the number of components React called: the
-`--blue` part had something new, the `--amber` part did not. The summary
-line reads `3 commits. React called 27 components, 11 with nothing new.`
-Clicking a bar goes to the start of that commit's Render. Editing the code
-starts a new trace, and a new history.
+`--blue` part had something new, the `--amber` part did not. Every bar uses
+one scale for the whole trace, so a bar keeps its height as more come. The
+commit React is rendering now grows with each component it calls; its bar
+has a background tone. The summary line reads
+`3 commits. React called 27 components, 11 with nothing new.` and counts
+only the commits the trace has reached. Clicking a bar goes to the start of
+that commit's Render. Editing the code starts a new trace, and a new
+history.
 
 ### What you just saw
 
-A row of the React ideas the program can show. Each is dim until the trace
-reaches the first step where it happens; then it lights, and the latest one
-shows its one-line definition. `Each idea lights up the moment you watch it
-happen.` Going back with Previous dims the ones not yet reached.
+A dot for each React idea the program shows, in the order a click meets
+them; the idea's name and definition are in its title. Each dot is dim until
+the trace reaches the first step where the idea happens; then it lights, and
+the latest one, in `--violet`, shows its name and one-line definition beside
+the dots, with a count such as `9 of 11`. Before any idea:
+`Each idea lights up the moment you watch it happen.` Going back with
+Previous dims the ones not yet reached. An idea the program never shows has
+no dot.
 
-The ideas: triggering a render, batching, rendering, hooks are slots,
-`useState`, `useReducer`, `useRef`, `useMemo`, `useCallback`, `useEffect`,
-cleanup, props, the re-render cascade, `memo`, bail-out, keys, local state,
-reconciliation, commit.
+The ideas: triggering a render, batching, rendering, props, hooks are
+slots, `useState`, `useReducer`, `useRef`, `useMemo`, `useCallback`, the
+re-render cascade, local state, `memo`, bail-out, reconciliation, keys,
+commit, `useEffect`, cleanup.
 
 ### Motion
 
@@ -305,11 +316,14 @@ asked it to run after the commit.
 ### One list of ideas
 
 The ideas in **What you just saw** and the React words in the help dialog
-come from one list, each with its name, its definition and a test over a
-step: `batching` is a `batch` with more than one update; `cascade` is a
-`render` whose cause is `parent` with no change; `local state` is a state
-render whose subtree is smaller than the whole tree. The first step where
-each test holds is worked out once per trace.
+come from one list (`src/trace/reactIdeas.ts`), each with its name, its
+definition and a test over a step: `batching` is a `batch` with more than
+one update; `cascade` is a `render` whose cause is `parent` with no change;
+`local state` is a render caused by the component's own state, not its
+parent's, in a component that is not a root; `keys` is a `dom-move`;
+`commit` is the first DOM change. The first step where each test holds is
+worked out once per trace. The help adds the words about the tool itself
+(Your turn, React steps, Replay) and Dependencies after the list.
 
 ## Testing
 
@@ -323,7 +337,9 @@ each test holds is worked out once per trace.
 - The stage: at 1280 and 1440 wide, the rail, map, code and page are visible
   together; each strip tab opens its card; a step that logs brings the
   Console forward.
-- Ideas: each lights at its first step and dims going back.
+- Ideas: each lights at its first step and dims going back; the history has
+  a bar per `compare`, as tall as the components rendered before it, and a
+  click on a bar goes to its first `render`.
 
 ## Phases
 

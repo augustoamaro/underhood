@@ -24,6 +24,7 @@
 @import "./styles/19-stage.css";
 @import "./styles/20-map.css";
 @import "./styles/21-slots.css";
+@import "./styles/22-recap.css";
 
 @theme inline {
   --font-sans: "IBM Plex Sans Variable", system-ui, sans-serif;

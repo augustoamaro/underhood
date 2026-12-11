@@ -2,6 +2,7 @@
 import { version } from "../../package.json";
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { REACT_IDEAS } from "../trace/reactIdeas";
 
 const groups: { title: string; rows: [string, string][] }[] = [
   {
@@ -82,36 +83,13 @@ const reactCards: [string, string][] = [
   ],
 ];
 
-/** React's words, each said once, in the order a render meets them. */
+/** React's words: the ideas the stage lights up, from the same list, then
+    the ones about using the tool. */
 const reactWords: [string, string][] = [
-  [
-    "Component",
-    "A function React calls. It returns JSX: a description of the page, not yet the page.",
-  ],
-  [
-    "Props",
-    "What a parent passes to a component, as arguments to a function. The component only reads them.",
-  ],
-  [
-    "Hook",
-    "A function whose name starts with use, like useState. React keeps a component's hooks in a list and tells them apart by call order.",
-  ],
-  [
-    "State",
-    "A value React keeps between renders. Setting it never changes the variable; it asks for another render.",
-  ],
-  [
-    "Commit",
-    "Every component renders first. Only then the commit changes the page, touching only what differs.",
-  ],
-  ["Effect", "Code that runs after the commit, not during the render."],
+  ...REACT_IDEAS.map((idea): [string, string] => [idea.name, idea.definition]),
   [
     "Dependencies",
     "The array after an effect, useMemo or useCallback. When none of its values changed, React skips the work.",
-  ],
-  [
-    "Key",
-    "A name for each item of a list. When the list changes order, React tells who is who by it.",
   ],
   [
     "Your turn",

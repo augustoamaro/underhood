@@ -122,9 +122,9 @@ describe("React mode's help and examples", () => {
     expect(terms("React mode")).toEqual(
       expect.arrayContaining([
         "Props",
-        "Hook",
+        "Hooks are slots",
         "Dependencies",
-        "Key",
+        "Keys",
         "React steps",
       ]),
     );
