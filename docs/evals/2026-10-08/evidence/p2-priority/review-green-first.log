@@ -1,5 +1,5 @@
 
- RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+ RUN  v5.0.1 ./.worktrees/p2-priority
 
  ❯ tests/react-inputs.test.tsx (8 tests | 1 failed) 63ms
    ❯ the rendered React input (5)

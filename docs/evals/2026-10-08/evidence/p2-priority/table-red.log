@@ -1,5 +1,5 @@
 
- RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+ RUN  v5.0.1 ./.worktrees/p2-priority
 
  ❯ tests/trace-table.test.ts (27 tests | 2 failed) 149ms
    ❯ trace table rows (21)

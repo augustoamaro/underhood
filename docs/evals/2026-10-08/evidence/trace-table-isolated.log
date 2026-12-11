@@ -1,5 +1,5 @@
 
- RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood
+ RUN  v5.0.1 .
 
  ❯ tests/trace-table.test.ts (24 tests | 1 failed) 143ms
    ❯ trace table rows (18)

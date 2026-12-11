@@ -1,5 +1,5 @@
 
- RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+ RUN  v5.0.1 ./.worktrees/p2-priority
 
  ❯ tests/primitives.test.ts (43 tests | 19 failed) 36ms
    ❯ text answers questions about itself (33)

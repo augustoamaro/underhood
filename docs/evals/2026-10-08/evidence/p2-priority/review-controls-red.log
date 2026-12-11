@@ -1,5 +1,5 @@
 
- RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+ RUN  v5.0.1 ./.worktrees/p2-priority
 
 stderr | tests/react-interaction-parity.test.ts > the page after interactions, side by side with live React > delivers a controlled input edit to an ancestor change handler
 You provided a `value` prop to a form field without an `onChange` handler. This will render a read-only field. If the field should be mutable use `defaultValue`. Otherwise, set either `onChange` or `readOnly`.

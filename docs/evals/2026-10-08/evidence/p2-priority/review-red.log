@@ -1,5 +1,5 @@
 
- RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+ RUN  v5.0.1 ./.worktrees/p2-priority
 
  ❯ tests/react-events.test.ts (29 tests | 7 failed) 67ms
    ❯ one React event across the page (19)

@@ -1,5 +1,5 @@
 
- RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+ RUN  v5.0.1 ./.worktrees/p2-priority
 
  ❯ tests/react-interaction-parity.test.ts (19 tests | 1 failed | 18 skipped) 51ms
    ❯ the page after interactions, side by side with live React (19)

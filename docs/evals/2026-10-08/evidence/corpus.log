@@ -1,5 +1,5 @@
 
- RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood
+ RUN  v5.0.1 .
 
 stdout | docs/evals/2026-10-08/corpus.eval.ts
 {"js":{"match":61,"mismatch":12,"unsupported":18,"runtime-error":2,"harness-error":0},"react":{"match":27,"mismatch":1,"unsupported":3,"runtime-error":2,"harness-error":0}}

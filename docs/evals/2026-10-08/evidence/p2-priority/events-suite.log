@@ -3,7 +3,7 @@
 > vitest run
 
 
- RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p2-priority
+ RUN  v5.0.1 ./.worktrees/p2-priority
 
  ❯ tests/trace-table.test.ts (24 tests | 1 failed) 290ms
    ❯ trace table rows (18)

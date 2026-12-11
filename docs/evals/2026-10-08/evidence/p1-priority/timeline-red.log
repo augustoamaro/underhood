@@ -1,5 +1,5 @@
 
- RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p1-priority
+ RUN  v5.0.1 ./.worktrees/p1-priority
 
  ❯ tests/execution-timeline.test.tsx (5 tests | 4 failed) 60ms
    ❯ execution timeline tooltip (5)

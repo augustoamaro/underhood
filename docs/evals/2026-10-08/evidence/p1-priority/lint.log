@@ -3,7 +3,7 @@
 > eslint .
 
 
-/var/home/leonidas/Projects/apps/underhood/.worktrees/p1-priority/tests/react-r9.test.ts
+./.worktrees/p1-priority/tests/react-r9.test.ts
   21:7  warning  'logs' is assigned a value but never used  @typescript-eslint/no-unused-vars
 
 ✖ 1 problem (0 errors, 1 warning)

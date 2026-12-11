@@ -1,5 +1,5 @@
 
- RUN  v5.0.1 /var/home/leonidas/Projects/apps/underhood/.worktrees/p1-priority
+ RUN  v5.0.1 ./.worktrees/p1-priority
 
 
  Test Files  1 passed (1)
