@@ -7,6 +7,7 @@ import type { ExecutionEvent, TraceStep } from "./events";
  * program printed, and the end, are kept too.
  */
 const REACT_STEPS = new Set<ExecutionEvent["type"]>([
+  "batch",
   "render",
   "render-skip",
   "render-bailout",
@@ -15,6 +16,7 @@ const REACT_STEPS = new Set<ExecutionEvent["type"]>([
   "interaction",
   "effect-run",
   "effect-cleanup",
+  "compare",
   "dom-create",
   "dom-text",
   "dom-attribute",

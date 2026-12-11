@@ -150,6 +150,8 @@ type Instance = {
   scopes: Environment[][];
   /** What each state box held when the page last showed it, as text. */
   shown: (string | undefined)[];
+  /** Where each hook is called, by its place in the list. */
+  hookLines: number[];
 };
 /** What may appear on the simulated page; everything else is refused by name. */
 const TAGS = new Set(
@@ -432,6 +434,9 @@ export class Interpreter {
   private rendering?: Instance;
   // What last render's description no longer has: it leaves the page first.
   private removals: Rendered[] = [];
+  /** Effects of components that left the page: cleaned up after the commit,
+      with the other effects, as React does. */
+  private leaving: { instance: Instance; index: number }[] = [];
   private listeners = new Map<
     string,
     {
@@ -1068,9 +1073,7 @@ export class Interpreter {
       this.rootRendered,
       undefined,
     );
-    yield* this.applyRemovals();
-    this.patch(this.rootRendered, this.reactDom, 0);
-    yield* this.runEffects();
+    yield* this.commit(line);
     yield* this.flushRenders();
     return { value: undefined, source: { kind: "code", line } };
   }
@@ -1186,6 +1189,7 @@ export class Interpreter {
       ) {
         kept.record = record;
         kept.node.cause = "skipped";
+        kept.node.round = this.reactRound;
         tree.push(kept.node);
         this.reactCopy = undefined;
         this.emit(
@@ -1237,6 +1241,7 @@ export class Interpreter {
       rendered: [],
       scopes: [],
       shown: [],
+      hookLines: [],
     };
     if (!kept) {
       if (this.instances.length >= 25)
@@ -1323,7 +1328,7 @@ export class Interpreter {
         left?.event.line ?? this.line(record.node),
       );
     }
-    instance.node.hooks = instance.hooks.map((h) => ({
+    instance.node.hooks = instance.hooks.map((h, i) => ({
       kind: h.kind,
       value:
         h.kind !== "effect"
@@ -1331,6 +1336,7 @@ export class Interpreter {
           : h.deps
             ? `[${h.deps.map((d) => formatValue(d)).join(", ")}]`
             : "every render",
+      line: instance.hookLines[i],
     }));
     this.reactCopy = undefined;
     // React's bail-out: rendered for its own state alone, and every state
@@ -1576,6 +1582,7 @@ export class Interpreter {
    */
   private nextHook(instance: Instance, kind: HookKind, call: t.Node) {
     const index = instance.cursor++;
+    instance.hookLines[index] = this.line(call);
     // Keep the scope it runs in, so a function made in this render can later
     // be told apart from one made by another.
     const scopes = instance.scopes.at(-1);
@@ -1807,8 +1814,12 @@ export class Interpreter {
     );
   }
   /** Every component whose state was set renders again, once, then the page. */
+  /**
+   * What was asked for while code ran: React takes every update together,
+   * renders each component that asked, parent first, then commits once and
+   * runs the effects. An effect that asks for more starts the next round.
+   */
   private *flushRenders(): Run<void> {
-    let batch = new Set<Instance>();
     for (let round = 0; this.instances.some((i) => i.dirty); round++) {
       if (round >= 25)
         // A render cannot set state here (that throws), so what loops is
@@ -1816,27 +1827,78 @@ export class Interpreter {
         throw new ToolLimitError(
           "Maximum update depth exceeded. An effect sets state after every render, so React renders again, and again. Give the effect a dependency list, or keep its dependencies from changing on every render.",
         );
-      for (const dirty of this.instances.filter((i) => i.dirty))
-        yield* this.eagerState(dirty);
-      const instance = this.instances.find((i) => i.dirty);
-      if (!instance) break;
-      // What was asked for together renders in one commit, as React batches
-      // it: a new round only when this one is not part of the last batch.
-      if (!batch.has(instance)) {
-        this.reactRound++;
-        batch = new Set(this.instances.filter((i) => i.dirty));
+      const asking = this.instances.filter((i) => i.dirty);
+      this.reactRound++;
+      const [first] = asking;
+      this.emit(
+        {
+          type: "batch",
+          // Where the component is used, as its render and compare say.
+          line: this.line(first.record.node),
+          round: this.reactRound,
+          updates: asking.reduce((n, i) => n + i.asked.length, 0),
+          components: asking.map((i) => ({
+            id: i.node.id,
+            name: i.node.name,
+          })),
+        },
+        first.record.node,
+      );
+      for (const dirty of asking) yield* this.eagerState(dirty);
+      let rendered = false;
+      // A parent that renders a child that asked renders it then, once.
+      for (
+        let instance = this.instances.find((i) => i.dirty);
+        instance;
+        instance = this.instances.find((i) => i.dirty)
+      ) {
+        const parent =
+          this.parentOf(instance.node, this.reactTree) ?? this.reactTree;
+        const at = parent.indexOf(instance.node);
+        yield* this.renderInstance(instance, instance.record, [], undefined);
+        if (at >= 0) parent[at] = instance.node;
+        rendered = true;
       }
-      const where = this.locate(instance.rendered);
-      const parent =
-        this.parentOf(instance.node, this.reactTree) ?? this.reactTree;
-      const at = parent.indexOf(instance.node);
-      const holder: TreeNode[] = [];
-      yield* this.renderInstance(instance, instance.record, holder, undefined);
-      if (at >= 0) parent[at] = instance.node;
-      yield* this.applyRemovals();
-      this.patch(instance.rendered, where.container, where.index);
-      yield* this.runEffects();
+      if (rendered) yield* this.commit(this.line(first.record.node));
     }
+  }
+  /**
+   * The commit: React compares the new description with the page, then
+   * changes only what differs, and runs the effects that are due. The whole
+   * tree is walked, so siblings that rendered in one round land together; a
+   * part that did not render matches the page already and is left alone.
+   */
+  private *commit(line: number): Run<void> {
+    const nodes: string[] = [];
+    const removed: string[] = [];
+    this.emit({
+      type: "compare",
+      line,
+      round: this.reactRound,
+      ...(this.reactDom.length ? {} : { first: true as const }),
+      nodes,
+      removed,
+    });
+    yield* this.applyRemovals();
+    this.patch(this.rootRendered, this.reactDom, 0);
+    // The step keeps these arrays: what the commit touched, it now shows.
+    if (this.commitMarks.round === this.reactRound) {
+      const made = new Set(
+        this.commitMarks.nodes
+          .filter((m) => m.kind === "new")
+          .map((m) => m.nodeId),
+      );
+      for (const mark of this.commitMarks.nodes)
+        if (
+          !nodes.includes(mark.nodeId) &&
+          !this.domPath(mark.nodeId)
+            .slice(1)
+            .some((up) => made.has(up.id))
+        )
+          nodes.push(mark.nodeId);
+      removed.push(...this.commitMarks.removed);
+    }
+    yield* this.runEffects();
   }
   /**
    * React's early bail-out: an update to a hook with nothing else queued is
@@ -1918,9 +1980,10 @@ export class Interpreter {
   }
   private *drop(item: Rendered): Run<void> {
     if (item.kind === "component") {
-      // Leaving the page: what its effects left behind is cleaned up.
+      // Leaving the page: what its effects left behind is cleaned up once
+      // the commit is over.
       for (const [index, hook] of item.instance.hooks.entries())
-        if (hook.cleanup) yield* this.cleanUp(item.instance, index);
+        if (hook.cleanup) this.leaving.push({ instance: item.instance, index });
       this.instances = this.instances.filter((i) => i !== item.instance);
       for (const child of item.instance.rendered) yield* this.drop(child);
       return;
@@ -2156,6 +2219,8 @@ export class Interpreter {
       const dom = this.findDom(id);
       if (dom) this.domBox(dom, this.domSites.get(id)!);
     }
+    for (const { instance, index } of this.leaving.splice(0))
+      yield* this.cleanUp(instance, index);
     for (const instance of [...this.instances])
       for (const [index, hook] of instance.hooks.entries()) {
         if (hook.kind !== "effect" || !hook.due || !hook.fn) continue;
@@ -2288,11 +2353,20 @@ export class Interpreter {
     rendered: Rendered[],
     container: DomNode[],
     at: number,
+    owner?: string,
+    /** The element a text sits in: its line is where the text is written. */
+    host?: t.Node,
   ): number {
     let index = at;
     for (const item of rendered) {
       if (item.kind === "component") {
-        index = this.patch(item.instance.rendered, container, index);
+        index = this.patch(
+          item.instance.rendered,
+          container,
+          index,
+          item.instance.node.id,
+          host,
+        );
         continue;
       }
       const line = item.kind === "host" ? this.line(item.record.node) : 1;
@@ -2310,13 +2384,18 @@ export class Interpreter {
               "text",
               `${JSON.stringify(previous)} → ${JSON.stringify(item.text)}`,
             );
-            this.emit({
-              type: "dom-text",
-              line: this.steps.at(-1)?.event.line ?? 1,
-              nodeId: dom.id,
-              text: item.text,
-              previous,
-            });
+            this.emit(
+              {
+                type: "dom-text",
+                line: host
+                  ? this.line(host)
+                  : (this.steps.at(-1)?.event.line ?? 1),
+                nodeId: dom.id,
+                text: item.text,
+                previous,
+              },
+              host,
+            );
           }
         } else {
           item.dom = {
@@ -2326,6 +2405,7 @@ export class Interpreter {
             text: item.text,
             listeners: [],
             children: [],
+            ...(owner ? { owner } : {}),
           };
           container.splice(index, 0, item.dom);
           this.touch(item.dom.id, "new");
@@ -2358,7 +2438,7 @@ export class Interpreter {
           }
         kept.attributes = next;
         this.listen(kept, item.record);
-        this.patch(item.children, kept.children, 0);
+        this.patch(item.children, kept.children, 0, owner, item.record.node);
       } else {
         if (this.countDom(this.reactDom) >= 60)
           throw new ToolLimitError(
@@ -2371,6 +2451,7 @@ export class Interpreter {
           attributes: this.attributesOf(item.record),
           listeners: [],
           children: [],
+          ...(owner ? { owner } : {}),
         };
         item.dom = node;
         container.splice(index, 0, node);
@@ -2378,7 +2459,7 @@ export class Interpreter {
         this.attachRef(item.record, node);
         // Its own text arrives with it; the elements inside come one by one.
         const texts = item.children.filter((c) => c.kind === "text");
-        this.patch(texts, node.children, 0);
+        this.patch(texts, node.children, 0, owner, item.record.node);
         this.touch(node.id, "new");
         this.emit(
           {
@@ -2393,7 +2474,14 @@ export class Interpreter {
         let inner = 0;
         for (const c of item.children) {
           if (c.kind === "text") inner++;
-          else inner = this.patch([c], node.children, inner);
+          else
+            inner = this.patch(
+              [c],
+              node.children,
+              inner,
+              owner,
+              item.record.node,
+            );
         }
       }
       item.from = undefined;

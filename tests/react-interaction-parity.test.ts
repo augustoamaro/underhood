@@ -238,6 +238,38 @@ describe("the page after interactions, side by side with live React", () => {
     ]);
   });
 
+  it("renders two siblings that asked in one click before committing once", async () => {
+    const page = await compareWithReact(`let poke;
+    function A() {
+      const [n, setN] = useState(0);
+      console.log("render A", n);
+      useEffect(() => { console.log("effect A", n); }, [n]);
+      return <button id="a" onClick={() => { setN(n + 1); poke(); }}>{n}</button>;
+    }
+    function B() {
+      const [n, setN] = useState(0);
+      poke = () => setN((m) => m + 1);
+      console.log("render B", n);
+      useEffect(() => { console.log("effect B", n); }, [n]);
+      return <p>{n}</p>;
+    }
+    function App() {
+      return <div><A /><B /></div>;
+    }
+    render(<App />);`);
+    await page.interact("a");
+    expect(page.logs).toEqual([
+      ["render A", 0],
+      ["render B", 0],
+      ["effect A", 0],
+      ["effect B", 0],
+      ["render A", 1],
+      ["render B", 1],
+      ["effect A", 1],
+      ["effect B", 1],
+    ]);
+  });
+
   it("stopping checkbox click propagation preserves change propagation", async () => {
     const page = await compareWithReact(`function App() {
       const [checked, setChecked] = useState(false);

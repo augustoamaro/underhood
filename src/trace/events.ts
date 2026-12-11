@@ -72,8 +72,9 @@ export type TreeNode = {
   id: string;
   name: string;
   props: { name: string; value: Value }[];
-  /** Its hooks, in the order it calls them: that order is their identity. */
-  hooks: { kind: HookKind; value: Value }[];
+  /** Its hooks, in the order it calls them: that order is their identity.
+      `line` is where the hook is called. */
+  hooks: { kind: HookKind; value: Value; line?: number }[];
   children: TreeNode[];
   /** How many times it has rendered since it mounted. */
   renders: number;
@@ -95,6 +96,8 @@ export type DomNode = {
   /** What it listens to ("click"): names only, never the program's handler. */
   listeners: string[];
   children: DomNode[];
+  /** The component instance whose output made it. */
+  owner?: string;
 };
 /** A node the last commit touched, as the DOM card marks it. */
 export type DomTouch = {
@@ -386,6 +389,30 @@ type EventPayload =
       instanceId: string;
       name: string;
       early?: true;
+    }
+  | {
+      /** The code that asked for updates is over: React takes them all and
+          renders once. */
+      type: "batch";
+      round: number;
+      /** How many setter and dispatch calls asked for this render. */
+      updates: number;
+      /** The components whose own state asked for it. */
+      components: { id: string; name: string }[];
+    }
+  | {
+      /** Before the commit: React compares the new description with the
+          page. What differs is filled in from what the commit then touches,
+          so the two can never disagree. */
+      type: "compare";
+      round: number;
+      /** The first render: nothing on the page to compare with. */
+      first?: true;
+      /** The nodes that differ, outermost only: a new node's own children
+          are part of it. */
+      nodes: string[];
+      /** The tags of the nodes that leave. */
+      removed: string[];
     }
   | {
       /** React.memo compared the props and kept the last render's output. */

@@ -192,64 +192,73 @@ History and the ideas fold under one toggle, as the step details do today.
 
 ## The model
 
-### A phase for every React step
+### A phase for every step
 
-`phaseOf(event)` gives each React step (`REACT_STEPS`, from UH-54) its stop
-on the rail:
+`tracePhases(steps)` (`src/trace/phases.ts`) gives every step of a React
+trace its stop on the rail. React's own steps set it:
 
-| Phase   | Events                                                                           |
-| ------- | -------------------------------------------------------------------------------- |
-| Trigger | `interaction`, `state-queue`                                                     |
-| Queue   | `batch` (new)                                                                    |
-| Render  | `render`, `render-skip`, `render-bailout`, `hook-state`                          |
-| Compare | `compare` (new)                                                                  |
-| Commit  | `dom-create`, `dom-text`, `dom-attribute`, `dom-move`, `dom-remove`, `dom-focus` |
-| Effects | `effect-cleanup`, `effect-run`                                                   |
+| Phase   | Events                                                                 |
+| ------- | ---------------------------------------------------------------------- |
+| Trigger | `interaction`, `dequeued` (a timer or promise callback), `state-queue` |
+| Queue   | `batch` (new)                                                          |
+| Render  | `render`, `render-skip`, `render-bailout`, `hook-state`                |
+| Compare | `compare` (new)                                                        |
+| Commit  | `dom-create`, `dom-text`, `dom-attribute`, `dom-move`, `dom-remove`    |
+| Effects | `effect-cleanup`, `effect-run`                                         |
 
-Steps of the first mount have phases too, but no Trigger and no Queue.
+Any other step is in the stop it happens in: a handler's JavaScript in
+Trigger, a component's in Render, an effect's in Effects. A `state-queue`
+from inside an effect stays in Effects; the `batch` after it starts the next
+round. Before the first render, and while the page waits, there is no stop.
+The first mount has Render, Compare, Commit and Effects, with no Trigger and
+no Queue.
 
 ### Two new events
 
-- **`batch`**: emitted by `flushRenders` when a round starts. It carries
-  the round, how many updates were asked for, and which components will
-  render: `{ type: "batch"; round: number; updates: number; components:
-string[] }`. It is the step where the rail sits on Queue.
-- **`compare`**: emitted once per commit, before the first `dom-*` event.
-  `patch` is split in two: one pass works out the operations, the other
-  applies them, emitting the `dom-*` events as today. `compare` carries the
-  count and the targets: `{ type: "compare"; round: number; differences:
-number; nodes: string[] }`. With no difference, it is the last step of the
-  commit: `React compared the new description with the last one. Nothing
-differs, so the page is left as it is.`
+- **`batch`**: emitted by `flushRenders` when a round starts, before any
+  update is worked out. It carries the round, how many setter and dispatch
+  calls asked, and the components that asked: `{ type: "batch"; round:
+number; updates: number; components: { id: string; name: string }[] }`.
+  It is the step where the rail sits on Queue.
+- **`compare`**: emitted once per commit, before its first change. What
+  differs is filled in from what the commit then touches, so the two can
+  never disagree: `{ type: "compare"; round: number; first?: true; nodes:
+string[]; removed: string[] }`. `nodes` are the outermost nodes that
+  differ (a new node's children are part of it), `removed` the tags that
+  leave. With no difference, it is the last step before the effects.
 
 ### One commit per batch
 
-Today `flushRenders` renders a dirty component, patches the page and runs
-its effects, then moves to the next dirty component of the same round. When
-two components that are not parent and child set state in one handler,
-React renders both, commits once, and then runs the effects. The loop
-becomes: render every dirty root of the round, compare, commit, effects.
-The parity tests against the real React check it with an example where two
-siblings set state from one click.
+Before UH-56, `flushRenders` rendered a dirty component, patched the page and
+ran the effects, then moved to the next dirty component of the same round.
+When two components that are not parent and child set state in one
+handler, React renders both, commits once, and then runs the effects. The
+loop now renders every component that asked, parent first, then commits by
+walking the whole tree from the root: a part that did not render matches
+the page already and is left alone. The interaction parity test checks it
+against the real React with two siblings that set state from one click.
+
+Effects of a component that leaves the page are cleaned up after the
+commit, with the other effects, as React does, instead of in the middle of
+it.
 
 ### A component's status in a commit
 
 The map's status comes from what the trace already has: the `render`
 event's `cause` (`state`, `parent` with or without `changed`), `render-skip`
-for `memo`, and no event at all for "not called". `TreeNode.round` already
-marks the commit that last rendered a node; `render-skip` will set it as
-well (today it does not), so the map can tell skipped from not called. "Waiting" is a node whose
-instance has a `state-queue` in the current batch and has not rendered yet.
+for `memo`, and no event at all for "not called". `TreeNode.round` marks the
+commit that last rendered a node, and `render-skip` sets it too, so the map
+can tell skipped from not called. "Waiting" is a node in the current
+`batch`'s `components` that has not rendered yet.
 
 ### Who made each DOM node
 
-`DomNode` gains `owner`: the id of the component instance whose returned
-JSX made it. It is set where the host element is created, and is what joins
-the map to the page in both directions.
+`DomNode` has `owner`: the id of the component instance whose output made
+it. It is what joins the map to the page in both directions.
 
 ### Where each hook is
 
-`TreeNode.hooks` items gain `line`, the line of the hook call, so the code
+`TreeNode.hooks` items have `line`, the line of the hook call, so the code
 can place a slot note under it without searching the source.
 
 ### One list of ideas
@@ -266,8 +275,8 @@ each test holds is worked out once per trace.
 - Interpreter: `batch` and `compare` on every example, with their counts;
   one commit per batch, with parity against the real React; `owner` on every
   DOM node; `line` on every hook.
-- `phaseOf`: every React step of every example has a phase, and the phases
-  of one commit come in rail order.
+- `tracePhases`: every React step of every example has a phase, and the
+  phases of one commit come in rail order.
 - The map: a render test of each status on the "Why it rendered" example,
   and a 40-component program that fits at 1280×800 without scrolling.
 - The stage: at 1280 and 1440 wide, the rail, map, code and page are visible
@@ -281,7 +290,7 @@ Each phase is one card.
 
 | Phase | Scope                                                                                                       | Done when                                                                                                                 |
 | ----- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| M1    | The model: `batch`, `compare`, one commit per batch, `owner`, hook `line`, `phaseOf`                        | Every React step of every example has a phase; two siblings setting state in one click commit once, as in React           |
+| M1    | The model: `batch`, `compare`, one commit per batch, `owner`, hook `line`, `tracePhases`                    | Every React step of every example has a phase; two siblings setting state in one click commit once, as in React           |
 | M2    | The stage: rail, caption, map and code on the left, page on the right, the strip                            | The three front cards fit at 1280 without pan or zoom; strip cards open and come forward when cited; JS·TS mode unchanged |
 | M3    | The map: statuses, counts, render order, lists, folding, the lens                                           | The "Why it rendered" example shows amber for nothing new and dashed for `memo`; 40 components fit                        |
 | M4    | Slots in the code, the page x-rayed, effects going outside React                                            | Each slot status shows on the matching example; hovering joins map and page; Compare and Commit mark the page             |

@@ -825,6 +825,49 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
             tone: "green",
             route: ["React", event.name],
           };
+    case "batch": {
+      const who = [...new Set(event.components.map((c) => `\`${c.name}\``))];
+      const list =
+        who.length === 1
+          ? who[0]
+          : `${who.slice(0, -1).join(", ")} and ${who.at(-1)}`;
+      if (event.updates <= 1)
+        return {
+          title: `The code that asked for an update is over. Now ${list} renders.`,
+          detail:
+            "A setter never renders on the spot. It leaves the update in its hook's slot, and React renders once the code that called it is over.",
+          label: "Take the update",
+          tone: "blue",
+          route: ["React", ...who.map((w) => w.slice(1, -1))],
+        };
+      return {
+        title:
+          who.length === 1
+            ? `${event.updates} updates waited together. ${list} renders once, not ${event.updates} times.`
+            : `${event.updates} updates waited together. ${list} render in one pass, and the page changes once.`,
+        detail:
+          "Updates asked for while code runs wait until it ends. React then takes them all at once and renders a single time for them: that is batching.",
+        label: "Batch updates",
+        tone: "blue",
+        route: ["React", ...who.map((w) => w.slice(1, -1))],
+      };
+    }
+    case "compare": {
+      const count = event.nodes.length + event.removed.length;
+      return {
+        title: event.first
+          ? "Compare: nothing is on the page yet, so all of it is new."
+          : count === 0
+            ? "Compare: nothing differs from the last render, so the page stays as it is."
+            : `Compare: ${count === 1 ? "one node differs" : `${count} nodes differ`} from the last render. Only ${count === 1 ? "it changes" : "they change"}.`,
+        detail: event.first
+          ? "React compares what the components returned with what the page shows. The first time there is nothing to compare with, so every node is created."
+          : "React compares the new description with the last one, element by element, to find what changed. The commit touches only that; everything else on the page stays.",
+        label: "Compare",
+        tone: "blue",
+        route: ["React", "Browser"],
+      };
+    }
     case "render-skip":
       return {
         title: `\`${event.name}\` does not render: memo found the same props.`,
