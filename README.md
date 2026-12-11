@@ -9,6 +9,8 @@ earlier state, so nothing has to be understood at full speed.
 
 It runs entirely in the browser. No backend, credentials or external services.
 
+![Underhood stepping through `same[2] = 3`: the value travels from the source code to the array in the heap, which both `list` and `same` point to](docs/screenshot.png)
+
 ## What you can see
 
 - **Values and memory:** scopes, variables, and the heap, with a permanent
