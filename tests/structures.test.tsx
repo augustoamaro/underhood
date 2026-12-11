@@ -152,6 +152,7 @@ describe("React mode's help and examples", () => {
       "Refs",
       "useReducer",
       "Why it rendered",
+      "A small shop",
     ]);
   });
 });

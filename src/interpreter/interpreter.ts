@@ -101,11 +101,16 @@ type ElementRecord = {
   indexKey?: true;
   props: [string, Value][];
   children: (ElementValue | string | number)[];
+  /** How many empty places ({cond && <B />} while cond is false) stood
+      right before each child, and, at children.length, after the last. React
+      keeps those places, so what follows keeps its own. */
+  holes?: number[];
   node: t.Node;
 };
 /** The description once every component in it has run. `from` is what stood
-    in the same place last render, when it can be kept. */
-type Rendered =
+    in the same place last render, when it can be kept; `place` is where an
+    unkeyed child stood among its siblings, empty places counted. */
+type Rendered = { place?: number } & (
   | { kind: "text"; text: string; dom?: DomNode; from?: Rendered }
   | {
       kind: "host";
@@ -116,7 +121,8 @@ type Rendered =
     }
   /** Its output is always read from the instance: a component that renders
       again on its own replaces it there, not in its parent's list. */
-  | { kind: "component"; instance: Instance };
+  | { kind: "component"; instance: Instance }
+);
 /** A mounted component: what React keeps for it between renders. */
 type Instance = {
   node: TreeNode;
@@ -1017,12 +1023,20 @@ export class Interpreter {
       }
     }
     const children: ElementRecord["children"] = [];
-    const add = (value: Value): void => {
-      if (typeof value === "string" || typeof value === "number")
-        children.push(value);
-      else if (isElementValue(value)) children.push(value);
-      else if (value == null || typeof value === "boolean") return;
-      else {
+    const holes: number[] = [];
+    let gap = 0;
+    const push = (child: ElementValue | string | number) => {
+      holes[children.length] = gap;
+      gap = 0;
+      children.push(child);
+    };
+    // An array is a list of its own: an empty item in it is no place here.
+    const add = (value: Value, own = true): void => {
+      if (typeof value === "string" || typeof value === "number") push(value);
+      else if (isElementValue(value)) push(value);
+      else if (value == null || typeof value === "boolean") {
+        if (own) gap++;
+      } else {
         const box = isReference(value) ? this.heap.get(value.id) : undefined;
         // An array of elements, as .map() gives, is each of them in turn.
         if (box?.type === "array") {
@@ -1033,7 +1047,7 @@ export class Interpreter {
           // key={i} from .map((item, i) => …): each key is only a place.
           if (records.every((r, i) => r?.bareKey && r.key === String(i)))
             for (const r of records) r!.indexKey = true;
-          return items.forEach(add);
+          return items.forEach((item) => add(item, false));
         }
         throw new InterpreterError(
           `${formatValue(value, this.heapSnapshot())} is not valid as a React child. Show one of its values instead.`,
@@ -1044,7 +1058,7 @@ export class Interpreter {
     for (const child of node.children) {
       if (t.isJSXText(child)) {
         const text = jsxText(child.value);
-        if (text) children.push(text);
+        if (text) push(text);
       } else if (t.isJSXExpressionContainer(child)) {
         if (!t.isJSXEmptyExpression(child.expression))
           add((yield* this.evaluate(child.expression)).value);
@@ -1064,6 +1078,9 @@ export class Interpreter {
       children,
       node,
       ...(bareKey ? { bareKey: true as const } : {}),
+      ...(gap || holes.some(Boolean)
+        ? { holes: [...holes, gap].map((n) => n ?? 0) }
+        : {}),
     });
     if (tag) this.emit({ type: "element", line, tag, value }, node);
     return { value, source: { kind: "evaluation" } };
@@ -1103,6 +1120,7 @@ export class Interpreter {
     /** The component whose render gave these; none at the root. */
     parent: string | undefined,
     shared?: { at: number; used: Set<Rendered> },
+    holes?: readonly number[],
   ): Run<Rendered[]> {
     const pairing = shared ?? { at: 0, used: new Set<Rendered>() };
     const keyOf = (r: Rendered) =>
@@ -1111,27 +1129,35 @@ export class Interpreter {
         : r.kind === "component"
           ? r.instance.record.key
           : undefined;
-    // A key says who is who; without one, the place in the list does.
+    // A key says who is who; without one, the place in the list does, empty
+    // places counted.
     const take = (key?: string): Rendered | undefined => {
       if (key !== undefined) {
         const found = old.find((r) => !pairing.used.has(r) && keyOf(r) === key);
         if (found) pairing.used.add(found);
         return found;
       }
-      while (pairing.at < old.length) {
-        const next = old[pairing.at++];
-        if (pairing.used.has(next) || keyOf(next) !== undefined) continue;
-        pairing.used.add(next);
-        return next;
-      }
+      const place = pairing.at++;
+      const found = old.find(
+        (r) =>
+          r.place === place && !pairing.used.has(r) && keyOf(r) === undefined,
+      );
+      if (found) pairing.used.add(found);
+      return found;
     };
     const out: Rendered[] = [];
-    for (const child of children) {
+    for (const [i, child] of children.entries()) {
+      pairing.at += holes?.[i] ?? 0;
       if (!isElementValue(child)) {
         const before = take();
         const from = before?.kind === "text" ? before : undefined;
         if (before && !from) this.removals.push(before);
-        out.push({ kind: "text", text: String(child), from });
+        out.push({
+          kind: "text",
+          text: String(child),
+          from,
+          place: pairing.at - 1,
+        });
         continue;
       }
       const record = this.elements.get(child.id)!;
@@ -1143,11 +1169,14 @@ export class Interpreter {
             old,
             parent,
             pairing,
+            record.holes,
           )),
         );
         continue;
       }
       const before = take(record.key);
+      // Each unkeyed child keeps its place, for the next render to pair.
+      const place = record.key === undefined ? pairing.at - 1 : undefined;
       if (typeof record.type === "string") {
         if (!TAGS.has(record.type))
           return unsupported(
@@ -1178,11 +1207,14 @@ export class Interpreter {
           kind: "host",
           record,
           from,
+          place,
           children: yield* this.renderList(
             record.children,
             tree,
             from?.children ?? [],
             parent,
+            undefined,
+            record.holes,
           ),
         });
         continue;
@@ -1216,11 +1248,15 @@ export class Interpreter {
           },
           record.node,
         );
-        out.push({ kind: "component", instance: kept });
+        out.push({ kind: "component", instance: kept, place });
         continue;
       }
-      out.push(yield* this.renderInstance(kept, record, tree, parent));
+      out.push({
+        ...(yield* this.renderInstance(kept, record, tree, parent)),
+        place,
+      });
     }
+    pairing.at += holes?.[children.length] ?? 0;
     if (!shared) this.removals.push(...old.filter((r) => !pairing.used.has(r)));
     return out;
   }

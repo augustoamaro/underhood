@@ -232,6 +232,20 @@ under them, and an opened card rises from the bottom. The step card stays in
 the bottom toggle.
 History and the ideas fold under one toggle, as the step details do today.
 
+### The shop
+
+The last React example, **A small shop**, is sized for the view: 25
+components. The header holds the logo, three nav links, the cart badge and
+a toast; then come four categories and five product cards, each with its
+price. `memo` wraps the product card, `useCallback` keeps `add` the same,
+and the toast's effect logs to the console, outside React. One Add click
+sets the cart and the toast: one batch of two updates, then App's children
+render again with nothing new, `memo` skips the five cards (their prices
+are not called), and the toast's effect runs after the commit. The toast
+sits in the header, beside the cart: beside the product list it pushed the
+map past the bottom of its card at 1280×800. After the click the whole map
+still fits.
+
 ## The model
 
 ### A phase for every step
@@ -283,6 +297,20 @@ against the real React with two siblings that set state from one click.
 Effects of a component that leaves the page are cleaned up after the
 commit, with the other effects, as React does, instead of in the middle of
 it.
+
+### Empty places keep their place
+
+`{toast && <Toast />}` while `toast` is null renders nothing, but React
+keeps its place among the siblings: a child without a key is paired with
+what stood in the same place last render, empty places counted. The
+interpreter used to drop the empty value before pairing, so when the toast
+appeared every unkeyed sibling after it moved down one place, lost its
+pairing and mounted again, state and all. An element record now keeps
+`holes`, the empty places before each child, and an unkeyed child keeps its
+`place` for the next render to pair by. An empty item inside an array
+counts for nothing here: the array is a list of its own, paired by keys.
+The interaction parity test checks it against the real React with a
+counter after a note that comes and goes.
 
 ### A component's status in a commit
 

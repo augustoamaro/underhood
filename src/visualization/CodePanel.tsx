@@ -229,12 +229,16 @@ export function CodePanel(p: Props) {
   useEffect(() => {
     if (!activeLine || !scroll.current || p.editing) return;
     const top = activeTop;
+    const { scrollTop, clientHeight } = scroll.current;
+    // Some room above the line, less when the card is short (the stage gives
+    // a large app's map most of the column), so the line stays in view.
+    const above = Math.min(80, Math.max(0, (clientHeight - 32) / 2));
     if (
-      top < scroll.current.scrollTop ||
-      top + 64 > scroll.current.scrollTop + scroll.current.clientHeight
+      top < scrollTop ||
+      top + 32 + Math.min(32, above) > scrollTop + clientHeight
     )
       scroll.current.scrollTo({
-        top: Math.max(0, top - 80),
+        top: Math.max(0, top - above),
         behavior: reduced ? "instant" : "smooth",
       });
   }, [activeLine, activeTop, p.editing, reduced]);

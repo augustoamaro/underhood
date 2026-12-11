@@ -669,7 +669,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         title: `Run ${effectName(event)}, now that the page is up to date.`,
         detail:
           event.reason === "mount"
-            ? "An effect never runs during the render. After the first commit, React runs every effect once."
+            ? "An effect never runs during the render. After the component's first commit, React runs each of its effects once."
             : event.reason === "every-render"
               ? "This effect has no dependency list, so React runs it after every render, whatever changed."
               : event.changed

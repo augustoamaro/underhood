@@ -12,6 +12,7 @@ import ts from "typescript";
 import * as React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { interpret } from "../src/interpreter/interpreter";
+import { examples } from "../src/examples/examples";
 import { BrowserPanel } from "../src/visualization/BrowserPanel";
 import type { DomNode, Interaction } from "../src/trace/events";
 
@@ -156,7 +157,17 @@ async function compareWithReact(code: string) {
     expect(state.console.map((entry) => entry.values)).toEqual(logs);
   }
 
-  function elements(id: string) {
+  /** The id's element on both pages, or the nth match of a selector. */
+  function elements(id: string | { select: string; nth: number }) {
+    if (typeof id !== "string") {
+      const real = reference.querySelectorAll<HTMLElement>(id.select)[id.nth];
+      const simulated = preview
+        .querySelector(".browser-page")!
+        .querySelectorAll<HTMLElement>(id.select)[id.nth];
+      expect(real).toBeDefined();
+      expect(simulated).toBeDefined();
+      return { real, simulated };
+    }
     const node = nodeWithId(trace.steps.at(-1)!.state.react!.dom, id);
     expect(node, `the simulated page contains #${id}`).toBeDefined();
     const real = reference.querySelector<HTMLElement>(`#${id}`)!;
@@ -168,7 +179,10 @@ async function compareWithReact(code: string) {
     return { real, simulated };
   }
 
-  async function interact(id: string, value?: string) {
+  async function interact(
+    id: string | { select: string; nth: number },
+    value?: string,
+  ) {
     const { real, simulated } = elements(id);
     const before = interactions.length;
     await React.act(async () => {
@@ -673,5 +687,49 @@ function P() {
 render(<P />);`);
     await page.interact("same");
     await page.interact("back");
+  });
+
+  it("keeps the place of a child that renders nothing, so the next keeps its state", async () => {
+    const page = await compareWithReact(`function Note() {
+  console.log("Note mounts");
+  return <p>note</p>;
+}
+function Counter() {
+  const [n, setN] = useState(0);
+  console.log("Counter", n);
+  return <button id="count" type="button" onClick={() => setN(n + 1)}>{n}</button>;
+}
+function App() {
+  const [show, setShow] = useState(false);
+  return <div>
+    <button id="toggle" type="button" onClick={() => setShow(!show)}>note</button>
+    {show && <Note />}
+    <Counter />
+  </div>;
+}
+render(<App />);`);
+    await page.interact("count");
+    await page.interact("toggle");
+    await page.interact("count");
+    await page.interact("toggle");
+    expect(page.logs).toEqual([
+      ["Counter", 0],
+      ["Counter", 1],
+      ["Note mounts"],
+      ["Counter", 1],
+      ["Counter", 2],
+      ["Counter", 2],
+    ]);
+  });
+
+  it("follows two Add clicks through the shop as React does", async () => {
+    const shop = examples.find((e) => e.id === "react-shop")!.code;
+    const page = await compareWithReact(shop);
+    await page.interact({ select: "button", nth: 0 });
+    await page.interact({ select: "button", nth: 2 });
+    expect(page.logs).toEqual([
+      ["toast shown:", "Added Mug"],
+      ["toast shown:", "Added Tee"],
+    ]);
   });
 });
