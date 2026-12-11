@@ -6,6 +6,7 @@ import { HelpDialog } from "../src/components/HelpDialog";
 import { ComponentsPanel } from "../src/visualization/ComponentsPanel";
 import { EventLoopPanel } from "../src/visualization/EventLoopPanel";
 import { initialState } from "../src/trace/events";
+import { examples } from "../src/examples/examples";
 
 // What runs a program is made of data structures: each card is one of them,
 // and the help says which.
@@ -95,5 +96,56 @@ describe("an empty card says only that it is empty", () => {
     const help = host.querySelector(".card-help-button")!;
     expect(help.getAttribute("aria-label")).toBe("About Components");
     expect(help.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("React mode's help and examples", () => {
+  const terms = (title: string) => {
+    const section = [...host.querySelectorAll("section")].find(
+      (s) => s.querySelector("h3")?.textContent === title,
+    );
+    return [...(section?.querySelectorAll("dt") ?? [])].map(
+      (dt) => dt.textContent,
+    );
+  };
+  it("reads the Components, Browser and DOM cards like the others", async () => {
+    await render(
+      createElement(HelpDialog, {
+        open: false,
+        onClose: () => {},
+        mode: "react",
+      }),
+    );
+    expect(terms("Reading the screen")).toEqual(
+      expect.arrayContaining(["Components", "Browser", "DOM"]),
+    );
+    expect(terms("React mode")).toEqual(
+      expect.arrayContaining(["Props", "Hook", "Dependencies", "Key"]),
+    );
+  });
+  it("keeps the React cards out of the JavaScript help", async () => {
+    await render(createElement(HelpDialog, { open: false, onClose: () => {} }));
+    expect(terms("Reading the screen")).not.toContain("Components");
+    expect(terms("React mode")).toEqual([]);
+  });
+  it("orders the React examples so each one builds on the last", () => {
+    expect(
+      examples
+        .filter((e) => "mode" in e && e.mode === "react")
+        .map((e) => e.name),
+    ).toEqual([
+      "First render",
+      "Props & lists",
+      "State & a click",
+      "A controlled input",
+      "Checkbox & disabled",
+      "Forms",
+      "Map in state",
+      "Lists & keys",
+      "Effects",
+      "Refs",
+      "useReducer",
+      "Why it rendered",
+    ]);
   });
 });

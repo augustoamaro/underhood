@@ -178,6 +178,15 @@ export const examples = [
     code: 'function Title({ text }) {\n  return <h1 className="title">{text}</h1>;\n}\n\nfunction App() {\n  const name = "Ana";\n  return (\n    <div>\n      <Title text={"Hello, " + name} />\n      <p>You have {2 + 1} messages.</p>\n    </div>\n  );\n}\n\nrender(<App />);',
   },
   {
+    id: "react-list",
+    mode: "react",
+    name: "Props & lists",
+    filename: "Prices.jsx",
+    concept: "One component, called once per item.",
+    description: "A list built with map: each item is a component with props.",
+    code: 'function Item({ name, price }) {\n  return (\n    <li>\n      {name}: <strong>${price}</strong>\n    </li>\n  );\n}\n\nfunction App() {\n  const items = [\n    { name: "coffee", price: 8 },\n    { name: "bread", price: 5 },\n  ];\n  return (\n    <ul>\n      {items.map((item) => (\n        <Item key={item.name} name={item.name} price={item.price} />\n      ))}\n    </ul>\n  );\n}\n\nrender(<App />);',
+  },
+  {
     id: "react-counter",
     mode: "react",
     name: "State & a click",
@@ -186,26 +195,6 @@ export const examples = [
     description:
       "Click the button in the Browser: the handler runs, the component renders again, one text changes.",
     code: "function Counter({ step }) {\n  const [n, setN] = useState(0);\n\n  return (\n    <div>\n      <p>Value: {n}</p>\n      <button onClick={() => setN(n + step)}>Add {step}</button>\n    </div>\n  );\n}\n\nrender(<Counter step={2} />);",
-  },
-  {
-    id: "react-effect",
-    mode: "react",
-    name: "Effects",
-    filename: "Clicks.jsx",
-    concept: "After the page, not during the render.",
-    description:
-      "An effect runs once the page is up to date, again when n changes, and cleans up first.",
-    code: 'function App() {\n  const [n, setN] = useState(0);\n\n  useEffect(() => {\n    console.log("the page shows", n);\n    return () => console.log("cleaning up", n);\n  }, [n]);\n\n  return <button onClick={() => setN(n + 1)}>Clicks: {n}</button>;\n}\n\nrender(<App />);',
-  },
-  {
-    id: "react-keys",
-    mode: "react",
-    name: "Lists & keys",
-    filename: "Queue.jsx",
-    concept: "A key says who is who.",
-    description:
-      "Click an item, then rotate the list: the nodes move, and each count follows its key.",
-    code: 'function Item({ name }) {\n  const [times, setTimes] = useState(0);\n  return (\n    <li>\n      <button onClick={() => setTimes(times + 1)}>\n        {name}: {times}\n      </button>\n    </li>\n  );\n}\n\nfunction App() {\n  const [queue, setQueue] = useState(["Ana", "Bia", "Caio"]);\n  return (\n    <div>\n      <button onClick={() => setQueue([queue[2], queue[0], queue[1]])}>Rotate</button>\n      <ul>\n        {queue.map((name) => (\n          <Item key={name} name={name} />\n        ))}\n      </ul>\n    </div>\n  );\n}\n\nrender(<App />);',
   },
   {
     id: "react-form",
@@ -228,6 +217,46 @@ export const examples = [
     code: 'function App() {\n  const [enabled, setEnabled] = useState(true);\n  const [name, setName] = useState("");\n\n  return (\n    <div>\n      <label>\n        <input\n          type="checkbox"\n          checked={enabled}\n          onChange={(e) => setEnabled(e.target.checked)}\n        />\n        Enabled\n      </label>\n      <input\n        value={name}\n        disabled={!enabled}\n        onChange={(e) => setName(e.target.value)}\n        placeholder="Your name"\n      />\n      <p>{enabled ? name || "Ready" : "Paused"}</p>\n    </div>\n  );\n}\n\nrender(<App />);',
   },
   {
+    id: "react-form-submit",
+    mode: "react",
+    name: "Forms",
+    filename: "SignUp.jsx",
+    concept: "Controlled fields, and a form that does not reload.",
+    description:
+      "An input, a select and a textarea hold the state; Sign up runs onSubmit, and preventDefault keeps the page.",
+    code: 'function App() {\n  const [name, setName] = useState("");\n  const [plan, setPlan] = useState("free");\n  const [note, setNote] = useState("");\n  const [sent, setSent] = useState(null);\n\n  function send(e) {\n    e.preventDefault();\n    setSent({ name, plan, note });\n  }\n\n  return (\n    <form onSubmit={send}>\n      <input\n        value={name}\n        onChange={(e) => setName(e.target.value)}\n        placeholder="your name"\n      />\n      <select value={plan} onChange={(e) => setPlan(e.target.value)}>\n        <option value="free">Free</option>\n        <option value="pro">Pro</option>\n      </select>\n      <textarea\n        value={note}\n        onChange={(e) => setNote(e.target.value)}\n        placeholder="a note"\n      />\n      <button>Sign up</button>\n      {sent && (\n        <p style={{ color: "green", fontWeight: 600 }}>\n          Welcome, {sent.name} ({sent.plan})\n        </p>\n      )}\n    </form>\n  );\n}\n\nrender(<App />);',
+  },
+  {
+    id: "react-map-state",
+    mode: "react",
+    name: "Map in state",
+    filename: "Votes.jsx",
+    concept: "Changed in place is still the same Map.",
+    description:
+      "Change in place and React compares the same Map with itself: nothing renders. Copy it first and the new Map renders.",
+    code: 'function Votes() {\n  const [votes, setVotes] = useState(new Map([["tea", 0]]));\n\n  function inPlace() {\n    setVotes(votes.set("tea", votes.get("tea") + 1));\n  }\n  function copy() {\n    setVotes(new Map(votes).set("tea", votes.get("tea") + 1));\n  }\n\n  return (\n    <div>\n      <p>Tea: {votes.get("tea")}</p>\n      <button onClick={inPlace}>Change in place</button>\n      <button onClick={copy}>Copy, then change</button>\n    </div>\n  );\n}\n\nrender(<Votes />);',
+  },
+  {
+    id: "react-keys",
+    mode: "react",
+    name: "Lists & keys",
+    filename: "Queue.jsx",
+    concept: "A key says who is who.",
+    description:
+      "Click an item, then rotate the list: the nodes move, and each count follows its key.",
+    code: 'function Item({ name }) {\n  const [times, setTimes] = useState(0);\n  return (\n    <li>\n      <button onClick={() => setTimes(times + 1)}>\n        {name}: {times}\n      </button>\n    </li>\n  );\n}\n\nfunction App() {\n  const [queue, setQueue] = useState(["Ana", "Bia", "Caio"]);\n  return (\n    <div>\n      <button onClick={() => setQueue([queue[2], queue[0], queue[1]])}>Rotate</button>\n      <ul>\n        {queue.map((name) => (\n          <Item key={name} name={name} />\n        ))}\n      </ul>\n    </div>\n  );\n}\n\nrender(<App />);',
+  },
+  {
+    id: "react-effect",
+    mode: "react",
+    name: "Effects",
+    filename: "Clicks.jsx",
+    concept: "After the page, not during the render.",
+    description:
+      "An effect runs once the page is up to date, again when n changes, and cleans up first.",
+    code: 'function App() {\n  const [n, setN] = useState(0);\n\n  useEffect(() => {\n    console.log("the page shows", n);\n    return () => console.log("cleaning up", n);\n  }, [n]);\n\n  return <button onClick={() => setN(n + 1)}>Clicks: {n}</button>;\n}\n\nrender(<App />);',
+  },
+  {
     id: "react-ref",
     mode: "react",
     name: "Refs",
@@ -248,16 +277,6 @@ export const examples = [
     code: 'function reducer(todos, action) {\n  if (action.type === "add")\n    return [...todos, { id: todos.length + 1, text: action.text }];\n  if (action.type === "clear") return [];\n  return todos;\n}\n\nfunction App() {\n  const [todos, dispatch] = useReducer(reducer, [{ id: 1, text: "milk" }]);\n\n  return (\n    <div>\n      <button onClick={() => dispatch({ type: "add", text: "bread" })}>\n        Add bread\n      </button>\n      <button onClick={() => dispatch({ type: "clear" })}>Clear</button>\n      <ul>\n        {todos.map((todo) => (\n          <li key={todo.id}>{todo.text}</li>\n        ))}\n      </ul>\n    </div>\n  );\n}\n\nrender(<App />);',
   },
   {
-    id: "react-form-submit",
-    mode: "react",
-    name: "Forms",
-    filename: "SignUp.jsx",
-    concept: "Controlled fields, and a form that does not reload.",
-    description:
-      "An input, a select and a textarea hold the state; Sign up runs onSubmit, and preventDefault keeps the page.",
-    code: 'function App() {\n  const [name, setName] = useState("");\n  const [plan, setPlan] = useState("free");\n  const [note, setNote] = useState("");\n  const [sent, setSent] = useState(null);\n\n  function send(e) {\n    e.preventDefault();\n    setSent({ name, plan, note });\n  }\n\n  return (\n    <form onSubmit={send}>\n      <input\n        value={name}\n        onChange={(e) => setName(e.target.value)}\n        placeholder="your name"\n      />\n      <select value={plan} onChange={(e) => setPlan(e.target.value)}>\n        <option value="free">Free</option>\n        <option value="pro">Pro</option>\n      </select>\n      <textarea\n        value={note}\n        onChange={(e) => setNote(e.target.value)}\n        placeholder="a note"\n      />\n      <button>Sign up</button>\n      {sent && (\n        <p style={{ color: "green", fontWeight: 600 }}>\n          Welcome, {sent.name} ({sent.plan})\n        </p>\n      )}\n    </form>\n  );\n}\n\nrender(<App />);',
-  },
-  {
     id: "react-renders",
     mode: "react",
     name: "Why it rendered",
@@ -266,25 +285,6 @@ export const examples = [
     description:
       "Count renders App again. Plain renders with it for nothing; Kept is skipped, since useCallback keeps pick the same function.",
     code: 'function Plain({ onPick }) {\n  console.log("Plain renders");\n  return <button onClick={() => onPick("plain")}>Plain</button>;\n}\n\nconst Kept = memo(function Kept({ onPick }) {\n  console.log("Kept renders");\n  return <button onClick={() => onPick("kept")}>Kept</button>;\n});\n\nfunction App() {\n  const [count, setCount] = useState(0);\n  const [picked, setPicked] = useState("none");\n  const pick = useCallback((name) => setPicked(name), []);\n  const double = useMemo(() => count * 2, [count]);\n\n  return (\n    <div>\n      <button onClick={() => setCount(count + 1)}>Count: {count}</button>\n      <p>\n        Double: {double}. Picked: {picked}.\n      </p>\n      <Plain onPick={pick} />\n      <Kept onPick={pick} />\n    </div>\n  );\n}\n\nrender(<App />);',
-  },
-  {
-    id: "react-map-state",
-    mode: "react",
-    name: "Map in state",
-    filename: "Votes.jsx",
-    concept: "Changed in place is still the same Map.",
-    description:
-      "Change in place and React compares the same Map with itself: nothing renders. Copy it first and the new Map renders.",
-    code: 'function Votes() {\n  const [votes, setVotes] = useState(new Map([["tea", 0]]));\n\n  function inPlace() {\n    setVotes(votes.set("tea", votes.get("tea") + 1));\n  }\n  function copy() {\n    setVotes(new Map(votes).set("tea", votes.get("tea") + 1));\n  }\n\n  return (\n    <div>\n      <p>Tea: {votes.get("tea")}</p>\n      <button onClick={inPlace}>Change in place</button>\n      <button onClick={copy}>Copy, then change</button>\n    </div>\n  );\n}\n\nrender(<Votes />);',
-  },
-  {
-    id: "react-list",
-    mode: "react",
-    name: "Props & lists",
-    filename: "Prices.jsx",
-    concept: "One component, called once per item.",
-    description: "A list built with map: each item is a component with props.",
-    code: 'function Item({ name, price }) {\n  return (\n    <li>\n      {name}: <strong>${price}</strong>\n    </li>\n  );\n}\n\nfunction App() {\n  const items = [\n    { name: "coffee", price: 8 },\n    { name: "bread", price: 5 },\n  ];\n  return (\n    <ul>\n      {items.map((item) => (\n        <Item key={item.name} name={item.name} price={item.price} />\n      ))}\n    </ul>\n  );\n}\n\nrender(<App />);',
   },
 ] as const;
 export type Example = (typeof examples)[number];

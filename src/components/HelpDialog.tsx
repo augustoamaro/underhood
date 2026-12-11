@@ -71,6 +71,60 @@ const groups: { title: string; rows: [string, string][] }[] = [
   },
 ];
 
+/** The cards only React mode has, read as the others are. */
+const reactCards: [string, string][] = [
+  [
+    "Components",
+    "Each component that rendered, with its props and hooks. It counts renders and says why the last one happened: mount, its own state, new props, only its parent, or skipped by memo.",
+  ],
+  ["Browser", "The page as the user sees it. Click and type here."],
+  [
+    "DOM",
+    "The page as a tree of nodes. It marks what the last commit touched.",
+  ],
+];
+
+/** React's words, each said once, in the order a render meets them. */
+const reactWords: [string, string][] = [
+  [
+    "Component",
+    "A function React calls. It returns JSX: a description of the page, not yet the page.",
+  ],
+  [
+    "Props",
+    "What a parent passes to a component, as arguments to a function. The component only reads them.",
+  ],
+  [
+    "Hook",
+    "A function whose name starts with use, like useState. React keeps a component's hooks in a list and tells them apart by call order.",
+  ],
+  [
+    "State",
+    "A value React keeps between renders. Setting it never changes the variable; it asks for another render.",
+  ],
+  [
+    "Commit",
+    "Every component renders first. Only then the commit changes the page, touching only what differs.",
+  ],
+  ["Effect", "Code that runs after the commit, not during the render."],
+  [
+    "Dependencies",
+    "The array after an effect, useMemo or useCallback. When none of its values changed, React skips the work.",
+  ],
+  [
+    "Key",
+    "A name for each item of a list. When the list changes order, React tells who is who by it.",
+  ],
+  [
+    "Your turn",
+    "When nothing is left to do, the page waits. Click or type in the Browser card: what you did reaches the handler and becomes the next steps. Text inputs send target.value, checkboxes target.checked.",
+  ],
+  [
+    "Replay",
+    "Previous and Replay repeat what you did. A run records up to 60 interactions; Reset starts a fresh one, and Share opens the program from the beginning.",
+  ],
+];
+
 /** What each card is, seen as a data structure. */
 const structures: [string, string][] = [
   [
@@ -149,7 +203,14 @@ export function HelpDialog({
           down into actions you can see: a value is read, travels, and lands.
         </p>
         {[
-          ...groups,
+          ...groups.map((group) =>
+            mode === "react" && group.title === "Reading the screen"
+              ? { ...group, rows: [...group.rows, ...reactCards] }
+              : group,
+          ),
+          ...(mode === "react"
+            ? [{ title: "React mode", rows: reactWords }]
+            : []),
           {
             title: "The structures underneath",
             rows:
@@ -172,31 +233,16 @@ export function HelpDialog({
         ))}
         {mode === "react" && (
           <section>
-            <h3>React mode</h3>
+            <h3>What React mode understands</h3>
             <p className="help-scope">
-              A component is a function React calls. JSX becomes an element: a
-              description, not yet a thing on the page. Every component renders
-              first; only then the commit changes the Browser card, touching
-              only what differs from the last render. When nothing is left to
-              do, the page waits for you: click or type in the Browser card, and
-              what you did travels to the handler in the code and becomes the
-              next steps (Previous and Replay repeat it). Text inputs send
-              target.value; checkboxes send target.checked. Disabled inputs do
-              not accept changes. A run records up to 60 interactions; Reset
-              starts a fresh run. Share opens the program from the beginning.
-              Setting state never changes the variable; it asks for another
-              render. Effects run after the commit. The Components card counts
-              each component&apos;s renders and says why the last one happened:
-              mount, its own state, new props, only its parent, or skipped by
-              memo. The DOM card shows the page as a tree of nodes and marks
-              what the last commit touched. Here: components, props and
-              children, fragments, conditionals, lists with key, useState (and
-              useState(() =&gt; value)), useEffect, useRef (a box, or
-              ref=&#123;…&#125; to reach a node and focus it), useReducer,
-              React.memo, useMemo, useCallback, custom hooks, React.useState,
-              onClick, onChange and onSubmit (with e.preventDefault()),
-              controlled inputs, selects and textareas, style objects and
-              &#123;...props&#125;. Not here yet: context, other events, class
+              Components, props and children, fragments, conditionals, lists
+              with key, useState (and useState(() =&gt; value)), useEffect,
+              useRef (a box, or ref=&#123;…&#125; to reach a node and focus it),
+              useReducer, React.memo, useMemo, useCallback, custom hooks,
+              React.useState, onClick, onChange and onSubmit (with
+              e.preventDefault()), controlled inputs, selects and textareas,
+              style objects and &#123;...props&#125;. Disabled inputs do not
+              accept changes. Not here yet: context, other events, class
               components. This is a model of React, without concurrent rendering
               or StrictMode&apos;s double render.
             </p>
