@@ -73,8 +73,8 @@ export type TreeNode = {
   name: string;
   props: { name: string; value: Value }[];
   /** Its hooks, in the order it calls them: that order is their identity.
-      `line` is where the hook is called. */
-  hooks: { kind: HookKind; value: Value; line?: number }[];
+      `line` is where the hook is called, `name` the variable it goes into. */
+  hooks: { kind: HookKind; value: Value; line?: number; name?: string }[];
   children: TreeNode[];
   /** How many times it has rendered since it mounted. */
   renders: number;

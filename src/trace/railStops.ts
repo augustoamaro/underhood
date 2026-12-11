@@ -31,6 +31,25 @@ function cycleStart(phases: (Phase | undefined)[], at: number) {
 }
 
 /**
+ * The steps of the cycle the step at `index` shows: up to it while React
+ * works, and the whole last cycle while the page waits. None before the
+ * first render.
+ */
+export function cycleOf(
+  phases: (Phase | undefined)[],
+  index: number,
+): { start: number; end: number; live: boolean } | undefined {
+  let end = index;
+  const live = index >= 0 && phases[index] !== undefined;
+  if (!live) {
+    end = index - 1;
+    while (end >= 0 && phases[end] === undefined) end--;
+  }
+  if (end < 0) return undefined;
+  return { start: cycleStart(phases, end), end, live };
+}
+
+/**
  * The six stops for the step at `index`: which are behind, which is now,
  * and what each one counted in this cycle so far. While the page waits, the
  * last cycle stays on the rail, finished.
@@ -40,19 +59,14 @@ export function railStops(
   phases: (Phase | undefined)[],
   index: number,
 ): Rail {
-  let end = index;
-  const live = index >= 0 && phases[index] !== undefined;
-  if (!live) {
-    end = index - 1;
-    while (end >= 0 && phases[end] === undefined) end--;
-  }
-  if (end < 0)
+  const found = cycleOf(phases, index);
+  if (!found)
     return {
       active: false,
       live: false,
       stops: PHASES.map((phase) => ({ phase, state: "ahead" })),
     };
-  const start = cycleStart(phases, end);
+  const { start, end, live } = found;
   const cycle = steps.slice(start, end + 1).map((s) => s.event);
   const reached = new Set(phases.slice(start, end + 1));
   const current = live ? phases[end] : undefined;

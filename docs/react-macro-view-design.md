@@ -82,32 +82,38 @@ One box per component instance, nested as the tree is: a child sits inside
 its parent, siblings side by side. Each box shows the component's name, how
 many times it has rendered, and one short reason:
 
-| Status      | Look                     | Reason text                               |
-| ----------- | ------------------------ | ----------------------------------------- |
-| Own state   | solid `--blue`, glowing  | `cart [] → [Mug] · toast "Mug added…"`    |
-| New props   | `--blue-soft`            | `cartCount 1 → 2`                         |
-| Nothing new | `--amber-soft`           | `nothing new`                             |
-| Skipped     | dashed outline           | `skipped · 12 inside not called`          |
-| Not called  | the card's ground, quiet | its hooks, when it has any: `hook: liked` |
-| Waiting     | neutral, pulsing         | `2 updates waiting`                       |
+| Status      | Look                     | Reason text                            |
+| ----------- | ------------------------ | -------------------------------------- |
+| Own state   | solid `--blue`, glowing  | `cart [] → [Mug] · toast "Mug added…"` |
+| New props   | `--blue-soft`            | `cartCount 1 → 2`                      |
+| Nothing new | `--amber-soft`           | `nothing new`                          |
+| Skipped     | dashed outline           | `skipped · 12 inside not called`       |
+| Not called  | the card's ground, quiet | nothing, or `same value`               |
+| Waiting     | neutral, pulsing         | `2 updates waiting`                    |
 
 During Render, boxes light up one at a time, in the order React calls them,
-which is the trace's order: top down, parent before child. The legend under
-the map has the four words of the table that matter: `something new`,
-`nothing new`, `skipped by memo`, `not called`.
+which is the trace's order: top down, parent before child. A small number
+on each box keeps that order once the commit is over, and the box React is
+at in the step has an outline. A component React has not got to again keeps
+its place in the drawing, quiet, until it renders. The legend in the card's
+heading has the four words of the table that matter: `something new`,
+`nothing new`, `skipped by memo`, `not called`. The map takes what it needs
+of the left column, up to two thirds; the code has the rest.
 
 ### Fitting a large app
 
 The map has to hold an app of 40 components without scrolling:
 
-- **Lists.** Siblings rendered by the same component (`ProductCard ×6`)
-  share one row of equal cells; past eight, the cells keep only the count
-  badge.
+- **Lists.** Three or more siblings rendered by the same component
+  (`ProductCard 6`) share one row of equal cells, each with its key (its
+  first plain prop) and its count; past eight, the cells keep only the
+  count, and not what is inside them.
 - **Folding.** A subtree where nothing has happened in the current commit,
   and that has more than four components, folds into one box: `Categories ·
 5 inside`. It opens when something in it renders, or when clicked.
-- **Size.** A box's width follows the size of its subtree, so a large
-  branch gets the room and a leaf does not take a full row.
+- **Size.** A box is never narrower than its name; the room left goes to
+  the larger branches, and a row that cannot hold its boxes breaks in two.
+  The interpreter takes up to 50 components and 150 page nodes.
 
 ### The code, with its slots
 
@@ -266,7 +272,9 @@ it. It is what joins the map to the page in both directions.
 ### Where each hook is
 
 `TreeNode.hooks` items have `line`, the line of the hook call, so the code
-can place a slot note under it without searching the source.
+can place a slot note under it without searching the source, and `name`,
+the variable the hook's value goes into (`const [count, setCount]` names it
+`count`), so the lens can say `count 0 → 1`.
 
 ### One list of ideas
 

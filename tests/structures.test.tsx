@@ -69,7 +69,7 @@ describe("the structures underneath", () => {
     ]);
   });
   it("says in the Components card's help that hooks are a list in call order", async () => {
-    await render(createElement(ComponentsPanel, { tree: [], round: 0 }));
+    await render(createElement(ComponentsPanel, { tree: [] }));
     expect(host.querySelector(".card-help-text")!.textContent).toMatch(
       /hooks in a list.*order/,
     );
@@ -88,7 +88,7 @@ describe("the structures underneath", () => {
 
 describe("an empty card says only that it is empty", () => {
   it("keeps what the card is for behind its ?, out of the body", async () => {
-    await render(createElement(ComponentsPanel, { tree: [], round: 0 }));
+    await render(createElement(ComponentsPanel, { tree: [] }));
     expect(host.querySelector(".card-empty")!.textContent).toBe(
       "no components yet",
     );

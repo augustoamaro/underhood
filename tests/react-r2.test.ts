@@ -121,7 +121,9 @@ render(<App />);`;
   });
   it("shows hooks on the component, by call order", () => {
     const tree = click(counter, 1).steps.at(-1)!.state.react!.tree;
-    expect(tree[0].hooks).toEqual([{ kind: "state", value: 2, line: 2 }]);
+    expect(tree[0].hooks).toEqual([
+      { kind: "state", value: 2, line: 2, name: "n" },
+    ]);
   });
   it("refuses a set during render, and hooks outside a component", () => {
     expect(

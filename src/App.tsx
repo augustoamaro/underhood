@@ -288,8 +288,8 @@ export default function App() {
       mode === "react" ? (
         <ComponentsPanel
           tree={state.react?.tree ?? []}
-          round={state.react?.round ?? 0}
-          heap={state.heap}
+          steps={trace.steps}
+          index={index}
         />
       ) : undefined,
     browserPanel:

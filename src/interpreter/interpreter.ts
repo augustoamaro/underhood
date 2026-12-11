@@ -152,7 +152,13 @@ type Instance = {
   shown: (string | undefined)[];
   /** Where each hook is called, by its place in the list. */
   hookLines: number[];
+  /** The variable each hook's result goes into, when it goes into one. */
+  hookNames: (string | undefined)[];
 };
+/** As many components as the map holds on one screen (UH-58). */
+const COMPONENT_LIMIT = 50;
+/** As many nodes as the page and the DOM card hold. */
+const PAGE_NODE_LIMIT = 150;
 /** What may appear on the simulated page; everything else is refused by name. */
 const TAGS = new Set(
   (
@@ -385,6 +391,9 @@ export class Interpreter {
   // Scopes whose code has finished but which a function still remembers.
   private retained: Environment[] = [];
   private nameHint?: string;
+  /** The call a declaration is about to store, and the name it stores it
+      under: `const [count, setCount] = useState(0)` names the hook `count`. */
+  private declaring?: { call: t.Node; name: string };
   private thisUsers = new WeakMap<t.Function, boolean>();
   // Arrays and objects. Variables and entries hold references into here.
   private heap = new Map<string, HeapBox>();
@@ -1242,11 +1251,12 @@ export class Interpreter {
       scopes: [],
       shown: [],
       hookLines: [],
+      hookNames: [],
     };
     if (!kept) {
-      if (this.instances.length >= 25)
+      if (this.instances.length >= COMPONENT_LIMIT)
         throw new ToolLimitError(
-          "This page has more than 25 components, which is more than the visualizer can show.",
+          `This page has more than ${COMPONENT_LIMIT} components, which is more than the visualizer can show.`,
           this.line(record.node),
         );
       this.instances.push(instance);
@@ -1337,6 +1347,7 @@ export class Interpreter {
             ? `[${h.deps.map((d) => formatValue(d)).join(", ")}]`
             : "every render",
       line: instance.hookLines[i],
+      ...(instance.hookNames[i] ? { name: instance.hookNames[i] } : {}),
     }));
     this.reactCopy = undefined;
     // React's bail-out: rendered for its own state alone, and every state
@@ -1583,6 +1594,8 @@ export class Interpreter {
   private nextHook(instance: Instance, kind: HookKind, call: t.Node) {
     const index = instance.cursor++;
     instance.hookLines[index] = this.line(call);
+    if (this.declaring?.call === call)
+      instance.hookNames[index] = this.declaring.name;
     // Keep the scope it runs in, so a function made in this render can later
     // be told apart from one made by another.
     const scopes = instance.scopes.at(-1);
@@ -2440,9 +2453,9 @@ export class Interpreter {
         this.listen(kept, item.record);
         this.patch(item.children, kept.children, 0, owner, item.record.node);
       } else {
-        if (this.countDom(this.reactDom) >= 60)
+        if (this.countDom(this.reactDom) >= PAGE_NODE_LIMIT)
           throw new ToolLimitError(
-            "This page has more than 60 nodes, which is more than the visualizer can show.",
+            `This page has more than ${PAGE_NODE_LIMIT} nodes, which is more than the visualizer can show.`,
             line,
           );
         const node: DomNode = {
@@ -7611,6 +7624,13 @@ export class Interpreter {
     }
     if (t.isVariableDeclaration(node)) {
       for (const declaration of node.declarations) {
+        const first = t.isArrayPattern(declaration.id)
+          ? declaration.id.elements[0]
+          : declaration.id;
+        this.declaring =
+          t.isCallExpression(declaration.init) && t.isIdentifier(first)
+            ? { call: declaration.init, name: first.name }
+            : undefined;
         if (!t.isIdentifier(declaration.id)) {
           const kind = node.kind as "let" | "const" | "var";
           yield* this.bindPattern(

@@ -228,86 +228,6 @@
   overflow: auto;
   scrollbar-width: thin;
 }
-.component-tree {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.component-tree .component-tree {
-  margin: 6px 0 0 12px;
-  padding-left: 12px;
-  border-left: 1px solid var(--line-strong);
-}
-.component-tree li + li {
-  margin-top: 6px;
-}
-.component-node {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 9px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--card);
-}
-.component-name {
-  font: var(--size-ui) var(--mono);
-  color: var(--text);
-}
-.component-prop {
-  font: var(--size-caption) var(--mono);
-  color: var(--text-3);
-}
-.component-prop b {
-  margin-left: 5px;
-  font-weight: 400;
-  color: var(--text);
-}
-.component-renders {
-  font: var(--size-caption) var(--mono);
-  color: var(--text-3);
-}
-/* Why it last rendered. Amber marks the render nothing asked for. */
-.component-cause {
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
-  font: var(--size-caption) var(--mono);
-  color: var(--text-2);
-  background: var(--raised);
-}
-.component-cause[data-cause="state"] {
-  color: var(--violet-soft);
-  background: color-mix(in srgb, var(--violet) 14%, transparent);
-}
-.component-cause[data-cause="props"] {
-  color: var(--blue-soft);
-  background: color-mix(in srgb, var(--blue) 14%, transparent);
-}
-.component-cause[data-cause="parent"] {
-  color: var(--amber-soft);
-  background: color-mix(in srgb, var(--amber) 14%, transparent);
-}
-.component-cause[data-cause="skipped"] {
-  color: var(--green-soft);
-  background: color-mix(in srgb, var(--green) 14%, transparent);
-}
-/* What rendered in this commit lights up once, as React DevTools does. */
-.component-node[data-flash] {
-  animation: component-flash 900ms ease-out;
-}
-@keyframes component-flash {
-  from {
-    border-color: var(--text);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 18%, transparent);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .component-node[data-flash] {
-    animation: none;
-    border-color: var(--text-3);
-  }
-}
 .browser-address {
   padding: 2px 9px;
   border: 1px solid var(--line);
@@ -359,24 +279,6 @@
 .browser-blank {
   color: #8d8b84;
   font-size: var(--size-ui);
-}
-.component-hooks {
-  list-style: none;
-  margin: 4px 0 0 10px;
-  padding: 0;
-  font: var(--size-caption) var(--mono);
-  color: var(--text-2);
-}
-.hook-at {
-  display: inline-block;
-  min-width: 1.6em;
-  color: var(--glyph);
-  font-variant-numeric: tabular-nums;
-}
-.component-hooks b {
-  margin-left: 6px;
-  font-weight: 400;
-  color: var(--amber-soft);
 }
 /* While the page waits, what can be clicked says so. */
 .browser-page[data-waiting="true"] [data-clickable] {

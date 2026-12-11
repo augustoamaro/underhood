@@ -1,0 +1,381 @@
+/* The component map (UH-58): a box per component, inside the one that
+   renders it, in the colour of what happened to it in the commit. */
+
+.components-body {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.component-map {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 3px;
+}
+.map-box {
+  --tone: var(--line-strong);
+  /* Never narrower than its own name: a row that cannot hold its boxes
+     breaks into two. The room left goes to the larger branches. */
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 1px 3px 3px;
+  border: 1px solid var(--tone);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    box-shadow 0.25s;
+}
+.map-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 19px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  font: var(--size-caption) / 1 var(--sans);
+}
+.map-head:hover {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.map-head[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+}
+.map-name {
+  /* The name goes first; the reason takes what is left. */
+  flex: 0 0 auto;
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 var(--size-ui) / 1 var(--mono);
+}
+.map-renders {
+  flex-shrink: 0;
+  font: var(--size-caption) / 1 var(--mono);
+  color: var(--text-3);
+}
+.map-reason {
+  /* Width 0: it takes what is left, and never makes the box wider. */
+  flex: 1 1 0;
+  width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--size-caption) / 1 var(--mono);
+  color: var(--text-2);
+}
+.map-order {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--tone) 30%, transparent);
+  color: var(--text);
+  font: 600 10px / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.map-children {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+/* What happened to it. Blue is something new, brightest for its own state;
+   amber is a render with nothing new; a dashed line is memo keeping the
+   last result; the card's own ground is a component React did not call. */
+.map-box[data-status="state"] {
+  --tone: var(--blue);
+  background: color-mix(in srgb, var(--blue) 24%, var(--card));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--blue) 28%, transparent);
+}
+.map-box[data-status="props"],
+.map-box[data-status="mount"] {
+  --tone: color-mix(in srgb, var(--blue) 55%, var(--line));
+  background: color-mix(in srgb, var(--blue) 11%, var(--card));
+}
+.map-box[data-status="same"] {
+  --tone: color-mix(in srgb, var(--amber) 60%, var(--line));
+  background: color-mix(in srgb, var(--amber) 14%, var(--card));
+}
+.map-box[data-status="same"] > .map-head .map-reason {
+  color: var(--amber-soft);
+}
+.map-box[data-status="skipped"] {
+  --tone: var(--text-3);
+  border-style: dashed;
+  background: var(--card);
+}
+.map-box[data-status="idle"] {
+  --tone: var(--line);
+}
+.component-map[data-active="true"] .map-box[data-status="idle"] > .map-head {
+  color: var(--text-3);
+}
+.map-box[data-status="waiting"] {
+  --tone: var(--text-3);
+  animation: map-waiting 1.4s ease-in-out infinite;
+}
+/* React is at this one in this very step. */
+.map-box[data-now] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+  animation: map-now 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.map-box[data-folded] {
+  flex-grow: 0;
+}
+.map-box[data-folded] > .map-head .map-reason {
+  /* What a fold hides is the one thing it says: it keeps its width. */
+  flex: none;
+  width: auto;
+  color: var(--text-3);
+}
+@keyframes map-waiting {
+  50% {
+    border-color: var(--text);
+  }
+}
+@keyframes map-now {
+  from {
+    transform: scale(0.97);
+  }
+}
+
+/* A list: its name, then a row of equal cells. */
+.map-list {
+  flex: 1 1 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.map-list-name {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 21px;
+  padding: 0 2px;
+  font: var(--size-caption) / 1 var(--mono);
+  color: var(--text-2);
+}
+.map-list-count {
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.map-cells {
+  flex: 1 1 0;
+  display: flex;
+  gap: 3px;
+}
+.map-cells > .map-box {
+  flex: 1 1 0;
+}
+.map-box[data-cell] > .map-head {
+  justify-content: center;
+  gap: 3px;
+  padding: 0 2px;
+}
+.map-key {
+  flex: 1 1 0;
+  width: 0;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--size-caption) / 1 var(--mono);
+  color: var(--text);
+}
+
+/* The four colours that matter, in the card's heading. */
+.map-legend {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 12px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+  font: var(--size-caption) / 1.2 var(--sans);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.components-panel .panel-heading .count-badge {
+  margin-left: 4px;
+}
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.map-legend li::before {
+  content: "";
+  width: 12px;
+  height: 9px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--card);
+}
+.map-legend li[data-status="props"]::before {
+  border-color: color-mix(in srgb, var(--blue) 55%, var(--line));
+  background: color-mix(in srgb, var(--blue) 24%, var(--card));
+}
+.map-legend li[data-status="same"]::before {
+  border-color: color-mix(in srgb, var(--amber) 60%, var(--line));
+  background: color-mix(in srgb, var(--amber) 14%, var(--card));
+}
+.map-legend li[data-status="skipped"]::before {
+  border: 1px dashed var(--text-3);
+  background: transparent;
+}
+
+/* The lens: why a box rendered, or did not. */
+.map-lens {
+  position: fixed;
+  z-index: 80;
+  width: min(340px, calc(100vw - 16px));
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  box-shadow: 0 14px 40px #000a;
+  font-size: var(--size-ui);
+  color: var(--text-2);
+}
+.lens-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.lens-head h3 {
+  margin: 0;
+  font: 600 var(--size-body) / 1.35 var(--sans);
+  color: var(--text);
+}
+.lens-close {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: -2px -4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-3);
+}
+.lens-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.lens-answer {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--text);
+  font: 600 var(--size-caption) / 1.4 var(--sans);
+}
+.lens-answer[data-status="state"],
+.lens-answer[data-status="props"],
+.lens-answer[data-status="mount"],
+.lens-answer[data-status="waiting"] {
+  background: color-mix(in srgb, var(--blue) 22%, var(--raised));
+  color: var(--blue-soft);
+}
+.lens-answer[data-status="same"] {
+  background: color-mix(in srgb, var(--amber) 20%, var(--raised));
+  color: var(--amber-soft);
+}
+.lens-answer[data-status="skipped"] {
+  background: none;
+  outline: 1px dashed var(--text-3);
+  outline-offset: -1px;
+}
+.lens-sentence {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+.lens-rows {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font: var(--size-caption) / 1.4 var(--mono);
+}
+.lens-rows th,
+.lens-rows td {
+  padding: 3px 6px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.lens-rows th {
+  width: 40%;
+  font-weight: 500;
+  color: var(--text);
+}
+.lens-rows td {
+  color: var(--text-2);
+}
+/* What changed: a background, not a bar at the edge. */
+.lens-rows tr[data-changed] {
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
+}
+.lens-rows tr[data-changed] .lens-after {
+  color: var(--text);
+}
+.lens-before {
+  color: var(--text-3);
+}
+.lens-kind {
+  margin-right: 6px;
+  font: var(--size-caption) / 1 var(--sans);
+  color: var(--text-3);
+}
+
+/* A narrow card puts the colours on their own line, under the title. */
+@media (max-width: 1100px) {
+  .components-panel .panel-heading {
+    flex-wrap: wrap;
+    height: auto;
+    row-gap: 4px;
+    padding-block: 8px;
+  }
+  .components-panel .map-legend {
+    order: 3;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-box {
+    transition: none;
+  }
+  .map-box[data-waiting],
+  .map-box[data-now],
+  .map-box[data-status="waiting"] {
+    animation: none;
+  }
+}

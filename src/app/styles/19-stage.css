@@ -31,8 +31,9 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  /* The components take what they need, up to two fifths; the code the rest. */
-  grid-template-rows: fit-content(40%) minmax(0, 1fr);
+  /* The components take what they need, up to two thirds; the code the
+     rest. A large app needs the map more than five more lines of code. */
+  grid-template-rows: fit-content(65%) minmax(0, 1fr);
   gap: 12px;
 }
 .react-stage[data-editing="true"] .stage-left {
