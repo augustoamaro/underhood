@@ -16,7 +16,14 @@ import {
 } from "../trace/events";
 
 /** Arrays and objects: the boxes that references point to. */
-export function HeapPanel({ heap }: { heap: HeapObject[] }) {
+export function HeapPanel({
+  heap,
+  cited,
+}: {
+  heap: HeapObject[];
+  /** The boxes the step's words cite. */
+  cited?: Set<string>;
+}) {
   const journey = useJourney();
   const reduced = useReducedMotion();
   /** Where this step's values land: those keep their box; the rest read as
@@ -68,6 +75,7 @@ export function HeapPanel({ heap }: { heap: HeapObject[] }) {
                 key={object.id}
                 data-anchor={`heap-${object.id}`}
                 data-heap-box={object.id}
+                data-cited={cited?.has(object.id) || undefined}
               >
                 <Dust />
                 <div className="heap-object-title">

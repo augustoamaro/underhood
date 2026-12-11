@@ -45,6 +45,7 @@ import {
   useExecutionSession,
 } from "./hooks/useExecutionSession";
 import { ExecutionCanvas } from "./visualization/ExecutionCanvas";
+import { citedBy } from "./trace/cited";
 import { ExecutionTimeline } from "./components/ExecutionTimeline";
 
 // The app opens on the idea people find hardest: one box, two names.
@@ -122,6 +123,8 @@ export default function App() {
     predicting,
     mode,
   );
+  // What the step's words name stays readable when Focus path fades the rest.
+  const cited = useMemo(() => citedBy(event, state), [event, state]);
   // One pass over the whole run; stepping only changes how much of it shows.
   const table = useMemo(
     () => (mode === "js" ? traceTable(trace.steps) : undefined),
@@ -479,6 +482,7 @@ export default function App() {
             <ExecutionCanvas
               state={state}
               event={event}
+              cited={cited}
               loop={loop}
               loopKind={loopKind}
               speed={speed}
@@ -549,7 +553,7 @@ export default function App() {
               }
               heapPanel={
                 trace.steps.some((s) => s.state.heap.length > 0) ? (
-                  <HeapPanel heap={state.heap} />
+                  <HeapPanel heap={state.heap} cited={cited.refs} />
                 ) : undefined
               }
               codePanel={

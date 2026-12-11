@@ -8,6 +8,10 @@ import {
 
 const awaiting = (element: Element) =>
   element.classList.contains("value-awaiting");
+/** Faded with its card, or left out of what a cited card's step names. */
+const quiet = (element: Element) =>
+  !!element.closest(".card-dimmed") ||
+  (!!element.closest(".card-cited") && !element.closest("[data-cited]"));
 const EVERYWHERE: Box = {
   left: -Infinity,
   top: -Infinity,
@@ -176,8 +180,7 @@ export function ReferenceArrows({ revision }: { revision: string }) {
                   (scrollingParent(holder) ?? holder).getBoundingClientRect(),
                 ).right
               : undefined,
-            faded:
-              !!chip.closest(".card-dimmed") || !!box.closest(".card-dimmed"),
+            faded: quiet(chip) || quiet(box),
             chip: local(a),
             row: row ? local(row.getBoundingClientRect()) : undefined,
             inHeap: chip.closest(".heap-panel") !== null,

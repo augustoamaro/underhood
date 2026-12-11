@@ -19,11 +19,14 @@ import {
 export function MemoryPanel({
   state,
   event,
+  cited,
   speed,
   onExplain,
 }: {
   state: RuntimeState;
   event?: ExecutionEvent;
+  /** The names the step's words cite. */
+  cited?: Set<string>;
   speed: number;
   onExplain: (variableId: string) => void;
 }) {
@@ -149,6 +152,7 @@ export function MemoryPanel({
                           layout={!reduced}
                           className={`variable-row ${changed ? "variable-active" : ""}`}
                           key={variable.id}
+                          data-cited={cited?.has(variable.name) || undefined}
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           exit={reduced ? { opacity: 0 } : turnToDust}

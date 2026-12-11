@@ -79,6 +79,16 @@
   opacity: 0.16;
   filter: saturate(0.15);
 }
+/* Off the path, but named by the step's words: the card stays, and only
+   the rows the sentence names keep their full strength. Rows fade through
+   their children: the row's own opacity belongs to its entrance. */
+.runtime-card.card-cited .panel-heading,
+.runtime-card.card-cited .context-title,
+.runtime-card.card-cited .variable-row:not([data-cited]) > *,
+.runtime-card.card-cited .heap-object:not([data-cited]) > * {
+  opacity: 0.3;
+  transition: opacity 0.22s;
+}
 .runtime-card.card-engaged {
   box-shadow:
     0 0 0 2px currentColor,

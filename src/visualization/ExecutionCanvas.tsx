@@ -63,6 +63,8 @@ type CardNode = Node<{ area: CardArea }, "runtime">;
 type Props = {
   state: RuntimeState;
   event?: ExecutionEvent;
+  /** What the step's words name: Focus path keeps it readable. */
+  cited: { names: Set<string>; refs: Set<string> };
   loop?: ExecutionEvent;
   loopKind?: LoopKind;
   speed: number;
@@ -160,19 +162,19 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
   const source = transfer?.fromArea === data.area;
   const destination = transfer?.toArea === data.area;
   // The steps and the trace table are records, never part of a journey:
-  // they stay readable.
+  // they stay readable. A card the step's words name stays too, with only
+  // what they name at full strength.
+  const aside = p.focus && !!transfer && !source && !destination;
+  const named =
+    (data.area === "memory" && p.cited.names.size > 0) ||
+    (data.area === "heap" && p.cited.refs.size > 0);
   const dimmed =
-    p.focus &&
-    !!transfer &&
-    !source &&
-    !destination &&
-    data.area !== "steps" &&
-    data.area !== "table";
+    aside && !named && data.area !== "steps" && data.area !== "table";
   const ref = useScrollBeforeZoom();
   return (
     <div
       ref={ref}
-      className={`runtime-card tone-${transfer?.tone ?? "blue"} ${dimmed ? "card-dimmed" : ""} ${source || destination ? "card-engaged" : ""}`}
+      className={`runtime-card tone-${transfer?.tone ?? "blue"} ${dimmed ? "card-dimmed" : ""} ${aside && named ? "card-cited" : ""} ${source || destination ? "card-engaged" : ""}`}
       data-card={data.area}
       data-active={source || destination}
     >
@@ -207,6 +209,7 @@ function RuntimeCard({ data }: NodeProps<CardNode>) {
         <MemoryPanel
           state={p.state}
           event={p.event}
+          cited={p.cited.names}
           speed={p.speed}
           onExplain={p.onExplain}
         />
