@@ -38,7 +38,6 @@
   padding: 4px 14px 4px 12px;
   background: none;
   border: 0;
-  border-left: 2px solid transparent;
   text-align: left;
   cursor: pointer;
 }
@@ -46,8 +45,7 @@
   background: var(--control);
 }
 .steps-list button[aria-current="step"] {
-  border-left-color: currentColor;
-  background: color-mix(in srgb, var(--violet) 10%, transparent);
+  background: var(--here);
 }
 .steps-number,
 .steps-line {

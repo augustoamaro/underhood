@@ -106,7 +106,7 @@
 .timeline-tick:focus-visible::before {
   box-shadow:
     0 0 0 2px var(--card),
-    0 0 0 3px var(--violet);
+    0 0 0 3px var(--focus);
 }
 /* The step under the pointer, named at once. */
 .timeline-tip {

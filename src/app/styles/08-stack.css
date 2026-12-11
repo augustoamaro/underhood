@@ -43,16 +43,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--violet-soft);
+  color: var(--text);
 }
 .frame-glyph {
   font-size: var(--size-title);
-  color: var(--violet);
+  color: var(--text-3);
 }
 .frame-active {
   margin-left: auto;
-  color: var(--violet-muted);
-  background: color-mix(in srgb, var(--violet) 5%, transparent);
+  color: var(--text-2);
+  background: var(--here);
   border-radius: var(--radius-sm);
   padding: 2px 4px;
 }
@@ -64,7 +64,7 @@
   color: var(--text-2);
 }
 .stack-top {
-  border-left: 2px solid var(--violet);
+  background: color-mix(in srgb, var(--text) 9%, var(--raised));
 }
 .stack-floor {
   height: 5px;

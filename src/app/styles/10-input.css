@@ -98,9 +98,9 @@
   outline-offset: 2px;
 }
 .input-send {
-  background: var(--violet);
+  background: var(--action);
   color: var(--on-accent);
-  border-color: var(--violet);
+  border-color: var(--action);
   font-size: var(--size-caption);
 }
 .input-cancel {

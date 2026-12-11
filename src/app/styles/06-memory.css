@@ -38,7 +38,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: color-mix(in srgb, var(--violet) 5%, transparent);
+  background: var(--raised);
   border-bottom: 1px solid var(--line);
   padding: 9px 11px;
   gap: 6px;
@@ -47,7 +47,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--violet-soft);
+  color: var(--text);
   font-weight: 550;
 }
 .context-kind {
@@ -96,7 +96,7 @@
   border-radius: var(--radius-sm);
 }
 .variable-active {
-  background: color-mix(in srgb, var(--violet) 5%, transparent);
+  background: var(--here);
 }
 .variable-kind {
   font: var(--size-caption) var(--mono);
@@ -205,13 +205,13 @@
    but visibly no longer running. */
 .closure-context {
   border-style: dashed;
-  border-color: color-mix(in srgb, var(--violet) 55%, var(--card));
+  border-color: var(--line-strong);
 }
 .closure-context .context-title {
-  color: var(--violet-soft);
+  color: var(--text-2);
 }
 .closure-context .context-kind {
-  color: var(--violet-muted);
+  color: var(--text-3);
 }
 
 /* One number on a stored function and on the scope it remembers. */
@@ -219,11 +219,11 @@
   display: inline-block;
   margin-left: 8px;
   padding: 1px 6px;
-  border: 1px solid color-mix(in srgb, var(--violet) 55%, var(--card));
+  border: 1px solid var(--ref-line);
   border-radius: var(--radius-sm);
   font: var(--size-caption)/1.4 var(--sans);
-  color: var(--violet-soft);
-  background: color-mix(in srgb, var(--violet) 10%, transparent);
+  color: var(--ref-text);
+  background: var(--ref-surface);
   cursor: help;
 }
 .variable-type.scope-link {
@@ -232,8 +232,8 @@
 }
 .scope-link[data-linked="true"],
 .closure-context[data-linked="true"] {
-  border-color: var(--violet);
-  box-shadow: 0 0 0 1px var(--violet);
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
 }
 .closure-context[data-linked="true"] {
   border-style: solid;

@@ -218,7 +218,7 @@
   cursor: pointer;
 }
 .mode-switch button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--violet) 10%, transparent);
+  background: var(--hover);
   color: var(--text);
 }
 .execution-canvas .components-panel,
@@ -259,7 +259,7 @@
 }
 .component-name {
   font: var(--size-ui) var(--mono);
-  color: var(--violet-soft);
+  color: var(--text);
 }
 .component-prop {
   font: var(--size-caption) var(--mono);
@@ -304,14 +304,14 @@
 }
 @keyframes component-flash {
   from {
-    border-color: var(--violet);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 25%, transparent);
+    border-color: var(--text);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 18%, transparent);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .component-node[data-flash] {
     animation: none;
-    border-color: var(--violet-muted);
+    border-color: var(--text-3);
   }
 }
 .browser-address {
@@ -381,7 +381,7 @@
 /* While the page waits, what can be clicked says so. */
 .browser-page[data-waiting="true"] [data-clickable] {
   cursor: pointer;
-  outline: 2px solid color-mix(in srgb, var(--violet) 70%, var(--card));
+  outline: 2px solid color-mix(in srgb, var(--text) 70%, var(--card));
   outline-offset: 2px;
 }
 

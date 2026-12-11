@@ -121,12 +121,11 @@
   background: var(--control);
 }
 .trace-table tbody tr[aria-current="step"] > * {
-  background: color-mix(in srgb, var(--violet) 10%, transparent);
+  background: var(--here);
 }
 .trace-table tbody tr[aria-current="step"] th {
   /* The same tint, opaque: the line number stays fixed over the row. */
-  background: var(--raised);
-  box-shadow: inset 2px 0 var(--violet);
+  background: color-mix(in srgb, var(--text) 7%, var(--raised));
 }
 .trace-table tbody tr[aria-current="step"] th button {
   color: var(--text);

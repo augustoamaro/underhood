@@ -22,11 +22,6 @@
   min-height: 279px;
   flex: 1;
   background-color: var(--shell);
-  background-image: radial-gradient(
-    color-mix(in srgb, var(--violet) 10%, transparent) 0.7px,
-    transparent 0.7px
-  );
-  background-size: 16px 16px;
 }
 .evaluation-stage {
   min-height: 186px;
@@ -177,7 +172,7 @@
 }
 .call-expression {
   font: var(--size-display) var(--mono);
-  color: var(--violet);
+  color: var(--text);
   margin: 16px 0;
 }
 .call-expression > span {
@@ -244,24 +239,23 @@
     box-shadow 0.2s;
 }
 .loop-stage.stage-done {
-  color: var(--violet-muted);
-  border-color: color-mix(in srgb, var(--violet) 15%, transparent);
+  color: var(--text-3);
+  border-color: var(--line);
 }
 .loop-stage.stage-active {
   color: var(--text);
-  background: color-mix(in srgb, var(--violet) 15%, transparent);
-  border-color: color-mix(in srgb, var(--violet) 50%, transparent);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--violet) 25%, transparent);
+  background: var(--here);
+  border-color: color-mix(in srgb, var(--text) 45%, transparent);
 }
 .loop-count {
   display: block;
   width: fit-content;
   margin: 0 auto 8px;
   padding: 1px 8px;
-  border: 1px solid color-mix(in srgb, var(--violet) 25%, transparent);
+  border: 1px solid var(--line-strong);
   border-radius: 999px;
   font: var(--size-caption) var(--sans);
-  color: var(--violet-soft);
+  color: var(--text-2);
   animation: loop-count-in 0.3s ease-out;
 }
 @keyframes loop-count-in {
@@ -324,10 +318,10 @@
 }
 /* Repeating: light runs the arc, right to left, into the first stage. */
 .loop-returning .loop-arc-track {
-  stroke: color-mix(in srgb, var(--violet) 85%, var(--card));
+  stroke: color-mix(in srgb, var(--text) 70%, var(--card));
 }
 .loop-returning .loop-arc-head {
-  border-bottom-color: var(--violet-soft);
+  border-bottom-color: var(--text);
 }
 .loop-returning .loop-arc-light {
   opacity: 1;
@@ -434,7 +428,6 @@
   margin: 16px 18px 0;
   padding: 11px 13px;
   border: 1px solid var(--line-strong);
-  border-left: 2px solid color-mix(in srgb, var(--blue) 70%, var(--card));
   border-radius: var(--radius-md);
   background: var(--card);
 }

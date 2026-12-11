@@ -96,8 +96,8 @@
   color: var(--text);
 }
 .prompt-continue {
-  background: var(--violet);
-  border-color: var(--violet);
+  background: var(--action);
+  border-color: var(--action);
   color: var(--on-accent);
   font-weight: 600;
 }
@@ -259,7 +259,6 @@
   background: none;
   border: 0;
   border-top: 1px solid var(--line-soft);
-  border-left: 2px solid currentColor;
   text-align: left;
   cursor: pointer;
 }

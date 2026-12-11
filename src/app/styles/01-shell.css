@@ -180,7 +180,7 @@ main.workspace {
   display: none;
 }
 .mobile-actions[open] summary {
-  color: var(--violet);
+  color: var(--text);
 }
 .mobile-actions nav {
   position: absolute;
@@ -207,7 +207,7 @@ main.workspace {
   font-size: var(--size-ui);
 }
 .mobile-actions nav button:hover {
-  background: color-mix(in srgb, var(--violet) 10%, transparent);
+  background: var(--hover);
 }
 .execution-details {
   display: contents;
@@ -323,7 +323,7 @@ main.workspace {
   z-index: 100;
   padding: 8px 12px;
   border-radius: var(--radius-md);
-  background: var(--violet);
+  background: var(--action);
   color: var(--on-accent);
   font-size: var(--size-ui);
   font-weight: 600;

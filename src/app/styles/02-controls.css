@@ -16,9 +16,9 @@
   gap: 11px;
 }
 .play-button {
-  background: var(--violet);
+  background: var(--action);
   color: var(--on-accent);
-  border-color: var(--violet);
+  border-color: var(--action);
   padding: 9px 17px;
   min-width: 88px;
 }
@@ -273,7 +273,8 @@
   color: var(--text);
 }
 .menu-list li[aria-selected="true"] {
-  color: var(--violet);
+  color: var(--text);
+  font-weight: 600;
 }
 .menu-text {
   display: flex;
@@ -312,7 +313,7 @@
   color: var(--text);
 }
 .example-menu .menu-button > svg:first-child {
-  color: var(--violet);
+  color: var(--text-3);
 }
 .example-menu .menu-button > span {
   flex: 1;

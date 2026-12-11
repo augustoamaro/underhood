@@ -1,23 +1,24 @@
 /* Tokens, elements and shared pieces (panels, buttons, tones, values). */
 
 :root {
-  /* One neutral family. Surfaces, from the room to the raised control: */
-  --ground: #0f1218; /* the canvas, and fields you type into */
-  --shell: #14171e; /* header, bars, the code editor */
-  --card: #181b22;
-  --raised: #1e222a; /* card headings, scopes, menus, dialogs */
-  --control: #252a33;
-  --hover: #2c323c;
+  /* One neutral family, grey with no blue in it. Surfaces, from the room
+     to the raised control: */
+  --ground: #0e0f11; /* the canvas, and fields you type into */
+  --shell: #121315; /* header, bars, the code editor */
+  --card: #151619;
+  --raised: #1a1b1e; /* card headings, scopes, menus, dialogs */
+  --control: #222326;
+  --hover: #2a2b2f;
   /* Lines, from a divider inside a card to a control's edge. */
-  --line-soft: #232730;
-  --line: #2c313b;
-  --line-strong: #3a404c;
+  --line-soft: #202124;
+  --line: #2a2c30;
+  --line-strong: #393b40;
   /* Text: three levels, each at least 4.6:1 on every surface. --glyph is
      for arrows, separators and icons, never for words. */
-  --text: #e6e8ef;
-  --text-2: #b9bdc9;
-  --text-3: #959bab;
-  --glyph: #697084;
+  --text: #ececed;
+  --text-2: #b4b6bb;
+  --text-3: #939599;
+  --glyph: #63666c;
   /* Tones mean something: store, read, output, update, error. Colour
      appears where a value is, never as decoration. -soft is the tone as
      text on a dark surface; -muted is the tone held back (code, a stage
@@ -42,8 +43,15 @@
   --ref-surface: color-mix(in srgb, var(--blue) 7%, var(--card));
   --ref-line: color-mix(in srgb, var(--blue) 30%, var(--line));
   --ref-text: var(--blue-soft);
-  /* The one action colour is violet; text on any filled tone is this. */
-  --on-accent: #16122b;
+  /* Violet is the brand and the store tone, nothing else. The main action
+     is the brightest thing in a bar, not a colour; text on it, and on any
+     filled tone, is this. */
+  --action: #ececed;
+  --on-accent: #121315;
+  /* Where you are: the active line, the current step, a focused control.
+     A lift of the text colour, never a tone, so tones keep one meaning. */
+  --here: color-mix(in srgb, var(--text) 7%, transparent);
+  --focus: var(--text);
   /* Type: one scale for the whole interface. */
   --size-caption: 11px; /* labels, notes, counts */
   --size-ui: 12px; /* controls, card titles, explanations */
@@ -60,8 +68,8 @@
   /* Controls: 32px in the bars, 28px over the canvas and inside cards. */
   --control-h: 32px;
   --control-h-sm: 28px;
-  --mono: "JetBrains Mono Variable", monospace;
-  --sans: "Inter Variable", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --sans: "IBM Plex Sans Variable", system-ui, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -73,7 +81,7 @@ body {
   margin: 0;
   background: var(--ground);
   color: var(--text);
-  font-family: "Inter Variable", sans-serif;
+  font-family: var(--sans);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
 }
@@ -107,7 +115,7 @@ button:focus-visible,
 a:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--violet);
+  outline: 2px solid var(--focus);
   outline-offset: 4px;
 }
 button {
@@ -221,18 +229,18 @@ h1 {
   margin: 0 8px;
 }
 .apply-button {
-  color: var(--violet-soft);
-  background: color-mix(in srgb, var(--violet) 10%, transparent);
-  border-color: color-mix(in srgb, var(--violet) 25%, transparent);
+  color: var(--text);
+  background: var(--control);
+  border-color: var(--line-strong);
   font-size: var(--size-caption);
   min-height: 28px;
   padding: 5px 8px;
 }
 .value-chip {
   font: var(--size-ui) var(--mono);
-  border: 1px solid color-mix(in srgb, var(--violet) 25%, transparent);
-  background: color-mix(in srgb, var(--violet) 5%, transparent);
-  color: var(--violet-soft);
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--text-2);
   border-radius: var(--radius-sm);
   padding: 5px 10px;
   max-width: 150px;
@@ -529,12 +537,12 @@ body {
 }
 
 /* Reading comfort.
-   Interface text is Inter, with the open digits and the single-storey a that
-   stay legible at 11px, and numbers that do not jiggle as they change.
-   Code is JetBrains Mono with ligatures OFF: a learner has to see the three
-   characters of === and the two of <=, because those are what they will type. */
+   Interface text is IBM Plex Sans, chosen for this app rather than the face
+   every generated interface ships with, and numbers that do not jiggle as
+   they change. Code is IBM Plex Mono, with no programming ligatures at all:
+   a learner has to see the three characters of === and the two of <=,
+   because those are what they will type. */
 body {
-  font-feature-settings: "cv11", "ss03", "calt";
   font-variant-numeric: tabular-nums;
   text-rendering: optimizeLegibility;
 }
