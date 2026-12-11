@@ -30,6 +30,19 @@ function cycleStart(phases: (Phase | undefined)[], at: number) {
   return start;
 }
 
+/** The last step of the cycle that `at` belongs to, even past the cursor:
+    what React will still do in it. */
+export function cycleEnd(phases: (Phase | undefined)[], at: number) {
+  let end = at;
+  while (
+    end + 1 < phases.length &&
+    phases[end + 1] !== undefined &&
+    rank(phases[end + 1]) >= rank(phases[end])
+  )
+    end++;
+  return end;
+}
+
 /**
  * The steps of the cycle the step at `index` shows: up to it while React
  * works, and the whole last cycle while the page waits. None before the

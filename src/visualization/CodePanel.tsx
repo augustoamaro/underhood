@@ -1,8 +1,10 @@
 "use client";
 import { Arrowed } from "../components/Arrowed";
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -17,6 +19,14 @@ import {
 } from "../trace/substitution";
 import type { TraceStep } from "../trace/events";
 import { useJourney } from "../animation/useJourney";
+import { hookSlots, type HookSlot } from "../trace/hookSlots";
+import { tracePhases } from "../trace/phases";
+import { useStageLens } from "./stageFocus";
+
+/** A line that calls a hook: a slot note sits under it. */
+const HOOK_CALL = /\buse(State|Reducer|Memo|Callback|Effect|Ref)\s*\(/;
+/** The height of a slot note, under its line of 32. */
+const SLOT = 24;
 
 // `from` is where this piece starts in its line: a line rewritten with values
 // is highlighted piece by piece, and the keys must stay unique across pieces.
@@ -115,6 +125,35 @@ function FocusedLine({
     </>
   );
 }
+/**
+ * Under a hook call, its slot: the number React knows it by, what it holds,
+ * and what happened to it in this step.
+ */
+function SlotNote({ slot, indent }: { slot?: HookSlot; indent: number }) {
+  return (
+    <div
+      className="slot-note"
+      data-status={slot?.status ?? "absent"}
+      data-now={slot?.now || undefined}
+      style={{ "--indent": `${indent}ch` } as CSSProperties}
+    >
+      <span className="line-number" aria-hidden="true" />
+      {slot ? (
+        <span className="slot-body">
+          <span className="slot-number" title="Its place in the list of hooks">
+            {slot.number}
+          </span>
+          {slot.who && <span className="slot-who">{slot.who}</span>}
+          {slot.name && <span className="slot-name">{slot.name}</span>}
+          <span className="slot-value">{slot.value}</span>
+          {slot.note && <span className="slot-status">{slot.note}</span>}
+        </span>
+      ) : (
+        <span className="slot-body slot-absent">not on the page</span>
+      )}
+    </div>
+  );
+}
 type Props = {
   code: string;
   draft: string;
@@ -127,6 +166,8 @@ type Props = {
   /** The trace and the cursor: the active line shows what it has become. */
   steps: TraceStep[];
   index: number;
+  /** React mode: under each hook call, what its slot holds. */
+  react?: boolean;
   onToggleBreakpoint: (line: number) => void;
   onEdit: () => void;
   onDraft: (code: string) => void;
@@ -163,18 +204,40 @@ export function CodePanel(p: Props) {
   const activeLine =
     p.event?.type === "loop-back" ? p.event.conditionLine : p.event?.line;
   const lines = p.code.split("\n");
+  // The slot notes: one row under each line that calls a hook, always there
+  // in React mode, so the code never moves from one step to the next.
+  const lens = useStageLens();
+  const phases = useMemo(
+    () => (p.react ? tracePhases(p.steps) : []),
+    [p.react, p.steps],
+  );
+  const slots = useMemo(
+    () =>
+      p.react && !p.editing
+        ? hookSlots(p.steps, phases, p.index, lens)
+        : new Map<number, HookSlot>(),
+    [p.react, p.editing, p.steps, phases, p.index, lens],
+  );
+  const slotLines =
+    p.react && !p.editing
+      ? lines.flatMap((line, i) => (HOOK_CALL.test(line) ? [i + 1] : []))
+      : [];
+  /** Where a line starts, below the slot notes above it. */
+  const y = (line: number) =>
+    (line - 1) * 32 + slotLines.filter((l) => l < line).length * SLOT;
+  const activeTop = activeLine ? y(activeLine) : 0;
   useEffect(() => {
     if (!activeLine || !scroll.current || p.editing) return;
-    const y = (activeLine - 1) * 32;
+    const top = activeTop;
     if (
-      y < scroll.current.scrollTop ||
-      y + 64 > scroll.current.scrollTop + scroll.current.clientHeight
+      top < scroll.current.scrollTop ||
+      top + 64 > scroll.current.scrollTop + scroll.current.clientHeight
     )
       scroll.current.scrollTo({
-        top: Math.max(0, y - 80),
+        top: Math.max(0, top - 80),
         behavior: reduced ? "instant" : "smooth",
       });
-  }, [activeLine, p.editing, reduced]);
+  }, [activeLine, activeTop, p.editing, reduced]);
   return (
     <section className="panel code-panel" aria-label="Source code">
       <div className="panel-heading code-heading">
@@ -258,7 +321,8 @@ export function CodePanel(p: Props) {
             className="code-lines"
             style={
               {
-                minHeight: Math.max(lines.length, 7) * 32 + 32,
+                minHeight:
+                  Math.max(lines.length, 7) * 32 + 32 + slotLines.length * SLOT,
                 "--line-digits": String(lines.length).length,
               } as CSSProperties
             }
@@ -267,7 +331,7 @@ export function CodePanel(p: Props) {
               <motion.div
                 className="active-line"
                 initial={false}
-                animate={{ top: (activeLine - 1) * 32 + 16 }}
+                animate={{ top: y(activeLine) + 16 }}
                 transition={{ duration: reduced ? 0 : 0.28 / p.speed }}
               />
             )}
@@ -278,8 +342,8 @@ export function CodePanel(p: Props) {
                 className="loop-rail"
                 key={`rail-${p.event.id}`}
                 style={{
-                  top: (activeLine - 1) * 32 + 32,
-                  height: (p.event.line - activeLine) * 32,
+                  top: y(activeLine) + 32,
+                  height: y(p.event.line) - y(activeLine),
                 }}
                 initial={
                   reduced
@@ -302,21 +366,21 @@ export function CodePanel(p: Props) {
                 key={p.event?.id}
                 initial={
                   p.event?.type === "loop-back" && !reduced
-                    ? { top: (p.event.line - 1) * 32 + 24, x: 0 }
+                    ? { top: y(p.event.line) + 24, x: 0 }
                     : false
                 }
                 animate={
                   p.event?.type === "loop-back" && !reduced
                     ? {
                         top: [
-                          (p.event.line - 1) * 32 + 24,
-                          (p.event.line - 1) * 32 + 24,
-                          (activeLine - 1) * 32 + 24,
-                          (activeLine - 1) * 32 + 24,
+                          y(p.event.line) + 24,
+                          y(p.event.line) + 24,
+                          y(activeLine) + 24,
+                          y(activeLine) + 24,
                         ],
                         x: [0, -10, -10, 0],
                       }
-                    : { top: (activeLine - 1) * 32 + 24, x: 0 }
+                    : { top: y(activeLine) + 24, x: 0 }
                 }
                 transition={{ duration: 0.85 / p.speed }}
               >
@@ -324,41 +388,48 @@ export function CodePanel(p: Props) {
               </motion.div>
             )}
             {lines.map((line, index) => (
-              <div
-                className={`code-line ${activeLine === index + 1 ? "is-active" : ""} ${p.errorLine === index + 1 ? "has-error" : ""}`}
-                key={index}
-                data-line={index + 1}
-              >
-                <button
-                  type="button"
-                  className="line-number"
-                  aria-pressed={p.breakpoints.has(index + 1)}
-                  aria-label={`${p.breakpoints.has(index + 1) ? "Remove" : "Set"} breakpoint on line ${index + 1}`}
-                  title="Pause here"
-                  onClick={() => p.onToggleBreakpoint(index + 1)}
+              <Fragment key={index}>
+                <div
+                  className={`code-line ${activeLine === index + 1 ? "is-active" : ""} ${p.errorLine === index + 1 ? "has-error" : ""}`}
+                  data-line={index + 1}
                 >
-                  {index + 1}
-                </button>
-                <code data-anchor={`code-${index + 1}`}>
-                  {p.event && p.event.line === index + 1 ? (
-                    <FocusedLine
-                      line={line}
-                      focus={p.event.span}
-                      substitutions={lineSubstitutions(
-                        p.steps,
-                        p.index,
-                        journey.settled,
-                      )}
-                    />
-                  ) : (
-                    highlight(line) || " "
-                  )}
-                </code>
-                {p.event?.type === "return" &&
-                  p.event.callerLine === index + 1 && (
-                    <span className="return-indicator">↵ return</span>
-                  )}
-              </div>
+                  <button
+                    type="button"
+                    className="line-number"
+                    aria-pressed={p.breakpoints.has(index + 1)}
+                    aria-label={`${p.breakpoints.has(index + 1) ? "Remove" : "Set"} breakpoint on line ${index + 1}`}
+                    title="Pause here"
+                    onClick={() => p.onToggleBreakpoint(index + 1)}
+                  >
+                    {index + 1}
+                  </button>
+                  <code data-anchor={`code-${index + 1}`}>
+                    {p.event && p.event.line === index + 1 ? (
+                      <FocusedLine
+                        line={line}
+                        focus={p.event.span}
+                        substitutions={lineSubstitutions(
+                          p.steps,
+                          p.index,
+                          journey.settled,
+                        )}
+                      />
+                    ) : (
+                      highlight(line) || " "
+                    )}
+                  </code>
+                  {p.event?.type === "return" &&
+                    p.event.callerLine === index + 1 && (
+                      <span className="return-indicator">↵ return</span>
+                    )}
+                </div>
+                {slotLines.includes(index + 1) && (
+                  <SlotNote
+                    slot={slots.get(index + 1)}
+                    indent={line.length - line.trimStart().length}
+                  />
+                )}
+              </Fragment>
             ))}
           </div>
         </div>

@@ -74,7 +74,14 @@ export type TreeNode = {
   props: { name: string; value: Value }[];
   /** Its hooks, in the order it calls them: that order is their identity.
       `line` is where the hook is called, `name` the variable it goes into. */
-  hooks: { kind: HookKind; value: Value; line?: number; name?: string }[];
+  hooks: {
+    kind: HookKind;
+    value: Value;
+    line?: number;
+    name?: string;
+    /** An effect its last render asked to run after the commit. */
+    due?: true;
+  }[];
   children: TreeNode[];
   /** How many times it has rendered since it mounted. */
   renders: number;
@@ -423,6 +430,8 @@ type EventPayload =
     }
   | {
       type: "hook-state";
+      /** The component whose hook it is. */
+      instanceId: string;
       index: number;
       value: Value;
       /** A box's contents, short, as the step's words show them. */
@@ -438,8 +447,11 @@ type EventPayload =
   | {
       type: "state-queue";
       name: string;
+      instanceId: string;
       index: number;
       value: Value;
+      /** What the call was given, as the program wrote it: `c => c + 1`. */
+      code?: string;
       /** A box's contents, short, as the step's words show them. */
       preview?: string;
       /** The value it already has, by Object.is: React asks for no render. */
@@ -471,6 +483,7 @@ type EventPayload =
   | {
       type: "effect-run";
       name: string;
+      instanceId: string;
       index: number;
       /** Which effect of its component, counting effects only, and how many. */
       ordinal: number;
@@ -483,6 +496,7 @@ type EventPayload =
   | {
       type: "effect-cleanup";
       name: string;
+      instanceId: string;
       index: number;
       ordinal: number;
       count: number;

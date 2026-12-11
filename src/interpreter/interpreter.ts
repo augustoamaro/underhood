@@ -569,6 +569,11 @@ export class Interpreter {
   private text(node: t.Node) {
     return this.code.slice(node.start ?? 0, node.end ?? 0);
   }
+  /** What a setter or dispatch was given, as the program wrote it. */
+  private argumentCode(node: t.Node): { code?: string } {
+    const given = t.isCallExpression(node) ? node.arguments[0] : undefined;
+    return given ? { code: this.text(given) } : {};
+  }
   private tick(node: t.Node) {
     if (++this.operations > MAX_OPERATIONS)
       throw new ToolLimitError(tooLong, this.line(node));
@@ -1348,6 +1353,7 @@ export class Interpreter {
             : "every render",
       line: instance.hookLines[i],
       ...(instance.hookNames[i] ? { name: instance.hookNames[i] } : {}),
+      ...(h.kind === "effect" && h.due ? { due: true as const } : {}),
     }));
     this.reactCopy = undefined;
     // React's bail-out: rendered for its own state alone, and every state
@@ -1696,8 +1702,10 @@ export class Interpreter {
             type: "state-queue",
             line: this.line(node),
             name: instance.node.name,
+            instanceId: instance.node.id,
             index,
             value: next,
+            ...this.argumentCode(node),
             ...(same ? { same: true } : {}),
             ...(same && isReference(next)
               ? { sameBox: this.boxKind(next) }
@@ -1728,7 +1736,14 @@ export class Interpreter {
           ])).value
         : next;
     this.emit(
-      { type: "hook-state", line, index, value: slot.value, first },
+      {
+        type: "hook-state",
+        line,
+        instanceId: instance.node.id,
+        index,
+        value: slot.value,
+        first,
+      },
       call,
     );
     return this.allocate(
@@ -1787,8 +1802,10 @@ export class Interpreter {
             type: "state-queue",
             line: this.line(node),
             name: instance.node.name,
+            instanceId: instance.node.id,
             index,
             value: args[0]?.value,
+            ...this.argumentCode(node),
             dispatch: true,
           },
           node,
@@ -1810,6 +1827,7 @@ export class Interpreter {
       {
         type: "hook-state",
         line,
+        instanceId: instance.node.id,
         index,
         value: slot.value,
         first,
@@ -2055,6 +2073,7 @@ export class Interpreter {
       {
         type: "hook-state",
         line,
+        instanceId: instance.node.id,
         index,
         value: slot.value,
         first,
@@ -2180,6 +2199,7 @@ export class Interpreter {
       {
         type: "hook-state",
         line,
+        instanceId: instance.node.id,
         index,
         value: slot.value,
         first,
@@ -2217,6 +2237,7 @@ export class Interpreter {
         type: "effect-cleanup",
         line: this.line(node),
         name: instance.node.name,
+        instanceId: instance.node.id,
         index,
         ...this.effectCount(instance, index),
         ...(stale.length ? { stale } : {}),
@@ -2245,6 +2266,7 @@ export class Interpreter {
             type: "effect-run",
             line: this.line(node),
             name: instance.node.name,
+            instanceId: instance.node.id,
             index,
             ...this.effectCount(instance, index),
             reason: hook.reason ?? "mount",

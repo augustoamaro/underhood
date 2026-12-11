@@ -60,6 +60,7 @@ function pageShape(parent: Node): PageNode[] {
                   "data-anchor",
                   "data-dom-node",
                   "data-clickable",
+                  "data-owner",
                   "readonly",
                 ].includes(name) &&
                 !(node.localName === "button" && name === "type") &&

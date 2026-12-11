@@ -19,20 +19,14 @@ import {
   boxReason,
   componentMap,
   inside,
+  keyOf,
   lensFor,
   type ComponentMap,
   type MapEntry,
 } from "../trace/componentMap";
+import { useSetStageLens, useStageHover } from "./stageFocus";
 
 /** What tells the cells of a list apart: their first plain prop. */
-const cellKey = (node: TreeNode) => {
-  const prop = node.props.find(
-    (p) =>
-      p.name !== "children" &&
-      (typeof p.value === "string" || typeof p.value === "number"),
-  );
-  return prop === undefined ? undefined : String(prop.value);
-};
 /** Past this many, the cells of a list keep only their count. */
 const CELLS_WITH_NAMES = 8;
 /** A branch where nothing happened folds when it holds more than this. */
@@ -73,6 +67,12 @@ export function ComponentsPanel({
   );
   const tree = map.active ? map.tree : given;
   const [lensId, setLensId] = useState<string | null>(null);
+  // The stage hears which component is open, for the code's slots, and which
+  // one the pointer is on, here or on the page, to outline it in both.
+  const setStageLens = useSetStageLens();
+  useEffect(() => setStageLens(lensId), [lensId, setStageLens]);
+  useEffect(() => () => setStageLens(null), [setStageLens]);
+  const hover = useStageHover();
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   // Something happened in the branch: it stays open.
   const busy = useMemo(() => {
@@ -115,7 +115,7 @@ export function ComponentsPanel({
       : boxReason(node, entry, map);
     const times = `${node.renders} ${node.renders === 1 ? "time" : "times"}`;
     // Every cell says its key to a screen reader; past eight, not on screen.
-    const key = cell ? cellKey(node) : undefined;
+    const key = cell ? keyOf(node) : undefined;
     return (
       <div
         key={node.id}
@@ -124,6 +124,7 @@ export function ComponentsPanel({
         data-now={entry?.now || undefined}
         data-folded={fold || undefined}
         data-cell={cell}
+        data-xray={hover.id === node.id || undefined}
         data-anchor={`component-${node.id}`}
         style={{ flexGrow: shown(node, root) } as CSSProperties}
       >
@@ -224,7 +225,20 @@ export function ComponentsPanel({
         {tree.length === 0 ? (
           <p className="card-empty">no components yet</p>
         ) : (
-          <div className="component-map" data-active={map.active}>
+          <div
+            className="component-map"
+            data-active={map.active}
+            onPointerOver={(e) => {
+              const id =
+                e.target instanceof Element
+                  ? e.target
+                      .closest<HTMLElement>(".map-box")
+                      ?.dataset.anchor?.slice("component-".length)
+                  : undefined;
+              if ((id ?? null) !== hover.id) hover.set(id ?? null);
+            }}
+            onPointerLeave={() => hover.set(null)}
+          >
             {groups(tree, true)}
           </div>
         )}

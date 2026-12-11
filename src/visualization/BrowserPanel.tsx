@@ -1,8 +1,24 @@
 "use client";
-import { createElement, type ReactNode, type MouseEvent } from "react";
+import {
+  createElement,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type MouseEvent,
+} from "react";
 import { Globe } from "lucide-react";
-import type { DomNode, Interaction } from "../trace/events";
+import type {
+  DomNode,
+  Interaction,
+  TraceStep,
+  TreeNode,
+} from "../trace/events";
 import { domValue } from "../trace/domValue";
+import { tracePhases } from "../trace/phases";
+import { pageMarks, type PageMarks } from "../trace/pageMarks";
+import { useStageHover } from "./stageFocus";
 
 // The page is drawn from the simulated DOM, node by node, by this app: only
 // these tags and attributes, never markup the program wrote, and no handler
@@ -75,6 +91,8 @@ function draw(
     id: undefined,
     "data-anchor": `dom-${node.id}`,
     "data-dom-node": node.id,
+    // The component whose output made it: the map and the page meet here.
+    "data-owner": node.owner,
     // Drawn as focused, never focused for real: that would take the
     // keyboard away from the stepping controls.
     "data-focused": focused === node.id ? true : undefined,
@@ -172,6 +190,139 @@ function draw(
     node.children.map((child) => draw(child, act, focused, inside, changes)),
   );
 }
+/** The outermost nodes a component made, or else the ones inside it made. */
+function madeBy(id: string, dom: DomNode[], tree: TreeNode[]): string[] {
+  const below = new Set<string>();
+  const find = (nodes: TreeNode[]): TreeNode | undefined => {
+    for (const n of nodes) {
+      if (n.id === id) return n;
+      const inner = find(n.children);
+      if (inner) return inner;
+    }
+  };
+  const add = (n: TreeNode) => {
+    below.add(n.id);
+    n.children.forEach(add);
+  };
+  const node = find(tree);
+  if (node) add(node);
+  const outer = (owners: Set<string>) => {
+    const out: string[] = [];
+    const walk = (nodes: DomNode[]) => {
+      for (const n of nodes)
+        if (n.tag !== "#text" && n.owner && owners.has(n.owner)) out.push(n.id);
+        else walk(n.children);
+    };
+    walk(dom);
+    return out;
+  };
+  const own = outer(new Set([id]));
+  return own.length ? own : outer(below);
+}
+type Box = { id: string; x: number; y: number; w: number; h: number };
+const NO_MARKS: PageMarks = { marks: [] };
+/** About how wide a label of the page's marks is, in its 10px mono. */
+const labelWidth = (text: string) => text.length * 6.1 + 12;
+/** Rectangles over the page: what the pointer points at, and what the
+    commit changes. Measured from the page itself after it is drawn. */
+function Overlay({
+  hovered,
+  marks,
+  live,
+}: {
+  hovered: string[];
+  marks: PageMarks;
+  live: boolean;
+}) {
+  const [boxes, setBoxes] = useState<Map<string, Box>>(new Map());
+  const [width, setWidth] = useState(0);
+  const ids = useMemo(
+    () => [...new Set([...hovered, ...marks.marks.map((m) => m.nodeId)])],
+    [hovered, marks],
+  );
+  // The page is the overlay's parent: its own ref is set before this runs,
+  // the page's not always.
+  const own = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const host = own.current?.parentElement;
+    if (!host) return;
+    const measure = () => {
+      const origin = host.getBoundingClientRect();
+      const next = new Map<string, Box>();
+      for (const id of ids) {
+        const el = host.querySelector<HTMLElement>(
+          `[data-dom-node="${CSS.escape(id)}"]`,
+        );
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        next.set(id, {
+          id,
+          x: r.left - origin.left + host.scrollLeft,
+          y: r.top - origin.top + host.scrollTop,
+          w: r.width,
+          h: r.height,
+        });
+      }
+      setBoxes(next);
+      setWidth(host.scrollWidth);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [ids]);
+  return (
+    <div className="page-overlay" aria-hidden="true" ref={own}>
+      {marks.marks.map((m) => {
+        const b = boxes.get(m.nodeId);
+        if (!b) return null;
+        return (
+          <div
+            key={`m-${m.nodeId}`}
+            className="page-mark"
+            data-landed={m.landed || undefined}
+            style={{
+              left: b.x - 3,
+              top: b.y - 3,
+              width: b.w + 6,
+              height: b.h + 6,
+            }}
+          >
+            {live && (
+              // Beside the box when there is room, else inside its right end,
+              // where a line of text usually leaves space.
+              <span
+                className="page-mark-label"
+                data-side={
+                  b.x + b.w + 12 + labelWidth(m.detail) <= width ? "out" : "in"
+                }
+              >
+                {m.detail}
+              </span>
+            )}
+          </div>
+        );
+      })}
+      {hovered.map((id) => {
+        const b = boxes.get(id);
+        if (!b) return null;
+        return (
+          <div
+            key={`h-${id}`}
+            className="page-xray"
+            style={{
+              left: b.x - 2,
+              top: b.y - 2,
+              width: b.w + 4,
+              height: b.h + 4,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
 /** The page React is building: the simulated DOM, drawn for real. */
 export function BrowserPanel({
   dom,
@@ -179,6 +330,9 @@ export function BrowserPanel({
   waiting,
   interactionLimitReached = false,
   onInteract,
+  tree = [],
+  steps,
+  index = 0,
 }: {
   dom: DomNode[];
   /** The node a program focused through a ref. */
@@ -187,27 +341,55 @@ export function BrowserPanel({
   waiting: boolean;
   interactionLimitReached?: boolean;
   onInteract: (action: Interaction) => void;
+  /** The components, to outline what one made when the pointer is on it. */
+  tree?: TreeNode[];
+  /** The trace and the cursor: Compare and Commit mark the page. */
+  steps?: TraceStep[];
+  index?: number;
 }) {
   const accepting = waiting && !interactionLimitReached;
   const act = accepting ? onInteract : undefined;
+  const hover = useStageHover();
+  const phases = useMemo(() => (steps ? tracePhases(steps) : []), [steps]);
+  const live = phases[index] !== undefined;
+  // The marks last while React works on the commit; once the page waits for
+  // the learner, it is just the page again.
+  const marks = useMemo(
+    () => (steps && live ? pageMarks(steps, phases, index) : NO_MARKS),
+    [steps, live, phases, index],
+  );
+  const hovered = useMemo(
+    () => (hover.id ? madeBy(hover.id, dom, tree) : []),
+    [hover.id, dom, tree],
+  );
   return (
     <section className="panel browser-panel" aria-label="Browser">
       <div className="panel-heading">
         <h2>
           <Globe size={15} /> Browser
         </h2>
-        <span className="browser-address">
+        <span className="browser-address" data-hint={marks.hint}>
           {interactionLimitReached
             ? "interaction limit reached"
             : accepting
               ? "your turn"
-              : "localhost"}
+              : live && marks.hint
+                ? marks.hint
+                : "localhost"}
         </span>
       </div>
       <div
         className="browser-page nodrag nopan"
         data-waiting={accepting}
         data-anchor="browser-page"
+        onPointerOver={(e) => {
+          const owner =
+            e.target instanceof Element
+              ? e.target.closest<HTMLElement>("[data-owner]")?.dataset.owner
+              : undefined;
+          if ((owner ?? null) !== hover.id) hover.set(owner ?? null);
+        }}
+        onPointerLeave={() => hover.set(null)}
         onClick={(e: MouseEvent<HTMLDivElement>) => {
           // Native bubbling finds the actual descendant, even when only an
           // ancestor listens. Record it once and keep this app isolated.
@@ -254,6 +436,9 @@ export function BrowserPanel({
           </p>
         ) : (
           dom.map((node) => draw(node, act, focused))
+        )}
+        {(hovered.length > 0 || marks.marks.length > 0) && (
+          <Overlay hovered={hovered} marks={marks} live={live} />
         )}
       </div>
     </section>

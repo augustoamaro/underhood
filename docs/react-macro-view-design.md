@@ -117,41 +117,59 @@ The map has to hold an app of 40 components without scrolling:
 
 ### The code, with its slots
 
-Under the map, the code of the component in focus: the one rendering, or
-the one the learner clicked. Under each hook call sits a slot note: its
-number, its value, and what happened to it in this step:
+Under the map, the whole program. Under every line that calls a hook sits
+a slot note, always there in React mode (not while the code is edited), so
+the code never moves from one step to the next. The note has the slot's
+number, what it holds, and what happened to it in this step:
 
-| Slot status                          | When                                                |
-| ------------------------------------ | --------------------------------------------------- |
-| `queued: c => [...c, 'Mug']`         | a setter asked for an update                        |
-| `slot updated, value read`           | the render reached a `useState` with an update      |
-| `deps same → same function`          | `useCallback` kept its function                     |
-| `deps changed → recomputed`          | `useMemo` ran again                                 |
-| `no slot: new function every render` | a plain arrow function where `useCallback` could be |
-| `deps changed → runs after commit`   | `useEffect` was scheduled                           |
-| `running now`, then `ran · 3×`       | the effect body, after the commit                   |
+| Slot note                                 | When                                            |
+| ----------------------------------------- | ----------------------------------------------- |
+| `new slot`, `made, kept`, `worked out`    | the component's first render made it            |
+| `queued: count + 1`                       | a setter asked, as the code wrote it            |
+| `0 → 1 · slot updated, value read`        | the render reached a `useState` with an update  |
+| `value read, the same`                    | the render read it, and nothing had changed     |
+| `deps same → same function`               | `useCallback` kept its function                 |
+| `deps changed → recomputed`               | `useMemo` ran again                             |
+| `deps changed → runs after commit`        | `useEffect` was scheduled, once the render ends |
+| `deps same → won't run`                   | `useEffect` found the same dependencies         |
+| `running now`, `cleaning up the last run` | the effect's body or its cleanup, after commit  |
+| `ran · 3×`                                | the effect has run, counted since the start     |
 
-The header names the component (`ProductCard (Mug)`), counts its hooks, and
-says what is running: `handler ran`, `running`, `effect running`.
+The colours follow the map: blue when something is new, amber when the
+same was read again, violet for an effect's run, dashed while queued. The
+note of the slot the step is about has an outline.
+
+A component on the page more than once shares its hook lines: the notes
+show the one the step is about, else the one open on the map, else the
+last one React went through, and name it by its key (`Mug`).
+
+Left for later: the `no slot: new function every render` note for a plain
+arrow function, and a header naming the component and its hook count.
 
 ### The page, x-rayed
 
 The page stays the real Browser card, clickable. It is joined to the map:
 
-- Hovering a box in the map outlines the parts of the page that component
-  made; hovering the page outlines the box.
-- During Compare, the places that differ get a dashed `--green` outline with
-  what changed: `1 · $12 → 2 · $28`.
-- At Commit the outline turns solid and the value lands, carried by the
-  moving value of UH-55 from the map box to the page. Until then the page
-  hint says `Not changed yet`; after, `Page updated`.
+- Hovering a box in the map outlines on the page the outermost nodes that
+  component made (or, when it made none itself, the ones its components
+  made); hovering the page outlines the box of the component that made it.
+- From Compare, the places the commit will change get a dashed dark green
+  outline (it reads on the light page) with what changes: `"0" → "1"`,
+  `new <li>`, `leaves`, `moves`. The label sits beside the box, or inside
+  its right end when there is no room. A node not made yet is marked on
+  the place it goes into.
+- As the commit makes each change, its outline turns solid; the moving
+  value of UH-55 carries the value there. The page's address field says
+  `not changed yet` at Compare and `page updated` once all have landed.
+- Once the page waits for the learner, the marks leave: it is just the
+  page again. The first render marks nothing; there was nothing before.
 
 ### Outside React
 
 When an effect runs, its body's work travels out of React: a `console.log`
-to the Console card, a `setTimeout` to the Event loop card, each brought
-forward from the strip for that step. The effect's slot note counts the
-runs.
+to the Console card, a `setTimeout` (and the timer when it fires) to the
+Event loop card, each brought forward from the strip for that step. The
+effect's slot note counts the runs.
 
 ### The lens
 
@@ -275,6 +293,14 @@ it. It is what joins the map to the page in both directions.
 can place a slot note under it without searching the source, and `name`,
 the variable the hook's value goes into (`const [count, setCount]` names it
 `count`), so the lens can say `count 0 → 1`.
+
+### Whose hook it is
+
+The hook events (`hook-state`, `state-queue`, `effect-run`,
+`effect-cleanup`) carry `instanceId`, the component whose hook it is;
+`state-queue` carries `code`, what the setter was given as the program
+wrote it; and an effect in `TreeNode.hooks` has `due` when its last render
+asked it to run after the commit.
 
 ### One list of ideas
 

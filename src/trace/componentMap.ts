@@ -176,6 +176,15 @@ function withWaiting(
 
 /** A value as the map and the lens show it: a function by which one it is,
     since a new one with the same code is still a new one. */
+/** A component's key on the map: the first plain value it is given. */
+export const keyOf = (node: TreeNode) => {
+  const prop = node.props.find(
+    (p) =>
+      p.name !== "children" &&
+      (typeof p.value === "string" || typeof p.value === "number"),
+  );
+  return prop === undefined ? undefined : String(prop.value);
+};
 export function valueText(value: Value, heap: HeapObject[]): string {
   if (isFunctionValue(value)) return `ƒ #${value.id.replace(/\D+/g, "")}`;
   return previewValue(value, heap);

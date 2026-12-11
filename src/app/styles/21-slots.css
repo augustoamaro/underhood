@@ -1,0 +1,184 @@
+/* The React stage, joined up: slot notes under the hook calls, the page's
+   marks for Compare and Commit, and the outline that ties a component on
+   the map to what it made on the page. */
+
+/* A slot note: a short row under its hook call, in the code's own column. */
+.slot-note {
+  --tone: var(--text-3);
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding-right: 20px;
+  font: var(--size-caption) / 1 var(--mono);
+  white-space: pre;
+  color: var(--text-3);
+}
+.slot-note .line-number {
+  height: 100%;
+}
+.slot-body {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 19px;
+  margin-left: var(--indent);
+  padding: 0 7px 0 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--shell);
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+.slot-number {
+  display: grid;
+  place-items: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--control);
+  color: var(--text-2);
+  font-size: 10px;
+}
+.slot-who {
+  color: var(--text-3);
+}
+.slot-name {
+  color: var(--text-2);
+}
+.slot-value {
+  color: var(--text);
+}
+.slot-status {
+  color: var(--tone);
+}
+.slot-absent {
+  border-style: dashed;
+  color: var(--glyph);
+}
+/* What happened to it, in the map's tones: blue when something is new,
+   amber when the same was read again, violet for an effect's run. */
+.slot-note[data-status="new"],
+.slot-note[data-status="updated"],
+.slot-note[data-status="recomputed"],
+.slot-note[data-status="scheduled"] {
+  --tone: var(--blue-soft);
+}
+.slot-note[data-status="new"] .slot-body,
+.slot-note[data-status="updated"] .slot-body,
+.slot-note[data-status="recomputed"] .slot-body,
+.slot-note[data-status="scheduled"] .slot-body {
+  border-color: color-mix(in srgb, var(--blue) 40%, var(--line));
+  background: color-mix(in srgb, var(--blue) 10%, var(--shell));
+}
+.slot-note[data-status="queued"] {
+  --tone: var(--blue-soft);
+}
+.slot-note[data-status="queued"] .slot-body {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--blue) 50%, var(--line));
+}
+.slot-note[data-status="same"],
+.slot-note[data-status="kept"] {
+  --tone: var(--amber-soft);
+}
+.slot-note[data-status="same"] .slot-body,
+.slot-note[data-status="kept"] .slot-body {
+  border-color: color-mix(in srgb, var(--amber) 30%, var(--line));
+  background: color-mix(in srgb, var(--amber) 7%, var(--shell));
+}
+.slot-note[data-status="running"] {
+  --tone: var(--violet-soft);
+}
+.slot-note[data-status="running"] .slot-body {
+  border-color: color-mix(in srgb, var(--violet) 55%, var(--line));
+  background: color-mix(in srgb, var(--violet) 14%, var(--shell));
+}
+.slot-note[data-status="ran"] {
+  --tone: var(--violet-muted);
+}
+/* The step is about this slot. */
+.slot-note[data-now] .slot-body {
+  outline: 1.5px solid var(--text);
+  outline-offset: 1px;
+  animation: slot-now 0.5s ease-out;
+}
+@keyframes slot-now {
+  from {
+    transform: scale(1.06);
+  }
+}
+
+/* The page's overlay: drawn over the page, never in the way of a click. */
+.browser-page {
+  position: relative;
+}
+.page-overlay {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+}
+/* What the commit changes: dashed while React only knows it, solid once
+   the page has it. Dark green, to read on the light page. */
+.page-mark {
+  position: absolute;
+  border: 1.5px dashed #1f8a62;
+  border-radius: 4px;
+  transition: border-color 0.25s;
+}
+.page-mark[data-landed] {
+  border-style: solid;
+  animation: page-landed 0.6s ease-out;
+}
+@keyframes page-landed {
+  from {
+    box-shadow: 0 0 0 4px color-mix(in srgb, #1f8a62 35%, transparent);
+  }
+}
+.page-mark-label {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #16352a;
+  color: var(--green-soft);
+  font: 10px / 1.4 var(--mono);
+  white-space: nowrap;
+}
+.page-mark-label[data-side="out"] {
+  left: calc(100% + 6px);
+}
+.page-mark-label[data-side="in"] {
+  right: 5px;
+}
+/* A component under the pointer, on the map or on the page: what it made. */
+.page-xray {
+  position: absolute;
+  border: 1.5px solid #3a78d0;
+  border-radius: 4px;
+  background: color-mix(in srgb, #3a78d0 9%, transparent);
+}
+.map-box[data-xray] > .map-head {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+.map-box[data-xray] {
+  outline: 1.5px solid var(--text-2);
+  outline-offset: 1px;
+}
+.browser-address[data-hint="not changed yet"] {
+  color: var(--green-muted);
+}
+.browser-address[data-hint="page updated"] {
+  color: var(--green-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot-note[data-now] .slot-body,
+  .page-mark[data-landed] {
+    animation: none;
+  }
+}

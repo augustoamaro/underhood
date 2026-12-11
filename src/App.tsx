@@ -300,6 +300,9 @@ export default function App() {
           waiting={waitingForClick && journey.settled}
           interactionLimitReached={interactionLimitReached}
           onInteract={interact}
+          tree={state.react?.tree}
+          steps={trace.steps}
+          index={index}
         />
       ) : undefined,
     domPanel:
@@ -340,6 +343,7 @@ export default function App() {
         breakpoints={breakpoints}
         steps={trace.steps}
         index={index}
+        react={mode === "react"}
         onToggleBreakpoint={toggleBreakpoint}
         onEdit={startEditing}
         onDraft={setDraft}
