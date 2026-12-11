@@ -11,6 +11,7 @@ import {
   Keyboard,
   Link as LinkIcon,
   MoreHorizontal,
+  RotateCcw,
 } from "lucide-react";
 import { describeChanges } from "./trace/changes";
 import { describeEvent, plain } from "./trace/describeEvent";
@@ -311,6 +312,17 @@ export default function App() {
               ]}
               onChange={chooseExample}
             />
+            {/* Starting over belongs with the program, away from the steps. */}
+            <button
+              type="button"
+              className="nav-button reset-run"
+              onClick={reset}
+              aria-label="Reset execution"
+              title="Reset (R)"
+            >
+              <RotateCcw size={15} />
+              <span>Reset</span>
+            </button>
             <nav className="header-nav" aria-label="Application">
               <button
                 className="nav-button"
@@ -394,7 +406,6 @@ export default function App() {
                     onPlay={togglePlay}
                     onNext={next}
                     onPrevious={previous}
-                    onReset={reset}
                     onRunToBreakpoint={runToBreakpoint}
                     canRunToBreakpoint={canRunToBreakpoint}
                     onNextLine={nextLine}

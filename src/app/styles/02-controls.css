@@ -24,15 +24,29 @@
 }
 .step-controls {
   display: flex;
-  gap: 5px;
+  gap: 4px;
+}
+.step-move {
+  gap: 6px;
+  padding-inline: 10px;
+  color: var(--text-2);
+}
+.step-move:not(:disabled):hover {
+  color: var(--text);
 }
 .step-button {
   background: var(--control);
   padding-right: 11px;
   padding-left: 13px;
 }
-.reset-button {
-  margin-left: 3px;
+/* Reset sits by the example, apart from the steps. */
+.app-header .reset-run {
+  margin-left: 4px;
+  padding-inline: 10px;
+  font-size: var(--size-ui);
+}
+.app-header .reset-run:hover {
+  color: var(--text);
 }
 .control-divider {
   height: 22px;
@@ -105,6 +119,24 @@
 }
 .execution-status {
   font-size: var(--size-ui);
+}
+/* Names first: where the bar is short of room the icons go, then the word
+   Speed; on a phone the icons come back alone. */
+@media (min-width: 721px) and (max-width: 1700px) {
+  .step-move svg {
+    display: none;
+  }
+  .hud-top .speed-menu > span {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .step-move .step-name {
+    display: none;
+  }
+  .step-move {
+    padding-inline: 8px;
+  }
 }
 @media (max-width: 720px) {
   .controls {
@@ -378,8 +410,8 @@
     display: none;
   }
 }
-/* The picker sits with the brand; the rest of the header goes to the right. */
-.app-header .example-menu {
+/* The picker and Reset sit with the brand; the rest goes to the right. */
+.app-header .reset-run {
   margin-right: auto;
 }
 
@@ -406,9 +438,6 @@
   }
   .hud-top .step-controls {
     gap: 3px;
-  }
-  .hud-top .reset-button {
-    margin-left: 0;
   }
   .hud-top .speed-menu .menu-button {
     min-width: 46px;

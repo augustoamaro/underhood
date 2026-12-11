@@ -21,8 +21,8 @@ const groups: { title: string; keys: [string[], string][] }[] = [
     keys: [
       [["Space"], "Play or pause"],
       [["→"], "Next step"],
-      [["Shift", "→"], "Next line"],
-      [["←"], "Previous step"],
+      [["Shift", "→"], "Line: the rest of this line"],
+      [["←"], "Back one step"],
       [["R"], "Reset"],
       [["Click a line number"], "Set or remove a breakpoint"],
     ],

@@ -8,16 +8,14 @@ const groups: { title: string; rows: [string, string][] }[] = [
     title: "Running a program",
     rows: [
       ["Step", "Runs exactly one action. A line of code is often several."],
-      [
-        "Next line",
-        "Runs the rest of the line at once, calls included. Shift + →.",
-      ],
+      ["Line", "Runs the rest of the line at once, calls included. Shift + →."],
       ["Play", "Steps for you, waiting for each value to arrive."],
-      ["Previous", "Goes back. Memory, stack, heap and console go back too."],
+      ["Back", "Goes back. Memory, stack, heap and console go back too."],
       [
         "Breakpoint",
-        "Click a line number. Play stops when execution arrives there.",
+        "Click a line number. Play stops when execution arrives there, and Next stop runs straight to it.",
       ],
+      ["Reset", "Beside the example. Starts the run over from the top."],
       ["Predict", "Asks what a step will produce before it runs."],
       [
         "Edit",
@@ -121,7 +119,7 @@ const reactWords: [string, string][] = [
   ],
   [
     "Replay",
-    "Previous and Replay repeat what you did. A run records up to 60 interactions; Reset starts a fresh one, and Share opens the program from the beginning.",
+    "Back and Replay repeat what you did. A run records up to 60 interactions; Reset starts a fresh one, and Share opens the program from the beginning.",
   ],
 ];
 

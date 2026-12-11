@@ -24,7 +24,7 @@ export function CurrentStep({
         ...describeEvent(event),
         title: "This run reached its interaction limit.",
         detail:
-          "Reset to record more interactions. Previous and the timeline still let you explore this run.",
+          "Reset to record more interactions. Back and the timeline still let you explore this run.",
         route: ["Browser", "Reset"],
       }
     : describeEvent(event);

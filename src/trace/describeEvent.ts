@@ -23,7 +23,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
     return {
       title: "Let’s look under the hood.",
       detail:
-        "Press Step to execute one small action. Watch where each value goes, and use Previous to look again.",
+        "Press Step to execute one small action. Watch where each value goes, and use Back to look again.",
       label: "Ready to explore",
       tone: "violet",
       route: ["Code", "Memory", "Output"],
@@ -627,7 +627,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title: "Nothing left to do. The page waits for you.",
         detail:
-          "Click or type in the Browser card. What you do is recorded, so Previous and Replay will repeat it.",
+          "Click or type in the Browser card. What you do is recorded, so Back and Replay will repeat it.",
         label: "Your turn",
         tone: "green",
         route: ["Browser", "You"],

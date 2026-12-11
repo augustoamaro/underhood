@@ -147,7 +147,7 @@ export function InputPanel({
       )}
       {!pending && entries.length > 0 && (
         <p className="input-footnote">
-          Responses are recorded. Previous and Replay reuse the same inputs.
+          Responses are recorded. Back and Replay reuse the same inputs.
         </p>
       )}
     </section>

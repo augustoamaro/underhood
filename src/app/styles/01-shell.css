@@ -305,9 +305,17 @@ main.workspace {
     grid-row: 1;
   }
   .app-header .example-menu {
-    grid-column: 1/-1;
+    grid-column: 1 / 3;
     width: 100%;
     margin: 0;
+  }
+  .app-header .reset-run {
+    grid-column: 3;
+    grid-row: 2;
+    margin: 0;
+  }
+  .app-header .reset-run span {
+    display: none;
   }
   .app-header .example-menu .menu-button {
     width: 100%;
