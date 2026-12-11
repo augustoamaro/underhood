@@ -1,3 +1,4 @@
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Rich } from "./Rich";
 import type { ExecutionEvent } from "../trace/events";
 import { describeEvent } from "../trace/describeEvent";
@@ -30,6 +31,37 @@ export function CurrentStep({
   const journey = useJourney();
   const shown = journey.settled ? changes : [];
   const line = event?.line && source !== undefined ? source.trim() : undefined;
+  // Two lines keep the canvas still; the rest opens over it, upwards, and
+  // closes by itself when the step changes.
+  const text = `${detail.title} ${detail.detail}`;
+  const words = useRef<HTMLParagraphElement>(null);
+  const [clipped, setClipped] = useState(false);
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  const open = clipped && openFor === text;
+  const wholeId = useId();
+  // Measured before paint, so the button is there with the words; a resize
+  // that changes the fit measures again.
+  useLayoutEffect(() => {
+    const paragraph = words.current;
+    if (!paragraph) return;
+    const measure = () =>
+      setClipped(paragraph.scrollHeight > paragraph.clientHeight + 1);
+    measure();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver(measure);
+    observer?.observe(paragraph);
+    return () => observer?.disconnect();
+  }, [text]);
+  const said = (
+    <>
+      <b>
+        <Rich>{detail.title}</Rich>
+      </b>{" "}
+      <Rich>{detail.detail}</Rich>
+    </>
+  );
   return (
     <section
       className={`current-step tone-${detail.tone}`}
@@ -50,12 +82,34 @@ export function CurrentStep({
         )}
       </code>
       {/* One paragraph: the title opens it, the explanation follows. */}
-      <p className="step-words">
-        <b>
-          <Rich>{detail.title}</Rich>
-        </b>{" "}
-        <Rich>{detail.detail}</Rich>
-      </p>
+      <div
+        className="step-words-box"
+        data-open={open}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && open) {
+            e.stopPropagation();
+            setOpenFor(null);
+          }
+        }}
+      >
+        <p className="step-words" ref={words}>
+          {said}
+        </p>
+        <div className="step-words-whole" id={wholeId} hidden={!open}>
+          <p>{said}</p>
+        </div>
+        {clipped && (
+          <button
+            type="button"
+            className="step-words-more"
+            aria-expanded={open}
+            aria-controls={wholeId}
+            onClick={() => setOpenFor(open ? null : text)}
+          >
+            {open ? "Less" : "More"}
+          </button>
+        )}
+      </div>
       {/* Always there, even empty: on a phone it holds its row, so the
         panel keeps one height and the canvas above it never jumps. */}
       <ul

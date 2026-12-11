@@ -262,7 +262,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
                 ? "It stands for a node on the page, so the program can reach the real node: through the event's target, or a ref."
                 : event.className
                   ? `A box of its own, shaped by \`${event.className}\`. The methods are not in it: they live with the class, and every box of that class shares them.`
-                  : "Arrays and objects do not fit inside a variable. They live in the heap, and what gets passed around is a reference to them: the way to reach that box.",
+                  : "Arrays and objects do not fit in a variable. They live in the heap, and what gets passed around is a reference: the way to reach that box.",
         label: "Create object",
         tone: "violet",
         route: ["Code", "Heap"],
@@ -512,8 +512,8 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
                 : `${hook}: ${why}, so it works it out again: \`${f(event.value)}\`.`
               : `${hook}: ${why}, so it keeps ${event.first ? "this" : "the new"} function.`,
           detail: memo
-            ? "React compares each dependency with last render's, with `Object.is`. Only when one changed does it call the function again; otherwise it hands back the value it kept."
-            : "A function written in a component is a new function on every render. `useCallback` hands back the one it kept while the dependencies are the same, so a memo child receiving it sees the same prop.",
+            ? "Only when a dependency changed (by `Object.is`) does React call the function again. Otherwise it hands back the value it kept."
+            : "Each render writes a new function. `useCallback` hands back the one it kept while the dependencies stay the same, so a memo child sees the same prop.",
           label: memo ? "Read memo" : "Read callback",
           tone: "blue",
           route: ["React", "Component"],
@@ -537,7 +537,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
             ? `\`useRef\` #${event.index + 1}: first render, so React makes a box, \`${f(event.value)}\`.`
             : `\`useRef\` #${event.index + 1}: the same box as before, \`${f(event.value)}\`.`,
           detail: event.first
-            ? "The box `{ current }` lives outside the function, like state. Changing `box.current` asks for no render: the page shows it only when something else renders."
+            ? "The box `{ current }` outlives the render, like state, but changing it asks for no render: the page shows it when something else renders."
             : "React hands back the very same box on every render. `current` holds whatever was last put in it.",
           label: "Read ref",
           tone: "blue",
@@ -569,8 +569,8 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         return {
           title: `\`${event.name}\` already has this same value: no new render.`,
           detail: isReference(event.value)
-            ? `React compares the new value with the old one using \`Object.is\`. ${box.what} changed in place is still the same box, so React sees nothing new. Make a new one instead: ${box.fix}.`
-            : "React compares the new value with the old one using `Object.is`. Nothing changed, so nothing renders.",
+            ? `${box.what} changed in place is still the same box, and \`Object.is\` sees nothing new. Make a new one instead: ${box.fix}.`
+            : "`Object.is` finds the same value as before, so nothing renders.",
           label: "Same state",
           tone: "amber",
           route: ["Handler", "React"],
@@ -588,7 +588,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title: `Ask React for a new render of \`${event.name}\`, with \`${f(event.value)}\`.`,
         detail:
-          "Setting state does not change the variable: this render's value stays what it is. React notes the request, and renders the component again once this handler is done.",
+          "Setting state does not change the variable: this render keeps its value. React renders the component again once this handler is done.",
         label: "Queue state",
         tone: "amber",
         route: ["Handler", "React"],
@@ -737,7 +737,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
               )} asked for it`;
         title = `Render \`${name}\` again: ${who}${cause.parent ? `, and ${parentSaid(cause.parent)}` : ""}.`;
         detail =
-          "Setting state asked React for this render. The function runs again from the top, and each hook hands back what React kept, with what was asked for applied.";
+          "Setting state asked for this render. The function runs again from the top, and each hook hands back what React kept, with the request applied.";
       } else if (cause.kind === "parent" && cause.changed.length) {
         const [one] = cause.changed;
         const what =
@@ -749,11 +749,11 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           "When a component renders, React renders every component in what it returned. This time a prop is different, so there is something new to show.";
       } else if (cause.kind === "parent" || cause.kind === "memo-skip") {
         title = `Render \`${name}\` again: ${parentSaid(cause.parent)}. Its props are the same as before.`;
-        detail = `React renders every child of a component that rendered, even when its props are the same. \`React.memo(${name})\` would skip this render.`;
+        detail = `A child renders when its parent does, even with the same props. \`React.memo(${name})\` would skip this render.`;
       } else {
         title = `Render \`${name}\`: call it like any function.`;
         detail =
-          "A component is a function. React calls it with its props and keeps what it returns: a description of what should be on the page. Nothing is on the page yet.";
+          "React calls it with its props and keeps what it returns: a description of the page. Nothing is on the page yet.";
       }
       return {
         title,
@@ -784,7 +784,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
     case "render-skip":
       return {
         title: `\`${event.name}\` does not render: memo found the same props.`,
-        detail: `\`React.memo\` compared each prop with last render's, with \`Object.is\`, and none changed. React keeps what \`${event.name}\` returned last time, and everything inside it, without calling it.`,
+        detail: `Every prop is the same as last render (by \`Object.is\`), so React keeps what \`${event.name}\` returned last time, without calling it.`,
         label: "Skip render",
         tone: "green",
         route: ["React", event.name],
@@ -793,7 +793,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       return {
         title: `\`<${event.tag}>\` becomes an element.`,
         detail:
-          "JSX is not HTML. It is an expression, and its value is a small description: which tag or component, which props, which children. The page has not changed.",
+          "JSX is an expression, not HTML: its value describes a tag or component, its props and its children. The page has not changed.",
         label: "Create element",
         tone: "blue",
         route: ["JSX", "Element"],

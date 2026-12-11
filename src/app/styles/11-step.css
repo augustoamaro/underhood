@@ -64,9 +64,13 @@
 /* One paragraph, two lines at most, at one height for every step: a longer
    explanation must not shrink the canvas above it (every change of height
    made the whole scene re-measure). */
-.step-words {
+.step-words-box {
   grid-column: 1;
   grid-row: 2;
+  position: relative;
+  min-width: 0;
+}
+.step-words {
   margin: 0;
   max-width: 78ch;
   min-height: 2.6em;
@@ -85,6 +89,55 @@
 }
 .step-words b .inline-code {
   font-weight: 500;
+}
+/* The rest of a long explanation: it opens upwards, over the canvas, so
+   nothing below or above it moves. */
+.step-words-whole {
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  bottom: -8px;
+  z-index: 30;
+  padding: 8px 10px 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  box-shadow: 0 -12px 32px #0008;
+}
+.step-words-whole[hidden] {
+  display: none;
+}
+.step-words-whole p {
+  margin: 0;
+  max-width: 78ch;
+  font-size: var(--size-body);
+  line-height: 1.55;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.step-words-whole b {
+  font-weight: 600;
+  color: var(--text);
+}
+.step-words-more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 31;
+  padding: 0 2px 0 28px;
+  border: 0;
+  background: linear-gradient(to right, transparent, var(--card) 24px);
+  color: var(--text);
+  font: 550 var(--size-ui) / 1.55 var(--sans);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+.step-words-box[data-open="true"] .step-words-more {
+  background: none;
+}
+.step-words-more:hover {
+  text-decoration-color: var(--text-3);
 }
 
 /* What this step changed, beside the words; the route when nothing did. */
@@ -140,7 +193,8 @@
   display: none;
 }
 @media (min-width: 1450px) {
-  .step-words {
+  .step-words,
+  .step-words-whole p {
     font-size: 14px;
   }
 }
