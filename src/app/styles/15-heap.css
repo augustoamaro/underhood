@@ -367,6 +367,12 @@
   font: var(--size-caption) var(--mono);
   color: var(--text-2);
 }
+.hook-at {
+  display: inline-block;
+  min-width: 1.6em;
+  color: var(--glyph);
+  font-variant-numeric: tabular-nums;
+}
 .component-hooks b {
   margin-left: 6px;
   font-weight: 400;

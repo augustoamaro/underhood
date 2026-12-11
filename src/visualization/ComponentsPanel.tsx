@@ -2,17 +2,27 @@
 import { CardHelp } from "../components/CardHelp";
 import { Component } from "lucide-react";
 import { Arrowed } from "../components/Arrowed";
-import { formatValue, hookNames, type TreeNode } from "../trace/events";
+import {
+  formatValue,
+  hookNames,
+  isReference,
+  previewValue,
+  type HeapObject,
+  type TreeNode,
+} from "../trace/events";
 
 /** The mounted components: who rendered whom, and what each one received. */
 
 export function ComponentsPanel({
   tree,
   round,
+  heap = [],
 }: {
   tree: TreeNode[];
   /** The latest commit: what rendered in it flashes once. */
   round: number;
+  /** So a hook that holds a box shows what is in it, not where it is. */
+  heap?: HeapObject[];
 }) {
   const count = (nodes: TreeNode[]): number =>
     nodes.reduce((n, node) => n + 1 + count(node.children), 0);
@@ -53,12 +63,18 @@ export function ComponentsPanel({
             <ol className="component-hooks">
               {node.hooks.map((hook, i) => (
                 <li key={i}>
-                  {hookNames[hook.kind]} #{i + 1}
+                  {/* Its place in the list: React tells hooks apart by it. */}
+                  <span className="hook-at" title={`hook ${i + 1}`}>
+                    {i + 1}
+                  </span>
+                  {hookNames[hook.kind]}
                   <b>
                     <Arrowed>
                       {hook.kind === "effect"
                         ? String(hook.value)
-                        : formatValue(hook.value)}
+                        : isReference(hook.value)
+                          ? previewValue(hook.value, heap)
+                          : formatValue(hook.value)}
                     </Arrowed>
                   </b>
                 </li>

@@ -5,11 +5,15 @@ import {
   isReference,
   formatValue as f,
   type ExecutionEvent,
+  type Value,
 } from "./events";
 import { attributeValue } from "./domValue";
 /** Code inside the words: `name`, `0 + 1`. The Rich component sets it in
     the code face; plain() takes the marks out for a title attribute. */
 const c = (code: string) => `\`${code}\``;
+/** A value in React's words: a box by what it holds, when the step knows. */
+const shown = (event: { value: Value; preview?: string }) =>
+  event.preview ?? f(event.value);
 export const plain = (text: string) => text.replace(/`/g, "");
 export type EventDescription = {
   title: string;
@@ -495,7 +499,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
     case "hook-state":
       if (event.hook === "memo" || event.hook === "callback") {
         const memo = event.hook === "memo";
-        const hook = `\`${memo ? "useMemo" : "useCallback"}\` #${event.index + 1}`;
+        const hook = `\`${memo ? "useMemo" : "useCallback"}\`, hook ${event.index + 1}`;
         const why = event.first
           ? "first render"
           : event.everyRender
@@ -504,12 +508,12 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         return {
           title: event.kept
             ? memo
-              ? `${hook}: the dependencies are the same, so it keeps \`${f(event.value)}\`.`
+              ? `${hook}: the dependencies are the same, so it keeps \`${shown(event)}\`.`
               : `${hook}: the dependencies are the same, so it hands back the same function.`
             : memo
               ? event.first
-                ? `${hook}: ${why}, so it works the value out: \`${f(event.value)}\`.`
-                : `${hook}: ${why}, so it works it out again: \`${f(event.value)}\`.`
+                ? `${hook}: ${why}, so it works the value out: \`${shown(event)}\`.`
+                : `${hook}: ${why}, so it works it out again: \`${shown(event)}\`.`
               : `${hook}: ${why}, so it keeps ${event.first ? "this" : "the new"} function.`,
           detail: memo
             ? "Only when a dependency changed (by `Object.is`) does React call the function again. Otherwise it hands back the value it kept."
@@ -522,8 +526,8 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       if (event.hook === "reducer")
         return {
           title: event.first
-            ? `\`useReducer\` #${event.index + 1}: first render, so it starts at \`${f(event.value)}\`.`
-            : `\`useReducer\` #${event.index + 1}: after the actions sent, it is \`${f(event.value)}\`.`,
+            ? `\`useReducer\`, hook ${event.index + 1}: first render, so it starts at \`${shown(event)}\`.`
+            : `\`useReducer\`, hook ${event.index + 1}: after the actions sent, it is \`${shown(event)}\`.`,
           detail: event.first
             ? "React keeps the state outside the function, and gives back a `dispatch` that stays the same function on every render."
             : "Each action dispatched since the last render went through the reducer, in order: that is where this value comes from.",
@@ -534,8 +538,8 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
       if (event.hook === "ref")
         return {
           title: event.first
-            ? `\`useRef\` #${event.index + 1}: first render, so React makes a box, \`${f(event.value)}\`.`
-            : `\`useRef\` #${event.index + 1}: the same box as before, \`${f(event.value)}\`.`,
+            ? `\`useRef\`, hook ${event.index + 1}: first render, so React makes a box, \`${shown(event)}\`.`
+            : `\`useRef\`, hook ${event.index + 1}: the same box as before, \`${shown(event)}\`.`,
           detail: event.first
             ? "The box `{ current }` outlives the render, like state, but changing it asks for no render: the page shows it when something else renders."
             : "React hands back the very same box on every render. `current` holds whatever was last put in it.",
@@ -545,8 +549,8 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
         };
       return {
         title: event.first
-          ? `\`useState\` #${event.index + 1}: first render, so it starts at \`${f(event.value)}\`.`
-          : `\`useState\` #${event.index + 1}: this render, it is \`${f(event.value)}\`.`,
+          ? `\`useState\`, hook ${event.index + 1}: first render, so it starts at \`${shown(event)}\`.`
+          : `\`useState\`, hook ${event.index + 1}: this render, it is \`${shown(event)}\`.`,
         detail: event.first
           ? "React keeps this value for the component, outside the function. The argument is only used this first time."
           : "The function ran again from the top, but the state did not start over: React hands back what it kept, by the order of the `useState` calls.",
@@ -557,7 +561,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
     case "state-queue":
       if (event.dispatch)
         return {
-          title: `Dispatch \`${f(event.value)}\` to \`${event.name}\`'s reducer.`,
+          title: `Dispatch \`${shown(event)}\` to \`${event.name}\`'s reducer.`,
           detail:
             "`dispatch` only sends the action. On the next render React hands it to the reducer, with the state so far, and the reducer works out what comes next.",
           label: "Dispatch",
@@ -586,7 +590,7 @@ export function describeEvent(event?: ExecutionEvent): EventDescription {
           route: ["Handler", "React"],
         };
       return {
-        title: `Ask React for a new render of \`${event.name}\`, with \`${f(event.value)}\`.`,
+        title: `Ask React for a new render of \`${event.name}\`, with \`${shown(event)}\`.`,
         detail:
           "Setting state does not change the variable: this render keeps its value. React renders the component again once this handler is done.",
         label: "Queue state",

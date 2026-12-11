@@ -25,6 +25,7 @@ import {
   type ConsoleLevel,
   consoleText,
   formatValue,
+  previewValue,
   entryLabel,
   hookNames,
   isClassValue,
@@ -598,14 +599,22 @@ export class Interpreter {
       );
     }
     if ("value" in event) this.checkValue(event.value, event.line);
+    const state = this.snapshot();
+    // React's words name what a box holds, not where it is.
+    const preview =
+      (event.type === "hook-state" || event.type === "state-queue") &&
+      isReference(event.value)
+        ? { preview: previewValue(event.value, state.heap) }
+        : {};
     this.steps.push({
       event: {
         ...event,
+        ...preview,
         id: this.steps.length + 1,
         contextId: event.contextId ?? this.environment.id,
         span: this.span(event.line, at),
       },
-      state: this.snapshot(),
+      state,
     });
   }
   private prepare(statements: t.Statement[]) {

@@ -529,6 +529,7 @@ export default function App() {
                   <ComponentsPanel
                     tree={state.react?.tree ?? []}
                     round={state.react?.round ?? 0}
+                    heap={state.heap}
                   />
                 ) : undefined
               }

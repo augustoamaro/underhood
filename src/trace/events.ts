@@ -395,6 +395,8 @@ type EventPayload =
       type: "hook-state";
       index: number;
       value: Value;
+      /** A box's contents, short, as the step's words show them. */
+      preview?: string;
       first: boolean;
       /** useState when absent. */
       hook?: HookKind;
@@ -408,6 +410,8 @@ type EventPayload =
       name: string;
       index: number;
       value: Value;
+      /** A box's contents, short, as the step's words show them. */
+      preview?: string;
       /** The value it already has, by Object.is: React asks for no render. */
       same?: boolean;
       /** What that same value is, when it is a box: how to make a new one. */
@@ -627,6 +631,14 @@ function collectionText(object: HeapObject, inner: (v: Value) => string) {
   );
   return `${object.className}(${object.entries.length}) {${parts.join(", ")}}`;
 }
+/** A box as a short line of what it holds, boxes inside included, as the
+    console prints it: `[{id: 1, text: "milk"}]`, not `→ #17`. Past a few
+    dozen characters it is cut, since the Heap card has the rest. */
+export function previewValue(value: Value, heap: HeapObject[]): string {
+  return shortText(consoleText(value, heap));
+}
+export const shortText = (text: string) =>
+  text.length > 48 ? `${text.slice(0, 47)}…` : text;
 export function formatValue(value: Value, heap?: HeapObject[]): string {
   if (isReference(value)) {
     const object = heap?.find((h) => h.id === value.id);

@@ -264,9 +264,9 @@ render(<App />);`;
     const trace = clicking(counter("[n]"), [1, 0]);
     expect(logs(trace)).toEqual(["work", "work"]);
     expect(memoSteps(trace)).toEqual([
-      "useMemo #3: first render, so it works the value out: 0.",
-      "useMemo #3: the dependencies are the same, so it keeps 0.",
-      "useMemo #3: a dependency changed, so it works it out again: 2.",
+      "useMemo, hook 3: first render, so it works the value out: 0.",
+      "useMemo, hook 3: the dependencies are the same, so it keeps 0.",
+      "useMemo, hook 3: a dependency changed, so it works it out again: 2.",
     ]);
   });
   it("works it out on every render without deps, and once with []", () => {
