@@ -5,3 +5,7 @@ out/
 .env*
 !.env.example
 artifacts/
+
+# Local agent instructions (point to private tooling)
+AGENTS.md
+CLAUDE.md
